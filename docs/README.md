@@ -1,0 +1,20 @@
+# docs — 트리거 표
+
+> "이 일을 할 땐 이 문서를 연다." 새 문서는 반드시 여기 링크한다(고아 금지).
+
+| 언제 | 문서 |
+|---|---|
+| 세션 시작마다 | `STATUS.md` → `decisions.md` |
+| 운영 지침 전체 | `../CLAUDE.md` |
+| 현재 사실 확인/갱신 | `STATUS.md` |
+| 미결·결정 확인/갱신 | `decisions.md` |
+| 작업 기록 | `worklog.md` |
+| 데인 것(재발 방지) | `lessons-learned.md` |
+
+## 아직 없음 (해당 단계 진입 시 생성)
+- `research/market.md` — 리서치
+- `product/concept.md`, `product/core-loop.md`, `roadmap.md` — 기획
+- `product/bm.md` — BM
+- `design/design-rules.md`, `product/mockups/` — 디자인
+- `qa/*` — QA
+- `operations/release.md` — 출시
