@@ -11,6 +11,9 @@
 | 작업 기록 | `worklog.md` |
 | 데인 것(재발 방지) | `lessons-learned.md` |
 
+| 게임 코드 구조 | `../src/engine/`(결정론 로직) · `../src/game/`(렌더/입력) · `../src/content/`(JSON SSOT) |
+| 밸런스/수치 수정 | `../src/content/sushi-toss.json` (코드 하드코딩 금지) |
+
 ## 아직 없음 (해당 단계 진입 시 생성)
 - `research/market.md` — 리서치
 - `product/concept.md`, `product/core-loop.md`, `roadmap.md` — 기획

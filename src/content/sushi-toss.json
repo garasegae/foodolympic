@@ -1,0 +1,22 @@
+{
+  "world": { "width": 720, "height": 1280 },
+  "gravity": 2400,
+  "launch": { "x": 360, "y": 1130 },
+  "aim": {
+    "minDrag": 24,
+    "maxDrag": 260,
+    "powerScale": 9.0,
+    "maxSpeed": 2600
+  },
+  "sim": { "dt": 0.008333333, "maxSteps": 2000, "sushiRadius": 26 },
+  "scoring": { "baseScore": 100, "perfectRadiusRatio": 0.28, "perfectMultiplier": 1.5 },
+  "round": { "sushiPerThrowSet": 5 },
+  "plates": {
+    "surfaceInset": 14,
+    "layout": [
+      { "id": "p1", "cx": 230, "cy": 760, "halfWidth": 96, "multiplier": 1 },
+      { "id": "p2", "cx": 470, "cy": 560, "halfWidth": 66, "multiplier": 2 },
+      { "id": "p3", "cx": 300, "cy": 360, "halfWidth": 44, "multiplier": 3 }
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+// 디자인 토큰 (프로토타입용 단일 출처). 색을 씬에 흩뿌리지 않는다.
+// 확정 시안이 나오면 이 값만 교체한다.
+export const PAL = {
+  bgTop: 0x1b2330,
+  bgBottom: 0x0e1116,
+  field: 0x232d3d,
+  launcher: 0x3a4660,
+  launcherRim: 0x5b6b8c,
+  sushi: 0xf2f2f2,
+  sushiBand: 0xff6b6b,
+  plate1: 0x6fcf97,
+  plate2: 0xf2c94c,
+  plate3: 0xeb5757,
+  plateRim: 0xffffff,
+  aimGood: 0x6fe3c4,
+  aimWeak: 0x9aa6bf,
+  text: '#f2f4f8',
+  textDim: '#9aa6bf',
+  perfect: '#ffe08a',
+} as const;
+
+export const plateColor = (mult: number): number =>
+  mult >= 3 ? PAL.plate3 : mult === 2 ? PAL.plate2 : PAL.plate1;

@@ -113,24 +113,25 @@
 
 ---
 
-## 6. 검증 게이트 (커밋 전 · 프로젝트별 명령 채움)
+## 6. 검증 게이트 (커밋 전)
 ```
-<타입체크>        예: tsc --noEmit / svelte-check --threshold error
-<단위·결정론>     예: vitest run  (셀프테스트: 동일 시드 → 동일 해시)
-<레이아웃 스냅>   화면 건드렸을 때: 겹침·화면 이탈 검사
-<토큰·아이콘 린트> 하드코딩 색·이모지 UI 검사
+타입체크      npx tsc --noEmit
+단위·결정론   npx vitest run   (동일 시드 → 동일 해시, run1==run2)
+빌드          npx vite build
+실기          npx vite preview --port 4173 → Playwright 부팅/조작/스크린샷 확인
 ```
-**검사 스크립트를 고쳐서 통과시키지 않는다.** 출시 전엔 전체 + 실기 확인.
+- Playwright는 전역 설치(`/opt/node-tools`). scratchpad 스크립트에서 `createRequire('/opt/node-tools/')`로 로드.
+- **검사 스크립트를 고쳐서 통과시키지 않는다.** 출시 전엔 전체 + 실기 확인.
 
 ---
 
 ## 7. 프로젝트 고정값 (새 프로젝트마다 채움)
-- 제품명/코드명: foodolympic (코드명 확정, 제품명 **미정**)
-- 플랫폼(iOS/Android/웹): **미정**
-- 번들ID/패키지: **미정**
-- 스택(렌더/네이티브/검증): **미정**
-- dev 포트: **미정**
-- BM 모델(확정 여부): **미정**
-- 세계관/톤(STYLE-LOCK): **미정**
+- 제품명/코드명: foodolympic (코드명 확정) / 가제 "푸드 올림픽" (스토어명 **미정**)
+- 플랫폼(iOS/Android/웹): iOS + Android (웹은 개발·프로토타입 실행용)
+- 번들ID/패키지: **미정** (예: com.garasegae.foodolympic)
+- 스택(렌더/네이티브/검증): Phaser 3 + TypeScript + Vite / Capacitor / zod + vitest
+- dev 포트: 5173 (Vite 기본)
+- BM 모델(확정 여부): 방향만 — 무료+보상형광고+비소모성 IAP (코어 증명 후 확정)
+- 세계관/톤(STYLE-LOCK): 음식 캐릭터 올림픽 "푸드림픽". 코믹·캐주얼·가벼운 유머.
 - 원격 저장소(공개/비공개): github.com/garasegae/foodolympic (비공개)
 - 빌드 경로(Xcode Cloud product/branch): **미정** / 개발 브랜치 `claude/awesome-hawking-1aaddn`
