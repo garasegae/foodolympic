@@ -1,0 +1,24 @@
+{
+  "aiGenerated": true,
+  "tool": "OpenAI image_gen",
+  "productionGenerationCalls": 3,
+  "approvedConceptCalls": 1,
+  "sourceSheets": [
+    {
+      "file": "characters-sheet.png",
+      "sha256": "8ae183e288a92f8d6ae1504cc038c54748b876cb0b1bddef735188320f3d02df"
+    },
+    {
+      "file": "props-sheet.png",
+      "sha256": "56f340160430f76b9570d41ef70f6e34b356a797eb2d5cb6830398baf1b4d4a7"
+    },
+    {
+      "file": "festival-background.png",
+      "sha256": "d4968948cf1457b1c01ff6b12654125d51383a76f2103662076f9c6e7a5cd5f4"
+    }
+  ],
+  "export": "Sharp crop / resample / transparent registration only. Font and SVG symbols are not AI raster output.",
+  "scope": "Characters are whole idle sprites, background is flat; no layered PSD, rig or throw sequence.",
+  "font": "Jua Regular; Copyright 2018 The Jua Project Authors; SIL OFL 1.1, original unmodified. See fonts/OFL.txt. No exclusive rights claimed for this font.",
+  "rights": "AI-generated art disclosed. No third-party character, brand, stock art or final logo supplied. This manifest is provenance, not a guarantee of exclusive copyright or a rights-transfer instrument."
+}

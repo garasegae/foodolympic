@@ -1,0 +1,142 @@
+[
+  {
+    "file": "bg_festival_day.png",
+    "frame": [
+      1080,
+      1920
+    ],
+    "bbox16": [
+      0,
+      0,
+      1080,
+      1920
+    ],
+    "borderAlphaMax": 255
+  },
+  {
+    "file": "char_gimbap_idle.png",
+    "frame": [
+      512,
+      512
+    ],
+    "bbox16": [
+      80,
+      80,
+      432,
+      481
+    ],
+    "borderAlphaMax": 0
+  },
+  {
+    "file": "char_hotdog_idle.png",
+    "frame": [
+      512,
+      512
+    ],
+    "bbox16": [
+      110,
+      32,
+      401,
+      481
+    ],
+    "borderAlphaMax": 0
+  },
+  {
+    "file": "char_macaron_idle.png",
+    "frame": [
+      512,
+      512
+    ],
+    "bbox16": [
+      85,
+      112,
+      429,
+      481
+    ],
+    "borderAlphaMax": 0
+  },
+  {
+    "file": "launcher_body.png",
+    "frame": [
+      512,
+      352
+    ],
+    "bbox16": [
+      45,
+      42,
+      466,
+      310
+    ],
+    "borderAlphaMax": 0
+  },
+  {
+    "file": "plate_x1.png",
+    "frame": [
+      640,
+      336
+    ],
+    "bbox16": [
+      34,
+      24,
+      609,
+      313
+    ],
+    "borderAlphaMax": 0
+  },
+  {
+    "file": "plate_x2.png",
+    "frame": [
+      448,
+      240
+    ],
+    "bbox16": [
+      25,
+      20,
+      422,
+      219
+    ],
+    "borderAlphaMax": 0
+  },
+  {
+    "file": "plate_x3.png",
+    "frame": [
+      320,
+      176
+    ],
+    "bbox16": [
+      28,
+      23,
+      292,
+      154
+    ],
+    "borderAlphaMax": 0
+  },
+  {
+    "file": "sushi_projectile.png",
+    "frame": [
+      192,
+      192
+    ],
+    "bbox16": [
+      19,
+      44,
+      173,
+      148
+    ],
+    "borderAlphaMax": 0
+  },
+  {
+    "file": "ui_panel_cream.png",
+    "frame": [
+      512,
+      192
+    ],
+    "bbox16": [
+      16,
+      8,
+      496,
+      186
+    ],
+    "borderAlphaMax": 0
+  }
+]

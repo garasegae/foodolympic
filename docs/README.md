@@ -21,9 +21,9 @@
 | MVP 스코프·로드맵 | `roadmap.md` |
 | 수익모델·윤리선 | `product/bm.md` |
 
+| 승인 아트 적용·피벗·토큰·납품 범위 | [design/design-rules.md](design/design-rules.md) → [FOOD-A001 전달서](../art/_inbox/FOOD-A001-20261212/HANDOFF.md) |
 | 디자인 에셋 발주 | `design/asset-brief.md` + `design/reference/` (현 임시 상태 참조) |
 
 ## 아직 없음 (해당 단계 진입 시 생성)
-- `design/design-rules.md` — 디자이너가 토큰/스타일 확정 후
 - `qa/*` — QA
 - `operations/release.md` — 출시
