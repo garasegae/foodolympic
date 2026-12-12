@@ -15,8 +15,10 @@ import rawChars from '../content/characters.json';
 
 const BEST_KEY = 'foodolympic.sushitoss.best.v1';
 const ONBOARD_KEY = 'foodolympic.onboarded.v1';
+const DAILY_KEY = 'foodolympic.daily.v1'; // 날짜별 최고기록 { "YYYYMMDD": score }
 
-type Phase = 'select' | 'aiming' | 'flying' | 'resolved' | 'done';
+type Phase = 'select' | 'aiming' | 'flying' | 'resolved' | 'paused' | 'done';
+type Mode = 'normal' | 'daily';
 
 // depth 순서(납품 가이드 기준): 배경0 · 그림자10 · 접시20 · 발사대25 · 고무줄26
 // 선수30 · 장애물35 · 초밥40 · 접시앞테두리42 · 조준45 · 배지60 · 바람70 · HUD90/100
@@ -72,6 +74,10 @@ export class GameScene extends Phaser.Scene {
   private totalScore = 0;
   private best = 0;
 
+  private mode: Mode = 'normal';     // 일반 / 오늘의 도전(날짜 시드)
+  private dateKey = '';              // 오늘의 도전 날짜키(YYYYMMDD)
+  private dailyBest = 0;             // 오늘의 도전 당일 최고기록
+
   private onboardHint?: Phaser.GameObjects.Text;
   private onboardPanel?: Phaser.GameObjects.GameObject;
   private trailAccum = 0;
@@ -88,6 +94,11 @@ export class GameScene extends Phaser.Scene {
   private seatedSushi?: { x: number; y: number; w: number }; // 접시에 담긴 초밥 접촉 그림자
 
   private fb!: FeedbackBus; // 사운드/햅틱(렌더 전용)
+
+  // 일시정지/설정
+  private pauseBtn: Phaser.GameObjects.GameObject[] = [];
+  private pauseObjects: Phaser.GameObjects.GameObject[] = [];
+  private prePausePhase: Phase = 'aiming';
 
   constructor() { super('game'); }
 
@@ -111,6 +122,9 @@ export class GameScene extends Phaser.Scene {
       this.load.svg(`plate_x${m}_mask`, TEX[`plate_x${m}_mask`], { width: a.framePx[0], height: a.framePx[1] });
     }
     this.load.svg('wind', TEX.wind, { width: 64, height: 64 });
+    for (const k of ['icon_pause', 'icon_back', 'icon_retry']) {
+      this.load.svg(k, TEX[k], { width: 64, height: 64 });
+    }
   }
 
   create() {
@@ -186,6 +200,7 @@ export class GameScene extends Phaser.Scene {
   // ---- 캐릭터 선택 ----
   private showCharacterSelect() {
     this.phase = 'select';
+    this.clearOnboard(); // 플레이 중 떠 있던 온보딩 힌트 잔상 제거
     const { width } = this.content.world;
     this.sushiImg.setVisible(false);
     this.athleteImg?.setVisible(false);
@@ -199,6 +214,9 @@ export class GameScene extends Phaser.Scene {
     // 설정 토글(소리/진동) — 임시 텍스트 칩. 전용 아이콘은 워홀 2차 발주 대상.
     this.addToggleChip(width - 116, 72, '소리', () => this.fb.isSoundOn(), () => this.fb.toggleSound());
     this.addToggleChip(width - 116 - 176, 72, '진동', () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics());
+
+    // 모드 전환(일반 / 오늘의 도전). 오늘의 도전은 날짜 시드 고정 + 당일 최고기록.
+    this.addModeChip();
 
     const roster = this.chars.roster;
     const px = 36, cardW = width - 72, cardH = 246, gap = 26, startY = 200;
@@ -249,12 +267,13 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  // 선택화면 설정 칩(소리/진동). ON=진하게, OFF=흐리게. selectObjects로 수명 관리.
-  private addToggleChip(cx: number, cy: number, name: string, stateOn: () => boolean, toggle: () => void) {
+  // 설정 칩(소리/진동). ON=진하게, OFF=흐리게. bucket으로 수명 관리.
+  private addToggleChip(cx: number, cy: number, name: string, stateOn: () => boolean, toggle: () => void,
+    bucket: Phaser.GameObjects.GameObject[] = this.selectObjects, depthBase: number = D.hudPanel) {
     const w = 160, h = 58;
-    const bg = this.add.nineslice(cx, cy, 'panel', undefined, w, h, 48, 48, 48, 48).setDepth(D.hudPanel);
+    const bg = this.add.nineslice(cx, cy, 'panel', undefined, w, h, 48, 48, 48, 48).setDepth(depthBase);
     const txt = this.add.text(cx, cy, '', { fontFamily: FONT, fontSize: '25px', color: COLOR.text })
-      .setOrigin(0.5).setDepth(D.hud);
+      .setOrigin(0.5).setDepth(depthBase + 1);
     const paint = () => {
       const on = stateOn();
       txt.setText(`${name} ${on ? '켬' : '끔'}`);
@@ -263,7 +282,35 @@ export class GameScene extends Phaser.Scene {
     };
     paint();
     const zone = this.add.zone(cx, cy, w, h).setInteractive();
+    zone.setData('ui', true);
     zone.on('pointerdown', () => { this.fb.unlock(); toggle(); paint(); });
+    bucket.push(bg, txt, zone);
+  }
+
+  // 모드 전환 칩(일반 ↔ 오늘의 도전). 오늘의 도전이면 당일 최고기록을 함께 표시.
+  private addModeChip() {
+    const { width } = this.content.world;
+    const cx = width / 2, cy = 168, w = 440, h = 60;
+    const bg = this.add.nineslice(cx, cy, 'panel', undefined, w, h, 48, 48, 48, 48).setDepth(D.hudPanel);
+    const txt = this.add.text(cx, cy, '', { fontFamily: FONT, fontSize: '26px', color: COLOR.text })
+      .setOrigin(0.5).setDepth(D.hud);
+    const paint = () => {
+      if (this.mode === 'daily') {
+        const b = this.readDailyBest(this.todayKey());
+        txt.setText(b > 0 ? `오늘의 도전 · 최고 ${b}` : '오늘의 도전');
+      } else {
+        txt.setText('일반 모드');
+      }
+    };
+    paint();
+    const zone = this.add.zone(cx, cy, w, h).setInteractive();
+    zone.setData('ui', true);
+    zone.on('pointerdown', () => {
+      this.fb.unlock();
+      this.mode = this.mode === 'normal' ? 'daily' : 'normal';
+      this.fb.fire('select');
+      paint();
+    });
     this.selectObjects.push(bg, txt, zone);
   }
 
@@ -271,6 +318,14 @@ export class GameScene extends Phaser.Scene {
     this.fb.unlock();
     this.fb.fire('select');
     this.selected = c;
+    // 시드: 오늘의 도전=날짜 고정, 일반=매판 랜덤(렌더 입력 — 엔진 밖).
+    if (this.mode === 'daily') {
+      this.dateKey = this.todayKey();
+      this.seed = Number(this.dateKey) >>> 0;
+      this.dailyBest = this.readDailyBest(this.dateKey);
+    } else {
+      this.seed = (Date.now() & 0xffffffff) >>> 0;
+    }
     this.mods = resolveMods(this.chars, c);
     for (const o of this.selectObjects) o.destroy();
     this.selectObjects = [];
@@ -289,6 +344,7 @@ export class GameScene extends Phaser.Scene {
   private setPlayVisuals(v: boolean) {
     this.hudPanel.setVisible(v);
     for (const o of [this.hudTitle, this.hudRound, this.hudScore, this.hudBest, this.hudSushi]) o.setVisible(v);
+    this.setPauseButtonVisible(v);
     if (!v) { this.windIcon.setVisible(false); this.windLabel.setVisible(false); }
     for (let i = 0; i < this.plateBack.length; i++) {
       this.plateBack[i].setVisible(v);
@@ -426,22 +482,45 @@ export class GameScene extends Phaser.Scene {
     this.hudRound = this.add.text(72, 120, '', {
       fontFamily: FONT, fontSize: '26px', color: COLOR.outline,
     }).setOrigin(0, 0.5).setDepth(D.hud);
-    this.hudScore = this.add.text(648, 72, '', {
+    this.hudScore = this.add.text(560, 72, '', {
       fontFamily: FONT, fontSize: '34px', color: COLOR.text,
     }).setOrigin(1, 0.5).setDepth(D.hud);
-    this.hudBest = this.add.text(648, 120, '', {
+    this.hudBest = this.add.text(560, 120, '', {
       fontFamily: FONT, fontSize: '24px', color: COLOR.outline,
     }).setOrigin(1, 0.5).setDepth(D.hud);
     this.hudSushi = this.add.text(this.content.world.width / 2, this.content.world.height - 38, '', {
       fontFamily: FONT, fontSize: '26px', color: COLOR.text,
     }).setOrigin(0.5).setDepth(D.hud);
+    this.buildPauseButton();
     this.refreshHud();
+  }
+
+  // HUD 우상단 일시정지 버튼(아이콘=icon_pause). 플레이 중에만 표시/반응.
+  private buildPauseButton() {
+    const cx = 648, cy = 98, r = 40;
+    const g = this.add.graphics().setDepth(D.hud);
+    g.fillStyle(toInt(COLOR.cream), 1); g.fillCircle(cx, cy, r);
+    g.lineStyle(3, toInt(COLOR.outline), 0.9); g.strokeCircle(cx, cy, r);
+    const icon = this.add.image(cx, cy, 'icon_pause').setDisplaySize(40, 40).setDepth(D.hud);
+    const zone = this.add.zone(cx, cy, 88, 88).setInteractive(); // 터치타깃 ≥44pt
+    zone.setData('ui', true);
+    zone.on('pointerdown', () => { this.fb.unlock(); this.openPause(); });
+    this.pauseBtn = [g, icon, zone];
+  }
+
+  private setPauseButtonVisible(v: boolean) {
+    for (const o of this.pauseBtn) {
+      const vis = o as unknown as Phaser.GameObjects.Components.Visible;
+      if (typeof vis.setVisible === 'function') vis.setVisible(v);
+      if (o.input) o.input.enabled = v;
+    }
   }
 
   private refreshHud() {
     this.hudRound.setText(
       `라운드 ${this.currentRound + 1} / ${this.content.rounds.count}` +
-      (this.selected ? `  ·  ${this.selected.name}` : ''),
+      (this.selected ? `  ·  ${this.selected.name}` : '') +
+      (this.mode === 'daily' ? '  ·  오늘의 도전' : ''),
     );
     this.hudScore.setText(`${this.totalScore}`);
     this.hudBest.setText(`BEST ${this.best}`);
@@ -450,8 +529,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ---- 입력 ----
-  private onPointerDown(p: Phaser.Input.Pointer) {
+  private onPointerDown(p: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[]) {
     this.fb.unlock(); // 첫 제스처에 오디오 컨텍스트 활성화
+    // UI 요소(일시정지 버튼·메뉴·토글) 위 탭은 게임 입력으로 처리하지 않음.
+    if (currentlyOver && currentlyOver.some((o) => o.getData?.('ui'))) return;
     if (this.phase === 'done') { this.restart(); return; }
     if (this.phase !== 'aiming') return;
     this.dragging = true;
@@ -506,7 +587,7 @@ export class GameScene extends Phaser.Scene {
 
   // ---- 루프 (렌더 전용) ----
   update(_time: number, deltaMs: number) {
-    if (this.phase === 'select' || !this.round) return;
+    if (this.phase === 'select' || this.phase === 'paused' || !this.round) return;
     const ds = deltaMs / 1000;
 
     if (this.phase === 'flying' && this.flightResult) {
@@ -537,6 +618,10 @@ export class GameScene extends Phaser.Scene {
     this.totalScore += res.landing.score;
     this.sushiLeftInRound -= 1;
     if (this.totalScore > this.best) { this.best = this.totalScore; this.writeBest(this.best); }
+    if (this.mode === 'daily' && this.totalScore > this.dailyBest) {
+      this.dailyBest = this.totalScore;
+      this.writeDailyBest(this.dateKey, this.dailyBest);
+    }
     this.refreshHud();
     // 착지: 각도 0 정착. 명중이면 '담기듯' — 접시폭에 맞게 줄이며 접시 안에 안착.
     this.sushiImg.setRotation(0);
@@ -667,9 +752,9 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: [this.onboardHint, this.onboardPanel], y: 940, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.easeInOut' });
   }
 
-  private hideOnboard() {
+  // 온보딩 힌트 정리(키 기록 없음) — 화면 전환 시 잔상 제거용.
+  private clearOnboard() {
     if (!this.onboardHint) return;
-    try { localStorage.setItem(ONBOARD_KEY, '1'); } catch { /* 무시 */ }
     this.tweens.killTweensOf(this.onboardHint);
     if (this.onboardPanel) this.tweens.killTweensOf(this.onboardPanel);
     this.onboardHint.destroy();
@@ -678,8 +763,110 @@ export class GameScene extends Phaser.Scene {
     this.onboardPanel = undefined;
   }
 
+  // 첫 투척 시: 온보딩 완료 기록 후 제거(다음부터 안 보임).
+  private hideOnboard() {
+    if (!this.onboardHint) return;
+    try { localStorage.setItem(ONBOARD_KEY, '1'); } catch { /* 무시 */ }
+    this.clearOnboard();
+  }
+
+  // ---- 일시정지 / 설정 ----
+  private openPause() {
+    if (this.phase === 'paused' || this.phase === 'select' || this.phase === 'done') return;
+    this.dragging = false;
+    this.gfxAim.clear();
+    this.prePausePhase = this.phase;
+    this.phase = 'paused';
+    this.fb.fire('select');
+    this.setPauseButtonVisible(false);
+    // 실제 프리즈: 타이머(딜레이콜)·트윈을 멈춰 연출/진행이 얼지 않게 한다(렌더 전용).
+    this.time.paused = true;
+    this.tweens.pauseAll();
+
+    const { width, height } = this.content.world;
+    const cx = width / 2;
+    const dim = this.add.graphics().setDepth(D.done);
+    dim.fillStyle(toInt(COLOR.text), 0.72); dim.fillRect(0, 0, width, height);
+    const panel = this.add.nineslice(cx, height / 2, 'panel', undefined, 540, 760, 64, 64, 64, 64).setDepth(D.done);
+    const title = this.add.text(cx, height / 2 - 300, '일시정지', {
+      fontFamily: FONT, fontSize: '46px', color: COLOR.text,
+    }).setOrigin(0.5).setDepth(D.done + 1);
+    this.pauseObjects = [dim, panel, title];
+
+    this.addMenuButton(cx, height / 2 - 170, 420, 104, '이어하기', () => this.closePause(), 'resume');
+    this.addMenuButton(cx, height / 2 - 40, 420, 96, '다시하기', () => this.pauseRestartRun(), 'icon_retry');
+    this.addMenuButton(cx, height / 2 + 74, 420, 96, '선수 선택', () => this.pauseBackToSelect(), 'icon_back');
+
+    const sub = this.add.text(cx, height / 2 + 176, '설정', {
+      fontFamily: FONT, fontSize: '28px', color: COLOR.outline,
+    }).setOrigin(0.5).setDepth(D.done + 1);
+    this.pauseObjects.push(sub);
+    this.addToggleChip(cx - 92, height / 2 + 240, '소리', () => this.fb.isSoundOn(), () => this.fb.toggleSound(), this.pauseObjects, D.done + 1);
+    this.addToggleChip(cx + 92, height / 2 + 240, '진동', () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics(), this.pauseObjects, D.done + 1);
+  }
+
+  // 일시정지 메뉴 버튼(크림 패널 + 아이콘 + 라벨). resume은 아이콘 대신 재생 삼각형(도형).
+  private addMenuButton(cx: number, cy: number, w: number, h: number, label: string,
+    onTap: () => void, icon: string) {
+    const bg = this.add.nineslice(cx, cy, 'panel', undefined, w, h, 64, 64, 64, 64).setDepth(D.done + 1);
+    const ix = cx - w / 2 + 58;
+    if (icon === 'resume') {
+      const tri = this.add.graphics().setDepth(D.done + 2);
+      tri.fillStyle(toInt(COLOR.jade), 1);
+      tri.fillTriangle(ix - 16, cy - 18, ix - 16, cy + 18, ix + 20, cy);
+      this.pauseObjects.push(tri);
+    } else {
+      const img = this.add.image(ix, cy, icon).setDisplaySize(42, 42).setDepth(D.done + 2);
+      this.pauseObjects.push(img);
+    }
+    const txt = this.add.text(cx + 28, cy, label, {
+      fontFamily: FONT, fontSize: '34px', color: COLOR.text,
+    }).setOrigin(0.5).setDepth(D.done + 2);
+    const zone = this.add.zone(cx, cy, w, h).setInteractive();
+    zone.setData('ui', true);
+    zone.on('pointerdown', () => { this.fb.unlock(); onTap(); });
+    this.pauseObjects.push(bg, txt, zone);
+  }
+
+  private destroyPauseOverlay() {
+    for (const o of this.pauseObjects) o.destroy();
+    this.pauseObjects = [];
+  }
+
+  private closePause() {
+    this.destroyPauseOverlay();
+    this.time.paused = false;
+    this.tweens.resumeAll();
+    this.phase = this.prePausePhase;
+    this.setPauseButtonVisible(true);
+  }
+
+  // 현재 판을 같은 선수·시드로 처음부터 다시(대기중 타이머/트윈 정리).
+  private pauseRestartRun() {
+    this.destroyPauseOverlay();
+    this.time.paused = false;
+    this.tweens.resumeAll();
+    this.time.removeAllEvents();
+    this.tweens.killTweensOf(this.sushiImg);
+    this.clearPopup();
+    this.setPauseButtonVisible(true);
+    this.startSet();
+  }
+
+  // 선수 선택 화면으로(대기중 타이머/트윈 정리 후 기존 restart 재사용).
+  private pauseBackToSelect() {
+    this.destroyPauseOverlay();
+    this.time.paused = false;
+    this.tweens.resumeAll();
+    this.time.removeAllEvents();
+    this.tweens.killTweensOf(this.sushiImg);
+    this.clearPopup();
+    this.restart();
+  }
+
   private showDone() {
     this.phase = 'done';
+    this.setPauseButtonVisible(false);
     this.fb.fire('finish');
     const { width, height } = this.content.world;
     const cx = width / 2;
@@ -700,11 +887,12 @@ export class GameScene extends Phaser.Scene {
     const t2 = this.add.text(cx, height / 2 + 10, `${this.totalScore}`, {
       fontFamily: FONT, fontSize: '68px', color: COLOR.yellow,
     }).setOrigin(0.5).setDepth(D.done);
-    const bestLabel = bestTier !== 'none'
+    const bestLabel = (bestTier !== 'none'
       ? `BEST ${this.best}  ·  최고 ${this.medalName(bestTier)}`
-      : `BEST ${this.best}`;
-    const t3 = this.add.text(cx, height / 2 + 78, bestLabel, {
-      fontFamily: FONT, fontSize: '28px', color: COLOR.cream,
+      : `BEST ${this.best}`)
+      + (this.mode === 'daily' ? `\n오늘의 도전 최고 ${this.dailyBest}` : '');
+    const t3 = this.add.text(cx, height / 2 + 86, bestLabel, {
+      fontFamily: FONT, fontSize: '28px', color: COLOR.cream, align: 'center',
     }).setOrigin(0.5).setDepth(D.done);
     const t4 = this.add.text(cx, height / 2 + 164, '탭하여 선수 다시 선택', {
       fontFamily: FONT, fontSize: '30px', color: COLOR.cream,
@@ -761,5 +949,29 @@ export class GameScene extends Phaser.Scene {
   }
   private writeBest(v: number) {
     try { localStorage.setItem(BEST_KEY, String(v)); } catch { /* 무시 */ }
+  }
+
+  // 오늘의 도전: 로컬 날짜(YYYYMMDD). Date는 렌더 레이어라 허용(엔진 시드로만 전달).
+  private todayKey(): string {
+    const d = new Date();
+    const mm = `${d.getMonth() + 1}`.padStart(2, '0');
+    const dd = `${d.getDate()}`.padStart(2, '0');
+    return `${d.getFullYear()}${mm}${dd}`;
+  }
+  private readDailyBest(key: string): number {
+    try {
+      const raw = localStorage.getItem(DAILY_KEY);
+      if (!raw) return 0;
+      const map = JSON.parse(raw) as Record<string, number>;
+      return Number(map[key]) || 0;
+    } catch { return 0; }
+  }
+  private writeDailyBest(key: string, v: number) {
+    try {
+      const raw = localStorage.getItem(DAILY_KEY);
+      const map = raw ? (JSON.parse(raw) as Record<string, number>) : {};
+      map[key] = v;
+      localStorage.setItem(DAILY_KEY, JSON.stringify(map));
+    } catch { /* 무시 */ }
   }
 }

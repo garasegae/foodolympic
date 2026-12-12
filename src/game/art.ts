@@ -19,6 +19,9 @@ import rawMaskP1 from '../../art/_inbox/FOOD-A001-20261212/assets/plate_x1_front
 import rawMaskP2 from '../../art/_inbox/FOOD-A001-20261212/assets/plate_x2_front_mask.svg?raw';
 import rawMaskP3 from '../../art/_inbox/FOOD-A001-20261212/assets/plate_x3_front_mask.svg?raw';
 import rawWind from '../../art/_inbox/FOOD-A001-20261212/assets/icon_wind_right.svg?raw';
+import rawPause from '../../art/_inbox/FOOD-A001-20261212/assets/icon_pause.svg?raw';
+import rawBack from '../../art/_inbox/FOOD-A001-20261212/assets/icon_back.svg?raw';
+import rawRetry from '../../art/_inbox/FOOD-A001-20261212/assets/icon_retry.svg?raw';
 import urlJua from '../../art/_inbox/FOOD-A001-20261212/fonts/Jua-Regular.ttf?url';
 
 const svgUrl = (raw: string): string =>
@@ -63,6 +66,9 @@ export const TEX: Record<string, string> = {
   plate_x2_mask: svgUrl(rawMaskP2),
   plate_x3_mask: svgUrl(rawMaskP3),
   wind: svgUrl(rawWind),
+  icon_pause: svgUrl(rawPause),
+  icon_back: svgUrl(rawBack),
+  icon_retry: svgUrl(rawRetry),
 };
 
 // '#rrggbb' → 0xRRGGBB
