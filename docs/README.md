@@ -22,6 +22,7 @@
 | 수익모델·윤리선 | `product/bm.md` |
 
 | 승인 아트 적용·피벗·토큰·납품 범위 | [design/design-rules.md](design/design-rules.md) → [FOOD-A001 전달서](../art/_inbox/FOOD-A001-20261212/HANDOFF.md) |
+| 아트 통합 결과·워홀 회신 | [design/food-a001-response.md](design/food-a001-response.md) |
 | 디자인 에셋 발주 | `design/asset-brief.md` + `design/reference/` (현 임시 상태 참조) |
 
 ## 아직 없음 (해당 단계 진입 시 생성)

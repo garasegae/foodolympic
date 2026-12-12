@@ -7,6 +7,7 @@ import {
   type Character, type CharactersConfig, type CharacterMods,
 } from '../engine/characters';
 import { PAL, plateColor } from './palette';
+import { ART, COLOR, FONT, TEX, originOf, plateScale, toInt } from './art';
 import rawContent from '../content/sushi-toss.json';
 import rawChars from '../content/characters.json';
 
@@ -15,6 +16,14 @@ const ONBOARD_KEY = 'foodolympic.onboarded.v1';
 
 type Phase = 'select' | 'aiming' | 'flying' | 'resolved' | 'done';
 
+// depth 순서(납품 가이드 기준): 배경0 · 그림자10 · 접시20 · 발사대25 · 고무줄26
+// 선수30 · 장애물35 · 초밥40 · 접시앞테두리42 · 조준45 · 배지60 · 바람70 · HUD90/100
+const D = {
+  bg: 0, shadow: 10, plateBack: 20, launcher: 25, band: 26, athlete: 30,
+  obstacle: 35, sushi: 40, plateFront: 42, aim: 45, badge: 60, wind: 70,
+  hudPanel: 90, hud: 100, onboard: 105, popup: 110, done: 200,
+} as const;
+
 export class GameScene extends Phaser.Scene {
   private content!: Content;
   private chars!: CharactersConfig;
@@ -22,18 +31,32 @@ export class GameScene extends Phaser.Scene {
   private mods: CharacterMods = NEUTRAL_MODS;
   private selectObjects: Phaser.GameObjects.GameObject[] = [];
 
-  private gfxField!: Phaser.GameObjects.Graphics;   // 정적(발사대)
-  private gfxDynamic!: Phaser.GameObjects.Graphics; // 접시·장애물·바람(매 프레임)
-  private gfxAim!: Phaser.GameObjects.Graphics;
-  private plateLabels: Phaser.GameObjects.Text[] = [];
-  private sushi!: Phaser.GameObjects.Container;
+  private sushiImg!: Phaser.GameObjects.Image;
+  private athleteImg?: Phaser.GameObjects.Image;
 
+  private plateBack: Phaser.GameObjects.Image[] = [];
+  private plateFront: Phaser.GameObjects.Image[] = [];
+  private plateMask: Phaser.GameObjects.Image[] = [];
+  private badgeText: Phaser.GameObjects.Text[] = [];
+
+  private gfxShadow!: Phaser.GameObjects.Graphics;
+  private gfxBand!: Phaser.GameObjects.Graphics;
+  private gfxDynamic!: Phaser.GameObjects.Graphics; // 장애물(임시 도형)
+  private gfxBadge!: Phaser.GameObjects.Graphics;
+  private gfxAim!: Phaser.GameObjects.Graphics;
+
+  private windIcon!: Phaser.GameObjects.Image;
+  private windLabel!: Phaser.GameObjects.Text;
+
+  private hudPanel!: Phaser.GameObjects.NineSlice;
   private hudRound!: Phaser.GameObjects.Text;
-  private hudChar!: Phaser.GameObjects.Text;
-  private hudSushi!: Phaser.GameObjects.Text;
+  private hudTitle!: Phaser.GameObjects.Text;
   private hudScore!: Phaser.GameObjects.Text;
   private hudBest!: Phaser.GameObjects.Text;
+  private hudSushi!: Phaser.GameObjects.Text;
   private popup?: Phaser.GameObjects.Text;
+
+  private cupAnchors: Vec2[] = [];
 
   private phase: Phase = 'aiming';
   private dragging = false;
@@ -48,15 +71,18 @@ export class GameScene extends Phaser.Scene {
   private best = 0;
 
   private onboardHint?: Phaser.GameObjects.Text;
+  private onboardPanel?: Phaser.GameObjects.GameObject;
   private trailAccum = 0;
 
-  private worldClock = 0;      // 이동 요소용 연속 시간(초)
-  private flightT0 = 0;        // 발사 순간 worldClock
+  private worldClock = 0;
+  private flightT0 = 0;
   private flightPoints: Vec2[] = [];
   private flightIndex = 0;
   private flightAccum = 0;
   private flightResult?: ThrowResult;
   private readonly playbackStepHz = 1 / 160;
+
+  private doneObjects: Phaser.GameObjects.GameObject[] = [];
 
   constructor() { super('game'); }
 
@@ -67,26 +93,60 @@ export class GameScene extends Phaser.Scene {
     this.seed = (Date.now() & 0xffffffff) >>> 0; // 세션 시드(렌더 입력 — 엔진 밖)
   }
 
+  preload() {
+    this.load.image('bg', TEX.bg);
+    this.load.image('launcher', TEX.launcher);
+    this.load.image('sushi', TEX.sushi);
+    this.load.image('panel', TEX.panel);
+    for (const c of this.chars.roster) this.load.image(`char_${c.id}`, TEX[`char_${c.id}`]);
+    for (const m of [1, 2, 3]) {
+      const a = ART[`plate_x${m}`];
+      this.load.image(`plate_x${m}`, TEX[`plate_x${m}`]);
+      this.load.svg(`plate_x${m}_mask`, TEX[`plate_x${m}_mask`], { width: a.framePx[0], height: a.framePx[1] });
+    }
+    this.load.svg('wind', TEX.wind, { width: 64, height: 64 });
+  }
+
   create() {
     const { width, height } = this.content.world;
 
-    const bg = this.add.graphics();
-    bg.fillGradientStyle(PAL.bgTop, PAL.bgTop, PAL.bgBottom, PAL.bgBottom, 1);
-    bg.fillRect(0, 0, width, height);
+    this.add.image(0, 0, 'bg').setOrigin(0, 0).setDisplaySize(width, height).setDepth(D.bg);
 
-    this.gfxField = this.add.graphics();
-    this.drawLauncher();
+    this.gfxShadow = this.add.graphics().setDepth(D.shadow);
+    this.gfxBand = this.add.graphics().setDepth(D.band);
+    this.gfxDynamic = this.add.graphics().setDepth(D.obstacle);
+    this.gfxBadge = this.add.graphics().setDepth(D.badge);
+    this.gfxAim = this.add.graphics().setDepth(D.aim);
 
-    this.gfxDynamic = this.add.graphics();
-    this.gfxAim = this.add.graphics();
+    // 발사대
+    this.placeArt(this.add.image(0, 0, 'launcher'), 'launcher_body',
+      this.content.launch.x, this.content.launch.y + 65).setDepth(D.launcher);
+    this.computeCupAnchors();
 
-    this.plateLabels = this.content.plates.layout.map(() =>
-      this.add.text(0, 0, '', {
-        fontFamily: 'system-ui, sans-serif', fontSize: '22px', color: '#0e1116', fontStyle: 'bold',
-      }).setOrigin(0.5),
-    );
+    // 접시 3개(뒤 원화 + 앞 테두리 가림 + 배지)
+    this.content.plates.layout.forEach((p, i) => {
+      const key = `plate_x${p.multiplier}`;
+      this.plateBack[i] = this.add.image(0, 0, key).setDepth(D.plateBack);
+      this.plateFront[i] = this.add.image(0, 0, key).setDepth(D.plateFront);
+      const mask = this.make.image({ x: 0, y: 0, key: `${key}_mask`, add: false });
+      this.plateMask[i] = mask;
+      this.plateFront[i].setMask(mask.createBitmapMask());
+      this.badgeText[i] = this.add.text(0, 0, '', {
+        fontFamily: FONT, fontSize: '30px', color: COLOR.text,
+      }).setOrigin(0.5).setDepth(D.badge);
+    });
 
-    this.sushi = this.makeSushi();
+    // 초밥(투사체)
+    this.sushiImg = this.add.image(0, 0, 'sushi').setOrigin(0.5, 0.5)
+      .setDisplaySize(ART.sushi_projectile.frameWorld[0], ART.sushi_projectile.frameWorld[1])
+      .setDepth(D.sushi);
+
+    // 바람 표시 — HUD 패널(y 24~172) 아래에 배치해 가림 방지
+    this.windLabel = this.add.text(width - 150, 208, '바람', {
+      fontFamily: FONT, fontSize: '26px', color: COLOR.outline,
+    }).setOrigin(0.5).setDepth(D.wind).setVisible(false);
+    this.windIcon = this.add.image(width - 98, 208, 'wind').setDepth(D.wind).setVisible(false);
+
     this.buildHud();
 
     this.input.on('pointerdown', this.onPointerDown, this);
@@ -97,51 +157,82 @@ export class GameScene extends Phaser.Scene {
     this.showCharacterSelect();
   }
 
+  // 아트 등록: origin = pivot/frame, 표시크기 = frameWorld(균등 스케일).
+  private placeArt(img: Phaser.GameObjects.Image, key: string, x: number, y: number,
+    frameWorld?: [number, number]): Phaser.GameObjects.Image {
+    const a = ART[key];
+    const [ox, oy] = originOf(a);
+    const fw = frameWorld ?? a.frameWorld;
+    return img.setOrigin(ox, oy).setDisplaySize(fw[0], fw[1]).setPosition(x, y);
+  }
+
+  private computeCupAnchors() {
+    const l = ART.launcher_body;
+    const s = l.scaleWorldPerPixel ?? 0;
+    const gx = this.content.launch.x, gy = this.content.launch.y + 65;
+    this.cupAnchors = (l.cupAnchorsPx ?? []).map(([px, py]) => ({
+      x: gx + (px - l.pivotPx[0]) * s,
+      y: gy + (py - l.pivotPx[1]) * s,
+    }));
+  }
+
   // ---- 캐릭터 선택 ----
   private showCharacterSelect() {
     this.phase = 'select';
     const { width } = this.content.world;
-    const title = this.add.text(width / 2, 180, '선수 선택', {
-      fontFamily: 'system-ui, sans-serif', fontSize: '44px', color: PAL.text, fontStyle: 'bold',
-    }).setOrigin(0.5);
+    this.sushiImg.setVisible(false);
+    this.athleteImg?.setVisible(false);
+    this.setPlayVisuals(false);
+
+    const title = this.add.text(width / 2, 120, '선수 선택', {
+      fontFamily: FONT, fontSize: '48px', color: COLOR.text,
+    }).setOrigin(0.5).setDepth(D.hud);
     this.selectObjects = [title];
 
     const roster = this.chars.roster;
-    const cardW = width - 120, cardH = 180, gap = 28;
-    const startY = 320;
+    const px = 36, cardW = width - 72, cardH = 246, gap = 26, startY = 200;
     roster.forEach((c, i) => {
-      const cx = width / 2, cy = startY + i * (cardH + gap);
-      const g = this.add.graphics();
-      g.fillStyle(PAL.field, 1);
-      g.fillRoundedRect(cx - cardW / 2, cy, cardW, cardH, 18);
-      g.lineStyle(3, PAL.launcherRim, 1);
-      g.strokeRoundedRect(cx - cardW / 2, cy, cardW, cardH, 18);
-      const name = this.add.text(cx - cardW / 2 + 28, cy + 24, `${c.name}`, {
-        fontFamily: 'system-ui, sans-serif', fontSize: '34px', color: PAL.text, fontStyle: 'bold',
-      });
-      const kind = this.add.text(cx - cardW / 2 + 28, cy + 70, c.kind, {
-        fontFamily: 'system-ui, sans-serif', fontSize: '22px', color: PAL.textDim,
-      });
-      this.selectObjects.push(g, name, kind);
-      // 스탯 바
-      const stats: Array<[string, number, number]> = [
-        ['파워', c.stats.power, PAL.sushiBand],
-        ['정밀', c.stats.precision, PAL.aimGood],
-        ['안정', c.stats.stability, PAL.windArrow],
+      const y = startY + i * (cardH + gap);
+      const panel = this.add.nineslice(px + cardW / 2, y + cardH / 2, 'panel', undefined,
+        cardW, cardH, 64, 64, 64, 64).setDepth(D.hudPanel);
+      this.selectObjects.push(panel);
+
+      if (this.selected?.id === c.id) {
+        const bar = this.add.graphics().setDepth(D.hud);
+        bar.fillStyle(toInt(COLOR.jade), 1);
+        bar.fillRoundedRect(px + 15, y + 65, 8, 116, 4);
+        this.selectObjects.push(bar);
+      }
+
+      const img = this.placeArt(this.add.image(0, 0, `char_${c.id}`), `char_${c.id}_idle`,
+        px + 122, y + 206, [192, 192]).setDepth(D.hud);
+      const name = this.add.text(px + 249, y + 54, c.name, {
+        fontFamily: FONT, fontSize: '40px', color: COLOR.text,
+      }).setOrigin(0, 0.5).setDepth(D.hud);
+      const kind = this.add.text(px + 249, y + 95, c.kind, {
+        fontFamily: FONT, fontSize: '28px', color: COLOR.outline,
+      }).setOrigin(0, 0.5).setDepth(D.hud);
+      this.selectObjects.push(img, name, kind);
+
+      const stats: Array<[string, number, string]> = [
+        ['파워', c.stats.power, COLOR.power],
+        ['정밀', c.stats.precision, COLOR.precision],
+        ['안정', c.stats.stability, COLOR.stability],
       ];
       stats.forEach(([label, val, col], si) => {
-        const by = cy + 24 + si * 46;
-        const bx = cx + 40, bw = cardW / 2 - 60;
-        const lab = this.add.text(bx - 70, by, label, {
-          fontFamily: 'system-ui, sans-serif', fontSize: '20px', color: PAL.textDim,
-        }).setOrigin(0, 0);
-        const bar = this.add.graphics();
-        bar.fillStyle(0x000000, 0.3); bar.fillRoundedRect(bx, by + 2, bw, 16, 8);
-        bar.fillStyle(col, 1); bar.fillRoundedRect(bx, by + 2, bw * val, 16, 8);
+        const yy = y + 137 + si * 36;
+        const lab = this.add.text(px + 249, yy, label, {
+          fontFamily: FONT, fontSize: '24px', color: COLOR.text,
+        }).setOrigin(0, 0.5).setDepth(D.hud);
+        const bar = this.add.graphics().setDepth(D.hud);
+        bar.fillStyle(toInt('#dbd4ad'), 1);
+        bar.fillRoundedRect(px + 336, yy - 8, 264, 16, 8);
+        bar.fillStyle(toInt(col), 1);
+        bar.fillRoundedRect(px + 336, yy - 8, 264 * val, 16, 8);
         this.selectObjects.push(lab, bar);
       });
-      // 탭 영역
-      const zone = this.add.zone(cx, cy + cardH / 2, cardW, cardH).setInteractive();
+
+      const zone = this.add.zone(px + cardW / 2, y + cardH / 2, cardW, cardH).setInteractive();
       zone.on('pointerdown', () => this.pickCharacter(c));
       this.selectObjects.push(zone);
     });
@@ -152,7 +243,26 @@ export class GameScene extends Phaser.Scene {
     this.mods = resolveMods(this.chars, c);
     for (const o of this.selectObjects) o.destroy();
     this.selectObjects = [];
+    // 발사대 옆 선수(대기 포즈)
+    if (!this.athleteImg) this.athleteImg = this.add.image(0, 0, `char_${c.id}`).setDepth(D.athlete);
+    this.athleteImg.setTexture(`char_${c.id}`);
+    this.placeArt(this.athleteImg, `char_${c.id}_idle`, 260, 1195);
+    this.athleteImg.setVisible(true);
+    this.sushiImg.setVisible(true);
+    this.setPlayVisuals(true);
     this.startSet();
+  }
+
+  // 게임 플레이용 시각요소(HUD·접시 원화) 표시/숨김 — 선택 화면에서 겹침 방지.
+  private setPlayVisuals(v: boolean) {
+    this.hudPanel.setVisible(v);
+    for (const o of [this.hudTitle, this.hudRound, this.hudScore, this.hudBest, this.hudSushi]) o.setVisible(v);
+    if (!v) { this.windIcon.setVisible(false); this.windLabel.setVisible(false); }
+    for (let i = 0; i < this.plateBack.length; i++) {
+      this.plateBack[i].setVisible(v);
+      this.plateFront[i].setVisible(v);
+      this.badgeText[i].setVisible(v);
+    }
   }
 
   // ---- 세트/라운드 ----
@@ -172,109 +282,112 @@ export class GameScene extends Phaser.Scene {
     if (index === 0) this.maybeShowOnboard();
   }
 
-  // ---- 렌더 구성 ----
-  private drawLauncher() {
-    const g = this.gfxField;
-    g.clear();
-    const { x, y } = this.content.launch;
-    g.fillStyle(PAL.launcher, 1);
-    g.fillRoundedRect(x - 70, y - 8, 140, 70, 14);
-    g.lineStyle(4, PAL.launcherRim, 1);
-    g.strokeRoundedRect(x - 70, y - 8, 140, 70, 14);
-  }
-
-  // 매 프레임: 접시(이동)·장애물(이동)·바람 화살표
+  // 매 프레임: 접시(이동)·장애물·바람·그림자·고무줄·배지
   private drawDynamic(t: number) {
-    const g = this.gfxDynamic;
-    g.clear();
+    this.gfxShadow.clear();
+    this.gfxDynamic.clear();
+    this.gfxBadge.clear();
+    this.gfxBand.clear();
 
-    // 장애물
-    for (const o of this.round.obstacles) {
-      const p = obstaclePos(o, t);
-      g.fillStyle(PAL.obstacle, 1);
-      g.fillCircle(p.x, p.y, o.r);
-      g.lineStyle(3, PAL.obstacleRim, 0.9);
-      g.strokeCircle(p.x, p.y, o.r);
-    }
+    // 선수 발밑 그림자
+    this.softShadow(260, 1197, 42);
 
     // 접시
     this.round.plates.forEach((plate, i) => {
       const cx = plateCenterX(plate, t);
-      g.fillStyle(plateColor(plate.multiplier), 1);
-      g.fillEllipse(cx, plate.cy, plate.halfWidth * 2, 26);
-      g.lineStyle(3, PAL.plateRim, 0.9);
-      g.strokeEllipse(cx, plate.cy, plate.halfWidth * 2, 26);
-      const label = this.plateLabels[i];
-      label.setText(`x${plate.multiplier}`).setPosition(cx, plate.cy - 2);
+      const key = `plate_x${plate.multiplier}`;
+      const a = ART[key];
+      const sc = plateScale(a, plate.halfWidth);
+      const dw = a.framePx[0] * sc, dh = a.framePx[1] * sc;
+      const [ox, oy] = originOf(a);
+      for (const img of [this.plateBack[i], this.plateFront[i], this.plateMask[i]]) {
+        img.setOrigin(ox, oy).setDisplaySize(dw, dh).setPosition(cx, plate.cy);
+      }
+      this.softShadow(cx, plate.cy + 40, (a.visibleWidthWorld ?? plate.halfWidth * 2) * 0.9);
+      // 배지
+      this.gfxBadge.fillStyle(toInt(COLOR.cream), 1);
+      this.gfxBadge.fillRoundedRect(cx - 40, plate.cy + 64, 80, 48, 20);
+      this.gfxBadge.lineStyle(3, toInt(COLOR.outline), 1);
+      this.gfxBadge.strokeRoundedRect(cx - 40, plate.cy + 64, 80, 48, 20);
+      this.badgeText[i].setText(`×${plate.multiplier}`).setPosition(cx, plate.cy + 88);
     });
 
-    // 바람 화살표
-    if (this.round.wind !== 0) {
-      const dir = Math.sign(this.round.wind);
-      const mag = Math.min(60, 20 + Math.abs(this.round.wind) * 0.08);
-      const cx = this.content.world.width / 2;
-      const y = 150;
-      g.lineStyle(6, PAL.windArrow, 0.9);
-      g.beginPath();
-      g.moveTo(cx - mag * dir, y);
-      g.lineTo(cx + mag * dir, y);
-      g.strokePath();
-      // 화살촉
-      g.beginPath();
-      g.moveTo(cx + mag * dir, y);
-      g.lineTo(cx + (mag - 14) * dir, y - 9);
-      g.moveTo(cx + mag * dir, y);
-      g.lineTo(cx + (mag - 14) * dir, y + 9);
-      g.strokePath();
+    // 장애물(임시 도형 — 후속 발주 대상)
+    for (const o of this.round.obstacles) {
+      const p = obstaclePos(o, t);
+      this.gfxDynamic.fillStyle(PAL.obstacle, 1);
+      this.gfxDynamic.fillCircle(p.x, p.y, o.r);
+      this.gfxDynamic.lineStyle(3, PAL.obstacleRim, 0.9);
+      this.gfxDynamic.strokeCircle(p.x, p.y, o.r);
     }
+
+    // 고무줄(발사대 컵 → 초밥)
+    if (this.phase === 'aiming' && this.athleteImg) {
+      this.gfxBand.lineStyle(8, toInt(COLOR.text), 1);
+      for (const c of this.cupAnchors) {
+        this.gfxBand.beginPath();
+        this.gfxBand.moveTo(c.x, c.y);
+        this.gfxBand.lineTo(this.sushiImg.x, this.sushiImg.y);
+        this.gfxBand.strokePath();
+      }
+    }
+
+    // 바람 화살표
+    const windOn = this.round.wind !== 0;
+    this.windIcon.setVisible(windOn);
+    this.windLabel.setVisible(windOn);
+    if (windOn) this.windIcon.setFlipX(this.round.wind < 0);
   }
 
-  private makeSushi(): Phaser.GameObjects.Container {
-    const r = this.content.sim.sushiRadius;
-    const body = this.add.graphics();
-    body.fillStyle(PAL.sushi, 1);
-    body.fillCircle(0, 0, r);
-    body.fillStyle(PAL.sushiBand, 1);
-    body.fillRect(-r, -6, r * 2, 12);
-    body.lineStyle(3, 0x000000, 0.15);
-    body.strokeCircle(0, 0, r);
-    return this.add.container(0, 0, [body]);
+  private softShadow(x: number, y: number, w: number) {
+    this.gfxShadow.fillStyle(toInt(COLOR.outline), 0.2);
+    this.gfxShadow.fillEllipse(x, y, w, w / 4);
   }
 
   private placeSushiAtLauncher() {
-    this.tweens.killTweensOf(this.sushi);
-    this.sushi.setPosition(this.content.launch.x, this.content.launch.y - 30);
-    this.sushi.setRotation(0);
-    this.sushi.setScale(1);
-    this.sushi.setVisible(true);
+    this.tweens.killTweensOf(this.sushiImg);
+    // 시뮬 시작점(content.launch)과 표시 시작점을 일치 — 발사 순간 점프 없음.
+    this.sushiImg.setPosition(this.content.launch.x, this.content.launch.y);
+    this.sushiImg.setRotation(0);
+    this.sushiImg.setScale(this.sushiBaseScale());
+    this.sushiImg.setVisible(true);
+  }
+
+  private sushiBaseScale(): number {
+    const a = ART.sushi_projectile;
+    return a.frameWorld[0] / a.framePx[0];
   }
 
   private buildHud() {
-    const pad = 20;
-    this.hudRound = this.add.text(pad, pad, '', {
-      fontFamily: 'system-ui, sans-serif', fontSize: '30px', color: PAL.text, fontStyle: 'bold',
-    });
-    this.hudChar = this.add.text(pad, pad + 38, '', {
-      fontFamily: 'system-ui, sans-serif', fontSize: '20px', color: PAL.accentText,
-    });
-    this.hudSushi = this.add.text(pad, pad + 64, '', {
-      fontFamily: 'system-ui, sans-serif', fontSize: '20px', color: PAL.textDim,
-    });
-    this.hudScore = this.add.text(this.content.world.width - pad, pad, '', {
-      fontFamily: 'system-ui, sans-serif', fontSize: '30px', color: PAL.text, fontStyle: 'bold',
-    }).setOrigin(1, 0);
-    this.hudBest = this.add.text(this.content.world.width - pad, pad + 40, '', {
-      fontFamily: 'system-ui, sans-serif', fontSize: '20px', color: PAL.textDim,
-    }).setOrigin(1, 0);
+    this.hudPanel = this.add.nineslice(24 + 672 / 2, 24 + 148 / 2, 'panel', undefined, 672, 148, 64, 64, 64, 64)
+      .setDepth(D.hudPanel);
+    this.hudTitle = this.add.text(72, 72, '초밥 던지기', {
+      fontFamily: FONT, fontSize: '36px', color: COLOR.text,
+    }).setOrigin(0, 0.5).setDepth(D.hud);
+    this.hudRound = this.add.text(72, 120, '', {
+      fontFamily: FONT, fontSize: '26px', color: COLOR.outline,
+    }).setOrigin(0, 0.5).setDepth(D.hud);
+    this.hudScore = this.add.text(648, 72, '', {
+      fontFamily: FONT, fontSize: '34px', color: COLOR.text,
+    }).setOrigin(1, 0.5).setDepth(D.hud);
+    this.hudBest = this.add.text(648, 120, '', {
+      fontFamily: FONT, fontSize: '24px', color: COLOR.outline,
+    }).setOrigin(1, 0.5).setDepth(D.hud);
+    this.hudSushi = this.add.text(this.content.world.width / 2, this.content.world.height - 38, '', {
+      fontFamily: FONT, fontSize: '26px', color: COLOR.text,
+    }).setOrigin(0.5).setDepth(D.hud);
     this.refreshHud();
   }
 
   private refreshHud() {
-    this.hudRound.setText(`R${this.currentRound + 1}/${this.content.rounds.count}`);
-    this.hudChar.setText(this.selected ? `${this.selected.name} · ${this.selected.kind}` : '');
-    this.hudSushi.setText(`초밥 ${this.sushiLeftInRound}`);
+    this.hudRound.setText(
+      `라운드 ${this.currentRound + 1} / ${this.content.rounds.count}` +
+      (this.selected ? `  ·  ${this.selected.name}` : ''),
+    );
     this.hudScore.setText(`${this.totalScore}`);
     this.hudBest.setText(`BEST ${this.best}`);
+    this.hudSushi.setText(this.selected ? `남은 초밥 ${this.sushiLeftInRound}개` : '');
+    this.hudTitle.setVisible(this.phase !== 'select');
   }
 
   // ---- 입력 ----
@@ -307,7 +420,7 @@ export class GameScene extends Phaser.Scene {
     g.clear();
     if (velocity.x === 0 && velocity.y === 0) return;
     const res = simulateThrow(this.content, this.round, velocity, t0, this.mods);
-    const col = power01 > 0.2 ? PAL.aimGood : PAL.aimWeak;
+    const col = power01 > 0.2 ? toInt(COLOR.jade) : PAL.aimWeak;
     for (let i = 0; i < res.points.length; i += 6) {
       const pt = res.points[i];
       const a = 1 - i / res.points.length;
@@ -325,14 +438,14 @@ export class GameScene extends Phaser.Scene {
     this.flightAccum = 0;
     this.trailAccum = 0;
     this.phase = 'flying';
-    // 발사 손맛: 살짝 늘어났다가 + 작은 흔들림
+    const base = this.sushiBaseScale();
     this.cameras.main.shake(70, 0.0035);
-    this.tweens.add({ targets: this.sushi, scaleX: 0.78, scaleY: 1.28, duration: 70, yoyo: true });
+    this.tweens.add({ targets: this.sushiImg, scaleX: base * 0.78, scaleY: base * 1.28, duration: 70, yoyo: true });
   }
 
   // ---- 루프 (렌더 전용) ----
   update(_time: number, deltaMs: number) {
-    if (this.phase === 'select' || !this.round) return; // 선택 화면: 동적 렌더 없음
+    if (this.phase === 'select' || !this.round) return;
     const ds = deltaMs / 1000;
 
     if (this.phase === 'flying' && this.flightResult) {
@@ -341,12 +454,10 @@ export class GameScene extends Phaser.Scene {
         this.flightIndex++;
         this.flightAccum -= this.playbackStepHz;
       }
-      // 월드시간을 비행 진행에 고정 → 접시/장애물 렌더가 sim 접촉과 일치
       this.worldClock = this.flightT0 + this.flightIndex * this.content.sim.dt;
       const pt = this.flightPoints[this.flightIndex];
-      this.sushi.setPosition(pt.x, pt.y);
-      this.sushi.rotation += ds * 10;
-      // 궤적 잔상
+      this.sushiImg.setPosition(pt.x, pt.y);
+      this.sushiImg.rotation += ds * 10;
       this.trailAccum += ds;
       if (this.trailAccum >= 0.018) { this.trailAccum = 0; this.addTrailDot(pt.x, pt.y); }
       if (this.flightIndex >= this.flightPoints.length - 1) this.resolveThrow();
@@ -365,12 +476,17 @@ export class GameScene extends Phaser.Scene {
     this.sushiLeftInRound -= 1;
     if (this.totalScore > this.best) { this.best = this.totalScore; this.writeBest(this.best); }
     this.refreshHud();
+    // 착지: 각도 0 정착 + 그림만 Y오프셋(물리/점수는 불변).
+    this.sushiImg.setRotation(0);
+    if (res.landing.kind === 'hit') {
+      const off = ART.sushi_projectile.landedArtOffsetWorld ?? [0, 0];
+      this.sushiImg.y += off[1];
+    }
     this.showLandingPopup(res);
     this.playLandingJuice(res);
 
     this.time.delayedCall(850, () => {
       this.clearPopup();
-      this.sushi.setRotation(0);
       if (this.sushiLeftInRound > 0) {
         this.placeSushiAtLauncher();
         this.phase = 'aiming';
@@ -389,15 +505,15 @@ export class GameScene extends Phaser.Scene {
     let color: string;
     if (landing.kind === 'miss') {
       msg = landing.reason === 'obstacle' ? '쿵!' : 'MISS';
-      color = PAL.textDim;
+      color = COLOR.outline;
     } else if (landing.perfect) {
-      msg = `PERFECT  +${landing.score}`; color = PAL.perfect;
+      msg = `PERFECT  +${landing.score}`; color = COLOR.coral;
     } else {
-      msg = `+${landing.score}`; color = PAL.text;
+      msg = `+${landing.score}`; color = COLOR.text;
     }
     this.popup = this.add.text(point.x, point.y - 50, msg, {
-      fontFamily: 'system-ui, sans-serif', fontSize: '34px', color, fontStyle: 'bold',
-    }).setOrigin(0.5);
+      fontFamily: FONT, fontSize: '36px', color,
+    }).setOrigin(0.5).setDepth(D.popup);
     this.tweens.add({ targets: this.popup, y: point.y - 110, alpha: 0, duration: 820, ease: 'Cubic.easeOut' });
   }
 
@@ -406,12 +522,13 @@ export class GameScene extends Phaser.Scene {
   // ---- 타격감(juice) — 렌더 전용, 엔진 무관 ----
   private playLandingJuice(res: ThrowResult) {
     const lp = res.landing.point;
+    const base = this.sushiBaseScale();
     if (res.landing.kind === 'hit') {
       const mult = res.landing.multiplier ?? 1;
       this.cameras.main.shake(130, 0.003 + 0.0016 * mult);
       this.spawnBurst(lp.x, lp.y, plateColor(mult), 12);
       if (res.landing.perfect) this.spawnSparkle(lp.x, lp.y);
-      this.tweens.add({ targets: this.sushi, scaleX: 1.32, scaleY: 0.7, duration: 90, yoyo: true });
+      this.tweens.add({ targets: this.sushiImg, scaleX: base * 1.32, scaleY: base * 0.7, duration: 90, yoyo: true });
     } else if (res.landing.reason === 'obstacle') {
       this.cameras.main.shake(150, 0.006);
       this.spawnBurst(lp.x, lp.y, PAL.obstacleRim, 8);
@@ -419,7 +536,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private addTrailDot(x: number, y: number) {
-    const d = this.add.circle(x, y, this.content.sim.sushiRadius * 0.5, 0xffffff, 0.3);
+    const d = this.add.circle(x, y, this.content.sim.sushiRadius * 0.5, 0xffffff, 0.3).setDepth(D.sushi - 1);
     this.tweens.add({ targets: d, alpha: 0, scale: 0.3, duration: 240, onComplete: () => d.destroy() });
   }
 
@@ -427,7 +544,7 @@ export class GameScene extends Phaser.Scene {
     for (let i = 0; i < n; i++) {
       const a = (Math.PI * 2 * i) / n + Math.random() * 0.6;
       const dist = 26 + Math.random() * 34;
-      const p = this.add.circle(x, y, 5, color, 1);
+      const p = this.add.circle(x, y, 5, color, 1).setDepth(D.popup);
       this.tweens.add({
         targets: p, x: x + Math.cos(a) * dist, y: y + Math.sin(a) * dist,
         alpha: 0, scale: 0.2, duration: 340, ease: 'Cubic.easeOut', onComplete: () => p.destroy(),
@@ -438,7 +555,7 @@ export class GameScene extends Phaser.Scene {
   private spawnSparkle(x: number, y: number) {
     for (let i = 0; i < 6; i++) {
       const a = (Math.PI * 2 * i) / 6;
-      const s = this.add.star(x, y, 4, 4, 11, 0xffe08a);
+      const s = this.add.star(x, y, 4, 4, 11, 0xffe08a).setDepth(D.popup);
       this.tweens.add({
         targets: s, x: x + Math.cos(a) * 46, y: y + Math.sin(a) * 46,
         alpha: 0, angle: 140, duration: 460, ease: 'Cubic.easeOut', onComplete: () => s.destroy(),
@@ -452,43 +569,45 @@ export class GameScene extends Phaser.Scene {
     let done = false;
     try { done = localStorage.getItem(ONBOARD_KEY) === '1'; } catch { /* 무시 */ }
     if (done) return;
-    const { launch } = this.content;
-    this.onboardHint = this.add.text(launch.x, launch.y - 150, '초밥을 아래로 당겼다 놓으세요', {
-      fontFamily: 'system-ui, sans-serif', fontSize: '24px', color: PAL.accentText, fontStyle: 'bold',
-    }).setOrigin(0.5);
-    this.tweens.add({ targets: this.onboardHint, y: launch.y - 170, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.easeInOut' });
+    this.onboardPanel = this.add.nineslice(360, 953, 'panel', undefined, 480, 78, 64, 64, 64, 64)
+      .setDepth(D.hudPanel);
+    this.onboardHint = this.add.text(360, 953, '당겼다 놓아 접시를 노려요', {
+      fontFamily: FONT, fontSize: '28px', color: COLOR.text,
+    }).setOrigin(0.5).setDepth(D.onboard);
+    this.tweens.add({ targets: [this.onboardHint, this.onboardPanel], y: 940, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.easeInOut' });
   }
 
   private hideOnboard() {
     if (!this.onboardHint) return;
     try { localStorage.setItem(ONBOARD_KEY, '1'); } catch { /* 무시 */ }
     this.tweens.killTweensOf(this.onboardHint);
+    if (this.onboardPanel) this.tweens.killTweensOf(this.onboardPanel);
     this.onboardHint.destroy();
+    this.onboardPanel?.destroy();
     this.onboardHint = undefined;
+    this.onboardPanel = undefined;
   }
 
   private showDone() {
     this.phase = 'done';
     const { width, height } = this.content.world;
-    const panel = this.add.graphics();
-    panel.fillStyle(0x0e1116, 0.82);
+    const panel = this.add.graphics().setDepth(D.done);
+    panel.fillStyle(toInt(COLOR.text), 0.78);
     panel.fillRect(0, 0, width, height);
     const t1 = this.add.text(width / 2, height / 2 - 90, '대회 종료', {
-      fontFamily: 'system-ui, sans-serif', fontSize: '40px', color: PAL.text, fontStyle: 'bold',
-    }).setOrigin(0.5);
-    const t2 = this.add.text(width / 2, height / 2 - 20, `${this.totalScore}`, {
-      fontFamily: 'system-ui, sans-serif', fontSize: '64px', color: PAL.perfect, fontStyle: 'bold',
-    }).setOrigin(0.5);
-    const t3 = this.add.text(width / 2, height / 2 + 50, `BEST ${this.best}`, {
-      fontFamily: 'system-ui, sans-serif', fontSize: '26px', color: PAL.textDim,
-    }).setOrigin(0.5);
+      fontFamily: FONT, fontSize: '44px', color: COLOR.cream,
+    }).setOrigin(0.5).setDepth(D.done);
+    const t2 = this.add.text(width / 2, height / 2 - 14, `${this.totalScore}`, {
+      fontFamily: FONT, fontSize: '68px', color: COLOR.yellow,
+    }).setOrigin(0.5).setDepth(D.done);
+    const t3 = this.add.text(width / 2, height / 2 + 54, `BEST ${this.best}`, {
+      fontFamily: FONT, fontSize: '28px', color: COLOR.cream,
+    }).setOrigin(0.5).setDepth(D.done);
     const t4 = this.add.text(width / 2, height / 2 + 140, '탭하여 선수 다시 선택', {
-      fontFamily: 'system-ui, sans-serif', fontSize: '28px', color: PAL.text,
-    }).setOrigin(0.5);
+      fontFamily: FONT, fontSize: '30px', color: COLOR.cream,
+    }).setOrigin(0.5).setDepth(D.done);
     this.doneObjects = [panel, t1, t2, t3, t4];
   }
-
-  private doneObjects: Phaser.GameObjects.GameObject[] = [];
 
   private restart() {
     for (const o of this.doneObjects) o.destroy();
@@ -497,7 +616,6 @@ export class GameScene extends Phaser.Scene {
     this.selected = undefined;
     this.mods = NEUTRAL_MODS;
     this.refreshHud();
-    this.placeSushiAtLauncher();
     this.showCharacterSelect();
   }
 
