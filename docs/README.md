@@ -15,9 +15,11 @@
 | 밸런스/수치 수정 | `../src/content/sushi-toss.json` (코드 하드코딩 금지) |
 
 | 시장·경쟁 근거 | `research/market.md` (경쟁 비교표 + 포지셔닝 + 리스크) |
+| 컨셉·차별점 | `product/concept.md` |
+| 코어 루프·깊이 | `product/core-loop.md` |
+| MVP 스코프·로드맵 | `roadmap.md` |
 
 ## 아직 없음 (해당 단계 진입 시 생성)
-- `product/concept.md`, `product/core-loop.md`, `roadmap.md` — 기획
 - `product/bm.md` — BM
 - `design/design-rules.md`, `product/mockups/` — 디자인
 - `qa/*` — QA
