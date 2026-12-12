@@ -11,6 +11,7 @@ import rawContent from '../content/sushi-toss.json';
 import rawChars from '../content/characters.json';
 
 const BEST_KEY = 'foodolympic.sushitoss.best.v1';
+const ONBOARD_KEY = 'foodolympic.onboarded.v1';
 
 type Phase = 'select' | 'aiming' | 'flying' | 'resolved' | 'done';
 
@@ -45,6 +46,9 @@ export class GameScene extends Phaser.Scene {
   private sushiLeftInRound = 0;
   private totalScore = 0;
   private best = 0;
+
+  private onboardHint?: Phaser.GameObjects.Text;
+  private trailAccum = 0;
 
   private worldClock = 0;      // 이동 요소용 연속 시간(초)
   private flightT0 = 0;        // 발사 순간 worldClock
@@ -165,6 +169,7 @@ export class GameScene extends Phaser.Scene {
     this.placeSushiAtLauncher();
     this.phase = 'aiming';
     this.refreshHud();
+    if (index === 0) this.maybeShowOnboard();
   }
 
   // ---- 렌더 구성 ----
@@ -237,8 +242,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private placeSushiAtLauncher() {
+    this.tweens.killTweensOf(this.sushi);
     this.sushi.setPosition(this.content.launch.x, this.content.launch.y - 30);
     this.sushi.setRotation(0);
+    this.sushi.setScale(1);
     this.sushi.setVisible(true);
   }
 
@@ -310,12 +317,17 @@ export class GameScene extends Phaser.Scene {
   }
 
   private commitThrow(velocity: Vec2) {
+    this.hideOnboard();
     this.flightT0 = this.worldClock;
     this.flightResult = simulateThrow(this.content, this.round, velocity, this.flightT0, this.mods);
     this.flightPoints = this.flightResult.points;
     this.flightIndex = 0;
     this.flightAccum = 0;
+    this.trailAccum = 0;
     this.phase = 'flying';
+    // 발사 손맛: 살짝 늘어났다가 + 작은 흔들림
+    this.cameras.main.shake(70, 0.0035);
+    this.tweens.add({ targets: this.sushi, scaleX: 0.78, scaleY: 1.28, duration: 70, yoyo: true });
   }
 
   // ---- 루프 (렌더 전용) ----
@@ -334,6 +346,9 @@ export class GameScene extends Phaser.Scene {
       const pt = this.flightPoints[this.flightIndex];
       this.sushi.setPosition(pt.x, pt.y);
       this.sushi.rotation += ds * 10;
+      // 궤적 잔상
+      this.trailAccum += ds;
+      if (this.trailAccum >= 0.018) { this.trailAccum = 0; this.addTrailDot(pt.x, pt.y); }
       if (this.flightIndex >= this.flightPoints.length - 1) this.resolveThrow();
     } else {
       this.worldClock += ds;
@@ -351,6 +366,7 @@ export class GameScene extends Phaser.Scene {
     if (this.totalScore > this.best) { this.best = this.totalScore; this.writeBest(this.best); }
     this.refreshHud();
     this.showLandingPopup(res);
+    this.playLandingJuice(res);
 
     this.time.delayedCall(850, () => {
       this.clearPopup();
@@ -386,6 +402,70 @@ export class GameScene extends Phaser.Scene {
   }
 
   private clearPopup() { this.popup?.destroy(); this.popup = undefined; }
+
+  // ---- 타격감(juice) — 렌더 전용, 엔진 무관 ----
+  private playLandingJuice(res: ThrowResult) {
+    const lp = res.landing.point;
+    if (res.landing.kind === 'hit') {
+      const mult = res.landing.multiplier ?? 1;
+      this.cameras.main.shake(130, 0.003 + 0.0016 * mult);
+      this.spawnBurst(lp.x, lp.y, plateColor(mult), 12);
+      if (res.landing.perfect) this.spawnSparkle(lp.x, lp.y);
+      this.tweens.add({ targets: this.sushi, scaleX: 1.32, scaleY: 0.7, duration: 90, yoyo: true });
+    } else if (res.landing.reason === 'obstacle') {
+      this.cameras.main.shake(150, 0.006);
+      this.spawnBurst(lp.x, lp.y, PAL.obstacleRim, 8);
+    }
+  }
+
+  private addTrailDot(x: number, y: number) {
+    const d = this.add.circle(x, y, this.content.sim.sushiRadius * 0.5, 0xffffff, 0.3);
+    this.tweens.add({ targets: d, alpha: 0, scale: 0.3, duration: 240, onComplete: () => d.destroy() });
+  }
+
+  private spawnBurst(x: number, y: number, color: number, n: number) {
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 * i) / n + Math.random() * 0.6;
+      const dist = 26 + Math.random() * 34;
+      const p = this.add.circle(x, y, 5, color, 1);
+      this.tweens.add({
+        targets: p, x: x + Math.cos(a) * dist, y: y + Math.sin(a) * dist,
+        alpha: 0, scale: 0.2, duration: 340, ease: 'Cubic.easeOut', onComplete: () => p.destroy(),
+      });
+    }
+  }
+
+  private spawnSparkle(x: number, y: number) {
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 * i) / 6;
+      const s = this.add.star(x, y, 4, 4, 11, 0xffe08a);
+      this.tweens.add({
+        targets: s, x: x + Math.cos(a) * 46, y: y + Math.sin(a) * 46,
+        alpha: 0, angle: 140, duration: 460, ease: 'Cubic.easeOut', onComplete: () => s.destroy(),
+      });
+    }
+  }
+
+  // ---- 온보딩(첫 조작 안내) ----
+  private maybeShowOnboard() {
+    if (this.onboardHint) return;
+    let done = false;
+    try { done = localStorage.getItem(ONBOARD_KEY) === '1'; } catch { /* 무시 */ }
+    if (done) return;
+    const { launch } = this.content;
+    this.onboardHint = this.add.text(launch.x, launch.y - 150, '초밥을 아래로 당겼다 놓으세요', {
+      fontFamily: 'system-ui, sans-serif', fontSize: '24px', color: PAL.accentText, fontStyle: 'bold',
+    }).setOrigin(0.5);
+    this.tweens.add({ targets: this.onboardHint, y: launch.y - 170, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.easeInOut' });
+  }
+
+  private hideOnboard() {
+    if (!this.onboardHint) return;
+    try { localStorage.setItem(ONBOARD_KEY, '1'); } catch { /* 무시 */ }
+    this.tweens.killTweensOf(this.onboardHint);
+    this.onboardHint.destroy();
+    this.onboardHint = undefined;
+  }
 
   private showDone() {
     this.phase = 'done';
