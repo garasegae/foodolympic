@@ -1,0 +1,169 @@
+{
+  "pngCount": 10,
+  "checks": [
+    {
+      "id": "bg_festival_day",
+      "rgba8": true,
+      "hashVerified": true,
+      "borderAlphaMax": 255,
+      "framePx": [
+        1080,
+        1920
+      ],
+      "inkBoundsPx": [
+        0,
+        0,
+        1080,
+        1920
+      ]
+    },
+    {
+      "id": "char_gimbap_idle",
+      "rgba8": true,
+      "hashVerified": true,
+      "borderAlphaMax": 0,
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        80,
+        80,
+        432,
+        481
+      ]
+    },
+    {
+      "id": "char_hotdog_idle",
+      "rgba8": true,
+      "hashVerified": true,
+      "borderAlphaMax": 0,
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        110,
+        32,
+        401,
+        481
+      ]
+    },
+    {
+      "id": "char_macaron_idle",
+      "rgba8": true,
+      "hashVerified": true,
+      "borderAlphaMax": 0,
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        85,
+        112,
+        429,
+        481
+      ]
+    },
+    {
+      "id": "launcher_body",
+      "rgba8": true,
+      "hashVerified": true,
+      "borderAlphaMax": 0,
+      "framePx": [
+        512,
+        352
+      ],
+      "inkBoundsPx": [
+        45,
+        42,
+        466,
+        310
+      ]
+    },
+    {
+      "id": "plate_x1",
+      "rgba8": true,
+      "hashVerified": true,
+      "borderAlphaMax": 0,
+      "framePx": [
+        640,
+        336
+      ],
+      "inkBoundsPx": [
+        34,
+        24,
+        609,
+        313
+      ]
+    },
+    {
+      "id": "plate_x2",
+      "rgba8": true,
+      "hashVerified": true,
+      "borderAlphaMax": 0,
+      "framePx": [
+        448,
+        240
+      ],
+      "inkBoundsPx": [
+        25,
+        20,
+        422,
+        219
+      ]
+    },
+    {
+      "id": "plate_x3",
+      "rgba8": true,
+      "hashVerified": true,
+      "borderAlphaMax": 0,
+      "framePx": [
+        320,
+        176
+      ],
+      "inkBoundsPx": [
+        28,
+        23,
+        292,
+        154
+      ]
+    },
+    {
+      "id": "sushi_projectile",
+      "rgba8": true,
+      "hashVerified": true,
+      "borderAlphaMax": 0,
+      "framePx": [
+        192,
+        192
+      ],
+      "inkBoundsPx": [
+        19,
+        44,
+        173,
+        148
+      ]
+    },
+    {
+      "id": "ui_panel_cream",
+      "rgba8": true,
+      "hashVerified": true,
+      "borderAlphaMax": 0,
+      "framePx": [
+        512,
+        192
+      ],
+      "inkBoundsPx": [
+        16,
+        8,
+        496,
+        186
+      ]
+    }
+  ],
+  "projectileInkRadiusWorldAlpha96": 25.95936996325005,
+  "physicalRadiusWorld": 26,
+  "footBaselineMaxErrorPx": 1,
+  "manualReview": "whole characters complete; plates and launcher preserve aspect; transparent cutouts registered; generated reference reviewed at phone size"
+}

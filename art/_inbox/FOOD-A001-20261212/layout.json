@@ -1,0 +1,34 @@
+{
+  "referenceOnly": true,
+  "sourceCommit": "816b88cbf2c8f727fc7b6edb0f5193400fc98051",
+  "gameplay": {
+    "world": [
+      720,
+      1280
+    ],
+    "launch": [
+      360,
+      1130
+    ],
+    "launcherGround": [
+      360,
+      1195
+    ],
+    "idleAthleteFeet": [
+      260,
+      1195
+    ],
+    "hud": [
+      24,
+      24,
+      672,
+      148
+    ],
+    "plateBadgesOffsetWorld": [
+      0,
+      64
+    ]
+  },
+  "safeArea": "Inset host viewport with env(safe-area-inset-*); fit 720x1280 world uniformly inside remaining area; center letterbox. Do not stretch. Convert 44 CSS px touch area to world using actual scale.",
+  "sourceOfTruth": "reference/*.json are read-only snapshots for this composition proof. Runtime must import src/content and live engine state."
+}

@@ -1,0 +1,9 @@
+{
+  "package": "FOOD-A001-R1",
+  "path": "art/_inbox/FOOD-A001-20261212",
+  "handoff": "art/_inbox/FOOD-A001-20261212/HANDOFF.md",
+  "status": "DELIVERED_FOR_FIRST_IMPLEMENTATION",
+  "date": "2026-12-12",
+  "approvedBy": "master: 이걸로 만들어서 전달해봐 우선 구현해보고 추가로 확인해볼게",
+  "scope": "10 PNG + 7 SVG + font + art assembly reference; gameplay implementation by Food"
+}

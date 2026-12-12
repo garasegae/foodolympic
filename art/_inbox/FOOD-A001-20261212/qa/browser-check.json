@@ -1,0 +1,110 @@
+[
+  {
+    "width": 393,
+    "height": 852,
+    "mode": "ready",
+    "fonts": true,
+    "horizontalOverflow": false,
+    "verticalOverflow": false,
+    "broken": 0
+  },
+  {
+    "width": 393,
+    "height": 852,
+    "mode": "landed",
+    "fonts": true,
+    "horizontalOverflow": false,
+    "verticalOverflow": false,
+    "broken": 0
+  },
+  {
+    "width": 393,
+    "height": 852,
+    "mode": "selection",
+    "fonts": true,
+    "horizontalOverflow": false,
+    "verticalOverflow": false,
+    "broken": 0
+  },
+  {
+    "width": 393,
+    "height": 852,
+    "mode": "sheet",
+    "fonts": true,
+    "horizontalOverflow": false,
+    "verticalOverflow": false,
+    "broken": 0
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "mode": "ready",
+    "fonts": true,
+    "horizontalOverflow": false,
+    "verticalOverflow": false,
+    "broken": 0
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "mode": "landed",
+    "fonts": true,
+    "horizontalOverflow": false,
+    "verticalOverflow": false,
+    "broken": 0
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "mode": "selection",
+    "fonts": true,
+    "horizontalOverflow": false,
+    "verticalOverflow": false,
+    "broken": 0
+  },
+  {
+    "width": 320,
+    "height": 568,
+    "mode": "sheet",
+    "fonts": true,
+    "horizontalOverflow": false,
+    "verticalOverflow": false,
+    "broken": 0
+  },
+  {
+    "width": 430,
+    "height": 932,
+    "mode": "ready",
+    "fonts": true,
+    "horizontalOverflow": false,
+    "verticalOverflow": false,
+    "broken": 0
+  },
+  {
+    "width": 430,
+    "height": 932,
+    "mode": "landed",
+    "fonts": true,
+    "horizontalOverflow": false,
+    "verticalOverflow": false,
+    "broken": 0
+  },
+  {
+    "width": 430,
+    "height": 932,
+    "mode": "selection",
+    "fonts": true,
+    "horizontalOverflow": false,
+    "verticalOverflow": false,
+    "broken": 0
+  },
+  {
+    "width": 430,
+    "height": 932,
+    "mode": "sheet",
+    "fonts": true,
+    "horizontalOverflow": false,
+    "verticalOverflow": false,
+    "broken": 0
+  }
+]
