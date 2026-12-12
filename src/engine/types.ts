@@ -34,6 +34,26 @@ export const ContentSchema = z.object({
     surfaceInset: z.number().nonnegative(),
     layout: z.array(PlateSchema).min(1),
   }),
+  rounds: z.object({
+    count: z.number().int().positive(),
+    sushiPerRound: z.number().int().positive(),
+    tiers: z.array(z.object({
+      wind: z.number().nonnegative(),      // 바람 세기(0=없음), 방향은 시드로
+      moving: z.boolean(),                 // 접시 이동
+      obstacles: z.number().int().nonnegative(),
+    })).min(1),
+    motion: z.object({                     // 접시 이동 파라미터 범위
+      ampMin: z.number().nonnegative(), ampMax: z.number().positive(),
+      freqMin: z.number().positive(), freqMax: z.number().positive(),
+    }),
+    obstacle: z.object({
+      radius: z.number().positive(),
+      ampMin: z.number().nonnegative(), ampMax: z.number().positive(),
+      freqMin: z.number().positive(), freqMax: z.number().positive(),
+      yBand: z.tuple([z.number(), z.number()]),
+      xBand: z.tuple([z.number(), z.number()]),
+    }),
+  }),
 });
 
 export type Plate = z.infer<typeof PlateSchema>;
@@ -41,8 +61,35 @@ export type Content = z.infer<typeof ContentSchema>;
 
 export interface Vec2 { x: number; y: number; }
 
+// 결정론 사인 운동 파라미터
+export interface Motion { amp: number; freq: number; phase: number; }
+
+export interface PlateRuntime {
+  id: string;
+  cx: number; cy: number;
+  halfWidth: number;
+  multiplier: number;
+  motion?: Motion; // 가로 이동(있으면)
+}
+
+export interface ObstacleRuntime {
+  x: number; y: number; r: number;
+  motion?: Motion; // 가로 이동(있으면)
+}
+
+// 한 라운드의 구체 상태 (시드로 결정론 생성)
+export interface RoundState {
+  index: number;
+  wind: number; // 가로 가속(부호 있음)
+  plates: PlateRuntime[];
+  obstacles: ObstacleRuntime[];
+}
+
+export type MissReason = 'out' | 'obstacle' | 'none';
+
 export interface Landing {
   kind: 'hit' | 'miss';
+  reason?: MissReason;
   plateId?: string;
   multiplier?: number;
   perfect?: boolean;

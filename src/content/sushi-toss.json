@@ -18,5 +18,22 @@
       { "id": "p2", "cx": 470, "cy": 560, "halfWidth": 66, "multiplier": 2 },
       { "id": "p3", "cx": 300, "cy": 360, "halfWidth": 44, "multiplier": 3 }
     ]
+  },
+  "rounds": {
+    "count": 5,
+    "sushiPerRound": 3,
+    "tiers": [
+      { "wind": 0, "moving": false, "obstacles": 0 },
+      { "wind": 0, "moving": true, "obstacles": 0 },
+      { "wind": 0, "moving": true, "obstacles": 2 },
+      { "wind": 340, "moving": false, "obstacles": 0 },
+      { "wind": 340, "moving": true, "obstacles": 2 }
+    ],
+    "motion": { "ampMin": 40, "ampMax": 110, "freqMin": 0.14, "freqMax": 0.32 },
+    "obstacle": {
+      "radius": 28,
+      "ampMin": 70, "ampMax": 150, "freqMin": 0.18, "freqMax": 0.4,
+      "yBand": [440, 900], "xBand": [160, 560]
+    }
   }
 }

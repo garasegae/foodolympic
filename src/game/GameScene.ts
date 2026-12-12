@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import type { Content, ThrowResult, Vec2 } from '../engine/types';
+import type { Content, RoundState, ThrowResult, Vec2 } from '../engine/types';
 import { aimToVelocity, simulateThrow, validateContent } from '../engine/sim';
+import { generateRound, obstaclePos, plateCenterX } from '../engine/level';
 import { PAL, plateColor } from './palette';
 import rawContent from '../content/sushi-toss.json';
 
@@ -11,91 +12,146 @@ type Phase = 'aiming' | 'flying' | 'resolved' | 'done';
 export class GameScene extends Phaser.Scene {
   private content!: Content;
 
-  private gfxField!: Phaser.GameObjects.Graphics;
+  private gfxField!: Phaser.GameObjects.Graphics;   // 정적(발사대)
+  private gfxDynamic!: Phaser.GameObjects.Graphics; // 접시·장애물·바람(매 프레임)
   private gfxAim!: Phaser.GameObjects.Graphics;
+  private plateLabels: Phaser.GameObjects.Text[] = [];
   private sushi!: Phaser.GameObjects.Container;
 
+  private hudRound!: Phaser.GameObjects.Text;
+  private hudSushi!: Phaser.GameObjects.Text;
   private hudScore!: Phaser.GameObjects.Text;
-  private hudThrows!: Phaser.GameObjects.Text;
   private hudBest!: Phaser.GameObjects.Text;
   private popup?: Phaser.GameObjects.Text;
 
   private phase: Phase = 'aiming';
   private dragging = false;
   private dragStart: Vec2 = { x: 0, y: 0 };
+  private curDrag: Vec2 = { x: 0, y: 0 };
 
+  private seed = 1;
+  private round!: RoundState;
+  private currentRound = 0;
+  private sushiLeftInRound = 0;
   private totalScore = 0;
-  private throwsLeft = 5;
   private best = 0;
 
-  // 비행 애니메이션 상태 (렌더 전용 — 엔진 상태를 바꾸지 않는다)
+  private worldClock = 0;      // 이동 요소용 연속 시간(초)
+  private flightT0 = 0;        // 발사 순간 worldClock
   private flightPoints: Vec2[] = [];
   private flightIndex = 0;
+  private flightAccum = 0;
   private flightResult?: ThrowResult;
-  private readonly playbackStepHz = 1 / 160; // 샘플 한 개를 얼마의 실시간에 재생할지
+  private readonly playbackStepHz = 1 / 160;
 
-  constructor() {
-    super('game');
-  }
+  constructor() { super('game'); }
 
   init() {
     this.content = validateContent(rawContent);
-    this.throwsLeft = this.content.round.sushiPerThrowSet;
     this.best = this.readBest();
+    this.seed = (Date.now() & 0xffffffff) >>> 0; // 세션 시드(렌더 입력 — 엔진 밖)
   }
 
   create() {
     const { width, height } = this.content.world;
 
-    // 배경 그라데이션
     const bg = this.add.graphics();
     bg.fillGradientStyle(PAL.bgTop, PAL.bgTop, PAL.bgBottom, PAL.bgBottom, 1);
     bg.fillRect(0, 0, width, height);
 
     this.gfxField = this.add.graphics();
-    this.drawPlates();
+    this.drawLauncher();
 
+    this.gfxDynamic = this.add.graphics();
     this.gfxAim = this.add.graphics();
 
-    this.sushi = this.makeSushi();
-    this.placeSushiAtLauncher();
+    this.plateLabels = this.content.plates.layout.map(() =>
+      this.add.text(0, 0, '', {
+        fontFamily: 'system-ui, sans-serif', fontSize: '22px', color: '#0e1116', fontStyle: 'bold',
+      }).setOrigin(0.5),
+    );
 
+    this.sushi = this.makeSushi();
     this.buildHud();
 
-    // 입력
     this.input.on('pointerdown', this.onPointerDown, this);
     this.input.on('pointermove', this.onPointerMove, this);
     this.input.on('pointerup', this.onPointerUp, this);
     this.input.on('pointerupoutside', this.onPointerUp, this);
+
+    this.startSet();
+  }
+
+  // ---- 세트/라운드 ----
+  private startSet() {
+    this.totalScore = 0;
+    this.currentRound = 0;
+    this.startRound(0);
+  }
+
+  private startRound(index: number) {
+    this.currentRound = index;
+    this.round = generateRound(this.content, this.seed, index);
+    this.sushiLeftInRound = this.content.rounds.sushiPerRound;
+    this.placeSushiAtLauncher();
+    this.phase = 'aiming';
+    this.refreshHud();
   }
 
   // ---- 렌더 구성 ----
-  private drawPlates() {
+  private drawLauncher() {
     const g = this.gfxField;
     g.clear();
-    // 발사대
     const { x, y } = this.content.launch;
     g.fillStyle(PAL.launcher, 1);
     g.fillRoundedRect(x - 70, y - 8, 140, 70, 14);
     g.lineStyle(4, PAL.launcherRim, 1);
     g.strokeRoundedRect(x - 70, y - 8, 140, 70, 14);
+  }
 
-    for (const p of this.content.plates.layout) {
-      const col = plateColor(p.multiplier);
-      // 접시 윗면 (타원)
-      g.fillStyle(col, 1);
-      g.fillEllipse(p.cx, p.cy, p.halfWidth * 2, 26);
+  // 매 프레임: 접시(이동)·장애물(이동)·바람 화살표
+  private drawDynamic(t: number) {
+    const g = this.gfxDynamic;
+    g.clear();
+
+    // 장애물
+    for (const o of this.round.obstacles) {
+      const p = obstaclePos(o, t);
+      g.fillStyle(PAL.obstacle, 1);
+      g.fillCircle(p.x, p.y, o.r);
+      g.lineStyle(3, PAL.obstacleRim, 0.9);
+      g.strokeCircle(p.x, p.y, o.r);
+    }
+
+    // 접시
+    this.round.plates.forEach((plate, i) => {
+      const cx = plateCenterX(plate, t);
+      g.fillStyle(plateColor(plate.multiplier), 1);
+      g.fillEllipse(cx, plate.cy, plate.halfWidth * 2, 26);
       g.lineStyle(3, PAL.plateRim, 0.9);
-      g.strokeEllipse(p.cx, p.cy, p.halfWidth * 2, 26);
-      // 배수 라벨
-      this.add
-        .text(p.cx, p.cy - 2, `x${p.multiplier}`, {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '22px',
-          color: '#0e1116',
-          fontStyle: 'bold',
-        })
-        .setOrigin(0.5);
+      g.strokeEllipse(cx, plate.cy, plate.halfWidth * 2, 26);
+      const label = this.plateLabels[i];
+      label.setText(`x${plate.multiplier}`).setPosition(cx, plate.cy - 2);
+    });
+
+    // 바람 화살표
+    if (this.round.wind !== 0) {
+      const dir = Math.sign(this.round.wind);
+      const mag = Math.min(60, 20 + Math.abs(this.round.wind) * 0.08);
+      const cx = this.content.world.width / 2;
+      const y = 150;
+      g.lineStyle(6, PAL.windArrow, 0.9);
+      g.beginPath();
+      g.moveTo(cx - mag * dir, y);
+      g.lineTo(cx + mag * dir, y);
+      g.strokePath();
+      // 화살촉
+      g.beginPath();
+      g.moveTo(cx + mag * dir, y);
+      g.lineTo(cx + (mag - 14) * dir, y - 9);
+      g.moveTo(cx + mag * dir, y);
+      g.lineTo(cx + (mag - 14) * dir, y + 9);
+      g.strokePath();
     }
   }
 
@@ -113,13 +169,17 @@ export class GameScene extends Phaser.Scene {
 
   private placeSushiAtLauncher() {
     this.sushi.setPosition(this.content.launch.x, this.content.launch.y - 30);
+    this.sushi.setRotation(0);
     this.sushi.setVisible(true);
   }
 
   private buildHud() {
     const pad = 20;
-    this.hudThrows = this.add.text(pad, pad, '', {
+    this.hudRound = this.add.text(pad, pad, '', {
       fontFamily: 'system-ui, sans-serif', fontSize: '30px', color: PAL.text, fontStyle: 'bold',
+    });
+    this.hudSushi = this.add.text(pad, pad + 38, '', {
+      fontFamily: 'system-ui, sans-serif', fontSize: '20px', color: PAL.textDim,
     });
     this.hudScore = this.add.text(this.content.world.width - pad, pad, '', {
       fontFamily: 'system-ui, sans-serif', fontSize: '30px', color: PAL.text, fontStyle: 'bold',
@@ -131,7 +191,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private refreshHud() {
-    this.hudThrows.setText(`초밥 ${this.throwsLeft}`);
+    this.hudRound.setText(`R${this.currentRound + 1}/${this.content.rounds.count}`);
+    this.hudSushi.setText(`초밥 ${this.sushiLeftInRound}`);
     this.hudScore.setText(`${this.totalScore}`);
     this.hudBest.setText(`BEST ${this.best}`);
   }
@@ -142,12 +203,12 @@ export class GameScene extends Phaser.Scene {
     if (this.phase !== 'aiming') return;
     this.dragging = true;
     this.dragStart = { x: p.worldX, y: p.worldY };
+    this.curDrag = { x: 0, y: 0 };
   }
 
   private onPointerMove(p: Phaser.Input.Pointer) {
     if (!this.dragging || this.phase !== 'aiming') return;
-    const drag = { x: p.worldX - this.dragStart.x, y: p.worldY - this.dragStart.y };
-    this.drawAimPreview(drag);
+    this.curDrag = { x: p.worldX - this.dragStart.x, y: p.worldY - this.dragStart.y };
   }
 
   private onPointerUp(p: Phaser.Input.Pointer) {
@@ -156,18 +217,17 @@ export class GameScene extends Phaser.Scene {
     this.gfxAim.clear();
     const drag = { x: p.worldX - this.dragStart.x, y: p.worldY - this.dragStart.y };
     const { velocity } = aimToVelocity(this.content, drag);
-    if (velocity.x === 0 && velocity.y === 0) return; // 약한 당김 → 발사 취소
+    if (velocity.x === 0 && velocity.y === 0) return;
     this.commitThrow(velocity);
   }
 
-  private drawAimPreview(drag: Vec2) {
+  private drawAimPreview(drag: Vec2, t0: number) {
     const { velocity, power01 } = aimToVelocity(this.content, drag);
     const g = this.gfxAim;
     g.clear();
     if (velocity.x === 0 && velocity.y === 0) return;
-    const res = simulateThrow(this.content, velocity);
+    const res = simulateThrow(this.content, this.round, velocity, t0);
     const col = power01 > 0.2 ? PAL.aimGood : PAL.aimWeak;
-    // 궤적 점선 (샘플 다운샘플)
     for (let i = 0; i < res.points.length; i += 6) {
       const pt = res.points[i];
       const a = 1 - i / res.points.length;
@@ -177,48 +237,57 @@ export class GameScene extends Phaser.Scene {
   }
 
   private commitThrow(velocity: Vec2) {
-    this.flightResult = simulateThrow(this.content, velocity);
+    this.flightT0 = this.worldClock;
+    this.flightResult = simulateThrow(this.content, this.round, velocity, this.flightT0);
     this.flightPoints = this.flightResult.points;
     this.flightIndex = 0;
-    this.phase = 'flying';
     this.flightAccum = 0;
+    this.phase = 'flying';
   }
 
-  // ---- 비행 애니메이션 (렌더 전용) ----
-  private flightAccum = 0;
+  // ---- 루프 (렌더 전용) ----
   update(_time: number, deltaMs: number) {
-    if (this.phase !== 'flying' || !this.flightResult) return;
-    this.flightAccum += deltaMs / 1000;
-    while (this.flightAccum >= this.playbackStepHz && this.flightIndex < this.flightPoints.length - 1) {
-      this.flightIndex++;
-      this.flightAccum -= this.playbackStepHz;
-    }
-    const pt = this.flightPoints[this.flightIndex];
-    this.sushi.setPosition(pt.x, pt.y);
-    this.sushi.rotation += (deltaMs / 1000) * 10;
+    const ds = deltaMs / 1000;
 
-    if (this.flightIndex >= this.flightPoints.length - 1) {
-      this.resolveThrow();
+    if (this.phase === 'flying' && this.flightResult) {
+      this.flightAccum += ds;
+      while (this.flightAccum >= this.playbackStepHz && this.flightIndex < this.flightPoints.length - 1) {
+        this.flightIndex++;
+        this.flightAccum -= this.playbackStepHz;
+      }
+      // 월드시간을 비행 진행에 고정 → 접시/장애물 렌더가 sim 접촉과 일치
+      this.worldClock = this.flightT0 + this.flightIndex * this.content.sim.dt;
+      const pt = this.flightPoints[this.flightIndex];
+      this.sushi.setPosition(pt.x, pt.y);
+      this.sushi.rotation += ds * 10;
+      if (this.flightIndex >= this.flightPoints.length - 1) this.resolveThrow();
+    } else {
+      this.worldClock += ds;
     }
+
+    this.drawDynamic(this.worldClock);
+    if (this.dragging && this.phase === 'aiming') this.drawAimPreview(this.curDrag, this.worldClock);
   }
 
   private resolveThrow() {
     const res = this.flightResult!;
     this.phase = 'resolved';
     this.totalScore += res.landing.score;
-    this.throwsLeft -= 1;
+    this.sushiLeftInRound -= 1;
     if (this.totalScore > this.best) { this.best = this.totalScore; this.writeBest(this.best); }
     this.refreshHud();
     this.showLandingPopup(res);
 
     this.time.delayedCall(850, () => {
       this.clearPopup();
-      this.sushi.rotation = 0;
-      if (this.throwsLeft <= 0) {
-        this.showDone();
-      } else {
+      this.sushi.setRotation(0);
+      if (this.sushiLeftInRound > 0) {
         this.placeSushiAtLauncher();
         this.phase = 'aiming';
+      } else if (this.currentRound + 1 < this.content.rounds.count) {
+        this.startRound(this.currentRound + 1);
+      } else {
+        this.showDone();
       }
     });
   }
@@ -228,13 +297,18 @@ export class GameScene extends Phaser.Scene {
     const point = landing.point;
     let msg: string;
     let color: string;
-    if (landing.kind === 'miss') { msg = 'MISS'; color = PAL.textDim; }
-    else if (landing.perfect) { msg = `PERFECT!  +${landing.score}`; color = PAL.perfect; }
-    else { msg = `+${landing.score}`; color = PAL.text; }
+    if (landing.kind === 'miss') {
+      msg = landing.reason === 'obstacle' ? '쿵!' : 'MISS';
+      color = PAL.textDim;
+    } else if (landing.perfect) {
+      msg = `PERFECT  +${landing.score}`; color = PAL.perfect;
+    } else {
+      msg = `+${landing.score}`; color = PAL.text;
+    }
     this.popup = this.add.text(point.x, point.y - 50, msg, {
       fontFamily: 'system-ui, sans-serif', fontSize: '34px', color, fontStyle: 'bold',
     }).setOrigin(0.5);
-    this.tweens.add({ targets: this.popup, y: point.y - 110, alpha: 0.0, duration: 820, ease: 'Cubic.easeOut' });
+    this.tweens.add({ targets: this.popup, y: point.y - 110, alpha: 0, duration: 820, ease: 'Cubic.easeOut' });
   }
 
   private clearPopup() { this.popup?.destroy(); this.popup = undefined; }
@@ -245,11 +319,11 @@ export class GameScene extends Phaser.Scene {
     const panel = this.add.graphics();
     panel.fillStyle(0x0e1116, 0.82);
     panel.fillRect(0, 0, width, height);
-    const t1 = this.add.text(width / 2, height / 2 - 90, '세트 종료', {
+    const t1 = this.add.text(width / 2, height / 2 - 90, '대회 종료', {
       fontFamily: 'system-ui, sans-serif', fontSize: '40px', color: PAL.text, fontStyle: 'bold',
     }).setOrigin(0.5);
-    const t2 = this.add.text(width / 2, height / 2 - 20, `점수 ${this.totalScore}`, {
-      fontFamily: 'system-ui, sans-serif', fontSize: '56px', color: PAL.perfect, fontStyle: 'bold',
+    const t2 = this.add.text(width / 2, height / 2 - 20, `${this.totalScore}`, {
+      fontFamily: 'system-ui, sans-serif', fontSize: '64px', color: PAL.perfect, fontStyle: 'bold',
     }).setOrigin(0.5);
     const t3 = this.add.text(width / 2, height / 2 + 50, `BEST ${this.best}`, {
       fontFamily: 'system-ui, sans-serif', fontSize: '26px', color: PAL.textDim,
@@ -265,11 +339,8 @@ export class GameScene extends Phaser.Scene {
   private restart() {
     for (const o of this.doneObjects) o.destroy();
     this.doneObjects = [];
-    this.totalScore = 0;
-    this.throwsLeft = this.content.round.sushiPerThrowSet;
-    this.refreshHud();
-    this.placeSushiAtLauncher();
-    this.phase = 'aiming';
+    this.seed = (Date.now() & 0xffffffff) >>> 0;
+    this.startSet();
   }
 
   // ---- 세이브 (로컬, 서버 0) ----

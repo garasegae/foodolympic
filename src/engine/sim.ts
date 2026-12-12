@@ -1,4 +1,5 @@
-import { ContentSchema, type Content, type ThrowResult, type Vec2 } from './types';
+import { ContentSchema, type Content, type PlateRuntime, type RoundState, type ThrowResult, type Vec2 } from './types';
+import { obstaclePos, plateCenterX } from './level';
 
 // 드래그 벡터(초밥 → 포인터, 아래로 당김)를 발사 속도로 변환.
 // 반대 방향으로 날아간다. 순수 함수 — 입력 같으면 출력 같다.
@@ -16,15 +17,16 @@ export function aimToVelocity(content: Content, drag: Vec2): { velocity: Vec2; p
   return { velocity: { x: -nx * speed, y: -ny * speed }, power01 };
 }
 
-function scoreFor(content: Content, plate: { halfWidth: number; multiplier: number; cx: number }, landX: number): { perfect: boolean; score: number } {
+function scoreFor(content: Content, plate: PlateRuntime, plateCx: number, landX: number): { perfect: boolean; score: number } {
   const perfectRadius = plate.halfWidth * content.scoring.perfectRadiusRatio;
-  const perfect = Math.abs(landX - plate.cx) <= perfectRadius;
+  const perfect = Math.abs(landX - plateCx) <= perfectRadius;
   const mult = plate.multiplier * (perfect ? content.scoring.perfectMultiplier : 1);
   return { perfect, score: Math.round(content.scoring.baseScore * mult) };
 }
 
 // 결정론 시뮬: 고정 dt, 세미-임플리싯 오일러. Date.now() 없음.
-export function simulateThrow(content: Content, velocity: Vec2): ThrowResult {
+// round: 바람/이동접시/장애물. t0: 발사 순간의 월드 시간(이동 위상). 입력 같으면 출력 같다.
+export function simulateThrow(content: Content, round: RoundState, velocity: Vec2, t0 = 0): ThrowResult {
   const { dt, maxSteps, sushiRadius } = content.sim;
   const g = content.gravity;
   const W = content.world.width;
@@ -34,34 +36,50 @@ export function simulateThrow(content: Content, velocity: Vec2): ThrowResult {
   let y = content.launch.y;
   let vx = velocity.x;
   let vy = velocity.y;
+  let t = 0; // 발사 이후 경과(초)
 
   const points: Vec2[] = [{ x, y }];
 
   if (velocity.x === 0 && velocity.y === 0) {
-    return { points, landing: { kind: 'miss', score: 0, point: { x, y } } };
+    return { points, landing: { kind: 'miss', reason: 'none', score: 0, point: { x, y } } };
   }
 
   for (let i = 0; i < maxSteps; i++) {
     const px = x, py = y;
+    vx += round.wind * dt; // 바람(가로 가속)
     vy += g * dt;
     x += vx * dt;
     y += vy * dt;
+    t += dt;
+    const worldT = t0 + t;
     points.push({ x, y });
 
-    // 하강 중 접시 윗면 접촉 판정 (초밥 바닥 = 중심 + 반지름)
+    // 장애물 충돌 → 미스 (이동 장애물 포함, worldT 기준)
+    for (const o of round.obstacles) {
+      const op = obstaclePos(o, worldT);
+      const dx = x - op.x, dy = y - op.y;
+      const rr = sushiRadius + o.r;
+      if (dx * dx + dy * dy <= rr * rr) {
+        const landPoint = { x, y };
+        points.push(landPoint);
+        return { points, landing: { kind: 'miss', reason: 'obstacle', score: 0, point: landPoint } };
+      }
+    }
+
+    // 하강 중 접시 윗면 접촉 판정 (이동 접시: worldT 시점 중심)
     if (vy > 0) {
-      for (const plate of content.plates.layout) {
-        const surface = plate.cy; // 접시 윗면 y
+      for (const plate of round.plates) {
+        const surface = plate.cy;
         const prevBottom = py + sushiRadius;
         const curBottom = y + sushiRadius;
         if (prevBottom <= surface && curBottom >= surface) {
-          // 접촉 순간 x 보간
-          const t = (surface - prevBottom) / (curBottom - prevBottom || 1);
-          const landX = px + (x - px) * t;
-          if (Math.abs(landX - plate.cx) <= plate.halfWidth) {
+          const f = (surface - prevBottom) / (curBottom - prevBottom || 1);
+          const landX = px + (x - px) * f;
+          const plateCx = plateCenterX(plate, worldT);
+          if (Math.abs(landX - plateCx) <= plate.halfWidth) {
             const landPoint = { x: landX, y: surface - sushiRadius };
             points.push(landPoint);
-            const { perfect, score } = scoreFor(content, plate, landX);
+            const { perfect, score } = scoreFor(content, plate, plateCx, landX);
             return {
               points,
               landing: { kind: 'hit', plateId: plate.id, multiplier: plate.multiplier, perfect, score, point: landPoint },
@@ -73,11 +91,11 @@ export function simulateThrow(content: Content, velocity: Vec2): ThrowResult {
 
     // 화면 이탈 → 미스
     if (x < -sushiRadius || x > W + sushiRadius || y > H + sushiRadius) {
-      return { points, landing: { kind: 'miss', score: 0, point: { x, y } } };
+      return { points, landing: { kind: 'miss', reason: 'out', score: 0, point: { x, y } } };
     }
   }
 
-  return { points, landing: { kind: 'miss', score: 0, point: { x, y } } };
+  return { points, landing: { kind: 'miss', reason: 'out', score: 0, point: { x, y } } };
 }
 
 // 결정론 검증용: 궤적을 정수 해시로.
