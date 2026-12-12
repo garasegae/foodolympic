@@ -25,10 +25,10 @@
 | 아트 통합 결과·워홀 회신 | [design/food-a001-response.md](design/food-a001-response.md) |
 | 디자인 에셋 발주(1차) | `design/asset-brief.md` + `design/reference/` (현 임시 상태 참조) |
 | 디자인·사운드 발주(2차) | [design/asset-brief-r2.md](design/asset-brief-r2.md) — 던지기동작·장애물·메달·퍼펙트FX·토글아이콘·SFX |
+| 2차 던지기·금메달·발사음 샘플 적용 / 착지 보정 정정 | [FOOD-A002 샘플 전달서](../art/_inbox/FOOD-A002-SAMPLE-R1-20261212/HANDOFF.md) |
+| A002 샘플 통합 결과·워홀 회신 | [design/food-a002-sample-response.md](design/food-a002-sample-response.md) |
 | 사운드/햅틱 피드백 구현 | `src/game/audio.ts` + `content/sushi-toss.json`의 `audio`(큐·햅틱 SSOT) |
 
 ## 아직 없음 (해당 단계 진입 시 생성)
 - `qa/*` — QA
 - `operations/release.md` — 출시
-
-| 2차 던지기·금메달·발사음 샘플 적용 / 착지 보정 정정 | [FOOD-A002 샘플 전달서](../art/_inbox/FOOD-A002-SAMPLE-R1-20261212/HANDOFF.md) |
