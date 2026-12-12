@@ -18,9 +18,9 @@
 | 컨셉·차별점 | `product/concept.md` |
 | 코어 루프·깊이 | `product/core-loop.md` |
 | MVP 스코프·로드맵 | `roadmap.md` |
+| 수익모델·윤리선 | `product/bm.md` |
 
 ## 아직 없음 (해당 단계 진입 시 생성)
-- `product/bm.md` — BM
 - `design/design-rules.md`, `product/mockups/` — 디자인
 - `qa/*` — QA
 - `operations/release.md` — 출시
