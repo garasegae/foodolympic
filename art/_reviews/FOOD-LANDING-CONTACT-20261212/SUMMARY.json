@@ -1,0 +1,15 @@
+{
+  "unitTests": 22,
+  "typecheck": "PASS",
+  "productionBuild": "PASS",
+  "renderer": "Phaser WebGL (type2) in Chromium",
+  "oldControlCases": 3,
+  "fixedCases": 10,
+  "maxFixedBottomErrorWorld": 0,
+  "samePhysicsBetweenOldAndFixed": true,
+  "movingPlate": {
+    "plateMoved": -16.22037368589872,
+    "relativeXChange": 0
+  },
+  "nativeDeviceChecked": false
+}

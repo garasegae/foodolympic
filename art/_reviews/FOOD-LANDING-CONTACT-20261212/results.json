@@ -1,0 +1,500 @@
+[
+  {
+    "mode": "legacy",
+    "frame": 156,
+    "round": 0,
+    "plate": "p1",
+    "prediction": {
+      "velocity": {
+        "x": -240,
+        "y": -1400
+      },
+      "landing": {
+        "kind": "hit",
+        "plateId": "p1",
+        "multiplier": 1,
+        "perfect": true,
+        "score": 150,
+        "point": {
+          "x": 203.33333309925908,
+          "y": 734
+        }
+      }
+    },
+    "phase": "resolved",
+    "renderer": 2,
+    "plateCy": 760,
+    "visibleBottom": 781.0785714285714,
+    "error": 21.078571428571422,
+    "displayFrameWidth": 115.8857142857143,
+    "relativeX": -26.66666690074092,
+    "plateX": 230,
+    "position": [
+      203.33333309925908,
+      749.6928571428572
+    ],
+    "score": 150,
+    "rotation": 0,
+    "engineResultUnchanged": true
+  },
+  {
+    "mode": "legacy",
+    "frame": 156,
+    "round": 0,
+    "plate": "p2",
+    "prediction": {
+      "velocity": {
+        "x": 100,
+        "y": -1800
+      },
+      "landing": {
+        "kind": "hit",
+        "plateId": "p2",
+        "multiplier": 2,
+        "perfect": true,
+        "score": 300,
+        "point": {
+          "x": 458.9942529820443,
+          "y": 534
+        }
+      }
+    },
+    "phase": "resolved",
+    "renderer": 2,
+    "plateCy": 560,
+    "visibleBottom": 572.61,
+    "error": 12.610000000000014,
+    "displayFrameWidth": 95.03999999999999,
+    "relativeX": -11.005747017955684,
+    "plateX": 470,
+    "position": [
+      458.9942529820443,
+      546.87
+    ],
+    "score": 300,
+    "rotation": 0,
+    "engineResultUnchanged": true
+  },
+  {
+    "mode": "legacy",
+    "frame": 156,
+    "round": 0,
+    "plate": "p3",
+    "prediction": {
+      "velocity": {
+        "x": -70,
+        "y": -2000
+      },
+      "landing": {
+        "kind": "hit",
+        "plateId": "p3",
+        "multiplier": 3,
+        "perfect": true,
+        "score": 450,
+        "point": {
+          "x": 291.074561380434,
+          "y": 334
+        }
+      }
+    },
+    "phase": "resolved",
+    "renderer": 2,
+    "plateCy": 360,
+    "visibleBottom": 359.74,
+    "error": -0.2599999999999909,
+    "displayFrameWidth": 63.36,
+    "relativeX": -8.925438619566023,
+    "plateX": 300,
+    "position": [
+      291.074561380434,
+      342.58
+    ],
+    "score": 450,
+    "rotation": 0,
+    "engineResultUnchanged": true
+  },
+  {
+    "mode": "fixed",
+    "frame": 64,
+    "round": 0,
+    "plate": "p1",
+    "prediction": {
+      "velocity": {
+        "x": -240,
+        "y": -1400
+      },
+      "landing": {
+        "kind": "hit",
+        "plateId": "p1",
+        "multiplier": 1,
+        "perfect": true,
+        "score": 150,
+        "point": {
+          "x": 203.33333309925908,
+          "y": 734
+        }
+      }
+    },
+    "phase": "resolved",
+    "renderer": 2,
+    "plateCy": 760,
+    "visibleBottom": 760,
+    "error": 0,
+    "displayFrameWidth": 47.542857142857144,
+    "relativeX": -26.66666690074092,
+    "plateX": 230,
+    "position": [
+      203.33333309925908,
+      747.1238095238095
+    ],
+    "score": 150,
+    "rotation": 0,
+    "engineResultUnchanged": true
+  },
+  {
+    "mode": "fixed",
+    "frame": 64,
+    "round": 0,
+    "plate": "p2",
+    "prediction": {
+      "velocity": {
+        "x": 100,
+        "y": -1800
+      },
+      "landing": {
+        "kind": "hit",
+        "plateId": "p2",
+        "multiplier": 2,
+        "perfect": true,
+        "score": 300,
+        "point": {
+          "x": 458.9942529820443,
+          "y": 534
+        }
+      }
+    },
+    "phase": "resolved",
+    "renderer": 2,
+    "plateCy": 560,
+    "visibleBottom": 560,
+    "error": 0,
+    "displayFrameWidth": 39.23116883116883,
+    "relativeX": -11.005747017955684,
+    "plateX": 470,
+    "position": [
+      458.9942529820443,
+      549.3748917748918
+    ],
+    "score": 300,
+    "rotation": 0,
+    "engineResultUnchanged": true
+  },
+  {
+    "mode": "fixed",
+    "frame": 64,
+    "round": 0,
+    "plate": "p3",
+    "prediction": {
+      "velocity": {
+        "x": -70,
+        "y": -2000
+      },
+      "landing": {
+        "kind": "hit",
+        "plateId": "p3",
+        "multiplier": 3,
+        "perfect": true,
+        "score": 450,
+        "point": {
+          "x": 291.074561380434,
+          "y": 334
+        }
+      }
+    },
+    "phase": "resolved",
+    "renderer": 2,
+    "plateCy": 360,
+    "visibleBottom": 360,
+    "error": 0,
+    "displayFrameWidth": 32,
+    "relativeX": -8.925438619566023,
+    "plateX": 300,
+    "position": [
+      291.074561380434,
+      351.3333333333333
+    ],
+    "score": 450,
+    "rotation": 0,
+    "engineResultUnchanged": true
+  },
+  {
+    "mode": "fixed",
+    "frame": 156,
+    "round": 0,
+    "plate": "p1",
+    "prediction": {
+      "velocity": {
+        "x": -240,
+        "y": -1400
+      },
+      "landing": {
+        "kind": "hit",
+        "plateId": "p1",
+        "multiplier": 1,
+        "perfect": true,
+        "score": 150,
+        "point": {
+          "x": 203.33333309925908,
+          "y": 734
+        }
+      }
+    },
+    "phase": "resolved",
+    "renderer": 2,
+    "plateCy": 760,
+    "visibleBottom": 760,
+    "error": 0,
+    "displayFrameWidth": 115.8857142857143,
+    "relativeX": -26.66666690074092,
+    "plateX": 230,
+    "position": [
+      203.33333309925908,
+      728.6142857142858
+    ],
+    "score": 150,
+    "rotation": 0,
+    "engineResultUnchanged": true
+  },
+  {
+    "mode": "fixed",
+    "frame": 156,
+    "round": 0,
+    "plate": "p2",
+    "prediction": {
+      "velocity": {
+        "x": 100,
+        "y": -1800
+      },
+      "landing": {
+        "kind": "hit",
+        "plateId": "p2",
+        "multiplier": 2,
+        "perfect": true,
+        "score": 300,
+        "point": {
+          "x": 458.9942529820443,
+          "y": 534
+        }
+      }
+    },
+    "phase": "resolved",
+    "renderer": 2,
+    "plateCy": 560,
+    "visibleBottom": 560,
+    "error": 0,
+    "displayFrameWidth": 95.03999999999999,
+    "relativeX": -11.005747017955684,
+    "plateX": 470,
+    "position": [
+      458.9942529820443,
+      534.26
+    ],
+    "score": 300,
+    "rotation": 0,
+    "engineResultUnchanged": true
+  },
+  {
+    "mode": "fixed",
+    "frame": 156,
+    "round": 0,
+    "plate": "p3",
+    "prediction": {
+      "velocity": {
+        "x": -70,
+        "y": -2000
+      },
+      "landing": {
+        "kind": "hit",
+        "plateId": "p3",
+        "multiplier": 3,
+        "perfect": true,
+        "score": 450,
+        "point": {
+          "x": 291.074561380434,
+          "y": 334
+        }
+      }
+    },
+    "phase": "resolved",
+    "renderer": 2,
+    "plateCy": 360,
+    "visibleBottom": 360,
+    "error": 0,
+    "displayFrameWidth": 63.36,
+    "relativeX": -8.925438619566023,
+    "plateX": 300,
+    "position": [
+      291.074561380434,
+      342.84
+    ],
+    "score": 450,
+    "rotation": 0,
+    "engineResultUnchanged": true
+  },
+  {
+    "mode": "fixed",
+    "frame": 312,
+    "round": 0,
+    "plate": "p1",
+    "prediction": {
+      "velocity": {
+        "x": -240,
+        "y": -1400
+      },
+      "landing": {
+        "kind": "hit",
+        "plateId": "p1",
+        "multiplier": 1,
+        "perfect": true,
+        "score": 150,
+        "point": {
+          "x": 203.33333309925908,
+          "y": 734
+        }
+      }
+    },
+    "phase": "resolved",
+    "renderer": 2,
+    "plateCy": 760,
+    "visibleBottom": 760,
+    "error": 0,
+    "displayFrameWidth": 138.24,
+    "relativeX": -26.66666690074092,
+    "plateX": 230,
+    "position": [
+      203.33333309925908,
+      722.56
+    ],
+    "score": 150,
+    "rotation": 0,
+    "engineResultUnchanged": true
+  },
+  {
+    "mode": "fixed",
+    "frame": 312,
+    "round": 0,
+    "plate": "p2",
+    "prediction": {
+      "velocity": {
+        "x": 100,
+        "y": -1800
+      },
+      "landing": {
+        "kind": "hit",
+        "plateId": "p2",
+        "multiplier": 2,
+        "perfect": true,
+        "score": 300,
+        "point": {
+          "x": 458.9942529820443,
+          "y": 534
+        }
+      }
+    },
+    "phase": "resolved",
+    "renderer": 2,
+    "plateCy": 560,
+    "visibleBottom": 560,
+    "error": 0,
+    "displayFrameWidth": 95.03999999999998,
+    "relativeX": -11.005747017955684,
+    "plateX": 470,
+    "position": [
+      458.9942529820443,
+      534.26
+    ],
+    "score": 300,
+    "rotation": 0,
+    "engineResultUnchanged": true
+  },
+  {
+    "mode": "fixed",
+    "frame": 312,
+    "round": 0,
+    "plate": "p3",
+    "prediction": {
+      "velocity": {
+        "x": -70,
+        "y": -2000
+      },
+      "landing": {
+        "kind": "hit",
+        "plateId": "p3",
+        "multiplier": 3,
+        "perfect": true,
+        "score": 450,
+        "point": {
+          "x": 291.074561380434,
+          "y": 334
+        }
+      }
+    },
+    "phase": "resolved",
+    "renderer": 2,
+    "plateCy": 360,
+    "visibleBottom": 360,
+    "error": 0,
+    "displayFrameWidth": 63.360000000000014,
+    "relativeX": -8.925438619566023,
+    "plateX": 300,
+    "position": [
+      291.074561380434,
+      342.84
+    ],
+    "score": 450,
+    "rotation": 0,
+    "engineResultUnchanged": true
+  },
+  {
+    "mode": "fixed",
+    "frame": 156,
+    "round": 1,
+    "plate": "p1",
+    "prediction": {
+      "velocity": {
+        "x": -170,
+        "y": -1400
+      },
+      "landing": {
+        "kind": "hit",
+        "plateId": "p1",
+        "multiplier": 1,
+        "perfect": true,
+        "score": 150,
+        "point": {
+          "x": 249.02777761197538,
+          "y": 734
+        }
+      }
+    },
+    "phase": "resolved",
+    "renderer": 2,
+    "plateCy": 760,
+    "visibleBottom": 760,
+    "error": 0,
+    "displayFrameWidth": 115.8857142857143,
+    "relativeX": -26.25393528260841,
+    "plateX": 251.6215744960345,
+    "position": [
+      225.3676392134261,
+      728.6142857142858
+    ],
+    "score": 150,
+    "rotation": 0,
+    "engineResultUnchanged": true,
+    "movement": {
+      "plateMoved": -16.22037368589872,
+      "relativeXChange": 0
+    }
+  }
+]

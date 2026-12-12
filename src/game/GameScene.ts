@@ -682,8 +682,9 @@ export class GameScene extends Phaser.Scene {
     const fitScale = (fitRatio * 2 * halfW) / framePxW;
     const flightScale = this.sushiScaleAt(lp.y);
     const rest = Math.min(flightScale, fitScale); // 접시보다 크면 줄이고, 이미 작으면 그대로
-    const offY = ((a.landedArtOffsetWorld?.[1] ?? 0) * (framePxW * rest)) / a.frameWorld[1];
-    const restY = lp.y + offY;
+    const surfaceY = lp.y + this.content.sim.sushiRadius;
+    const inkBottomPx = a.inkBoundsPx[3] - a.pivotPx[1];
+    const restY = surfaceY - inkBottomPx * rest;
 
     this.tweens.killTweensOf(this.sushiImg);
     this.tweens.chain({

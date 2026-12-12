@@ -30,3 +30,5 @@
 ## 아직 없음 (해당 단계 진입 시 생성)
 - `qa/*` — QA
 - `operations/release.md` — 출시
+
+| 초밥 착지 바닥 높이 회귀 검수 | [Phaser 실제 렌더 결과](../art/_reviews/FOOD-LANDING-CONTACT-20261212/README.md) · `../tools/qa/landing-contact.cjs` |
