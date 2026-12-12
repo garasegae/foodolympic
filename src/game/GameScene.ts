@@ -136,9 +136,10 @@ export class GameScene extends Phaser.Scene {
       }).setOrigin(0.5).setDepth(D.badge);
     });
 
-    // 초밥(투사체)
+    // 초밥(투사체) — 표시 크기는 content.render.sushiWorld(물리와 무관)
+    const sw = this.sushiWorld();
     this.sushiImg = this.add.image(0, 0, 'sushi').setOrigin(0.5, 0.5)
-      .setDisplaySize(ART.sushi_projectile.frameWorld[0], ART.sushi_projectile.frameWorld[1])
+      .setDisplaySize(sw, sw)
       .setDepth(D.sushi);
 
     // 바람 표시 — HUD 패널(y 24~172) 아래에 배치해 가림 방지
@@ -246,7 +247,8 @@ export class GameScene extends Phaser.Scene {
     // 발사대 옆 선수(대기 포즈)
     if (!this.athleteImg) this.athleteImg = this.add.image(0, 0, `char_${c.id}`).setDepth(D.athlete);
     this.athleteImg.setTexture(`char_${c.id}`);
-    this.placeArt(this.athleteImg, `char_${c.id}_idle`, 260, 1195);
+    const aw = this.athleteWorld();
+    this.placeArt(this.athleteImg, `char_${c.id}_idle`, 260, 1195, [aw, aw]);
     this.athleteImg.setVisible(true);
     this.sushiImg.setVisible(true);
     this.setPlayVisuals(true);
@@ -353,9 +355,16 @@ export class GameScene extends Phaser.Scene {
     this.sushiImg.setVisible(true);
   }
 
+  private sushiWorld(): number {
+    return this.content.render?.sushiWorld ?? ART.sushi_projectile.frameWorld[0];
+  }
+
+  private athleteWorld(): number {
+    return this.content.render?.athleteWorld ?? ART.char_gimbap_idle.frameWorld[0];
+  }
+
   private sushiBaseScale(): number {
-    const a = ART.sushi_projectile;
-    return a.frameWorld[0] / a.framePx[0];
+    return this.sushiWorld() / ART.sushi_projectile.framePx[0];
   }
 
   private buildHud() {
@@ -480,7 +489,9 @@ export class GameScene extends Phaser.Scene {
     this.sushiImg.setRotation(0);
     if (res.landing.kind === 'hit') {
       const off = ART.sushi_projectile.landedArtOffsetWorld ?? [0, 0];
-      this.sushiImg.y += off[1];
+      // 초밥 표시를 키운 비율만큼 착지 오프셋도 비례 확대(바닥이 접시에 닿도록)
+      const k = this.sushiWorld() / ART.sushi_projectile.frameWorld[1];
+      this.sushiImg.y += off[1] * k;
     }
     this.showLandingPopup(res);
     this.playLandingJuice(res);

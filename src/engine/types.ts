@@ -30,6 +30,11 @@ export const ContentSchema = z.object({
     perfectMultiplier: z.number().positive(),
   }),
   round: z.object({ sushiPerThrowSet: z.number().int().positive() }),
+  // 렌더 표시 크기(월드 px). 물리와 무관 — 아트만 키운다.
+  render: z.object({
+    sushiWorld: z.number().positive(),   // 초밥 표시 한 변
+    athleteWorld: z.number().positive(), // 발사대 옆 선수 표시 한 변
+  }).optional(),
   plates: z.object({
     surfaceInset: z.number().nonnegative(),
     layout: z.array(PlateSchema).min(1),

@@ -11,6 +11,7 @@
   "sim": { "dt": 0.008333333, "maxSteps": 2000, "sushiRadius": 26 },
   "scoring": { "baseScore": 100, "perfectRadiusRatio": 0.28, "perfectMultiplier": 1.5 },
   "round": { "sushiPerThrowSet": 5 },
+  "render": { "sushiWorld": 104, "athleteWorld": 120 },
   "plates": {
     "surfaceInset": 14,
     "layout": [
