@@ -21,7 +21,7 @@
   "audio": {
     "cues": {
       "stretch": { "type": "sine", "freq": 320, "freqTo": 440, "dur": 0.07, "gain": 0.08 },
-      "launch": { "type": "triangle", "freq": 520, "freqTo": 180, "dur": 0.16, "gain": 0.2 },
+      "launch": { "type": "triangle", "freq": 520, "freqTo": 180, "dur": 0.16, "gain": 0.2, "sampleGain": 0.65 },
       "land": { "type": "sine", "freq": 300, "freqTo": 150, "dur": 0.14, "gain": 0.22 },
       "perfect": { "type": "triangle", "freq": 660, "freqTo": 1320, "dur": 0.26, "gain": 0.24 },
       "miss": { "type": "sawtooth", "freq": 200, "freqTo": 90, "dur": 0.22, "gain": 0.16 },

@@ -58,6 +58,7 @@ export const ContentSchema = z.object({
       dur: z.number().positive(),
       gain: z.number().positive().optional(),
       attack: z.number().nonnegative().optional(),
+      sampleGain: z.number().positive().optional(), // 실제 샘플(파일) 재생 음량 배수
     })),
     haptics: z.record(z.string(), z.union([z.number(), z.array(z.number())])).optional(),
   }).optional(),

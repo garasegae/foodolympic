@@ -9,7 +9,11 @@ export interface CueDef {
   dur: number;             // 길이(초)
   gain?: number;           // 피크 음량(기본 0.18)
   attack?: number;         // 어택(초, 기본 0.004)
+  sampleGain?: number;     // 실제 샘플(파일) 재생 시 음량 배수(기본 0.8)
 }
+
+// 큐 이름 → 코덱별 샘플 URL. 해당 큐에 샘플이 있으면 합성 대신 샘플을 재생한다.
+export type SampleSources = Record<string, { ogg?: string; mp3?: string }>;
 
 export interface AudioConfig {
   cues: Record<string, CueDef>;
@@ -33,10 +37,14 @@ export class FeedbackBus {
   private hapticsOn: boolean;
   private readonly cues: Record<string, CueDef>;
   private readonly patterns: Record<string, number | number[]>;
+  private readonly sampleSources: SampleSources;
+  private readonly samples: Record<string, AudioBuffer> = {};
+  private samplesRequested = false;
 
-  constructor(cfg?: AudioConfig) {
+  constructor(cfg?: AudioConfig, sampleSources?: SampleSources) {
     this.cues = cfg?.cues ?? {};
     this.patterns = cfg?.haptics ?? {};
+    this.sampleSources = sampleSources ?? {};
     this.soundOn = readPref(SOUND_KEY);
     this.hapticsOn = readPref(HAPTICS_KEY);
   }
@@ -51,7 +59,29 @@ export class FeedbackBus {
       this.master = this.ctx.createGain();
       this.master.gain.value = 0.9;
       this.master.connect(this.ctx.destination);
+      void this.loadSamples();
     } catch { this.ctx = undefined; }
+  }
+
+  // 샘플 비동기 디코드(한 번만). 실패한 큐는 합성으로 자동 폴백.
+  private async loadSamples(): Promise<void> {
+    if (this.samplesRequested || !this.ctx) return;
+    this.samplesRequested = true;
+    // OGG(Vorbis) 디코드가 되는 브라우저는 OGG, 아니면 MP3 선택.
+    let preferOgg = true;
+    try {
+      const probe = document.createElement('audio');
+      preferOgg = probe.canPlayType('audio/ogg; codecs=vorbis') !== '';
+    } catch { preferOgg = false; }
+    for (const [name, src] of Object.entries(this.sampleSources)) {
+      const url = preferOgg ? (src.ogg ?? src.mp3) : (src.mp3 ?? src.ogg);
+      if (!url || !this.ctx) continue;
+      try {
+        const buf = await fetch(url).then((r) => r.arrayBuffer());
+        const decoded = await this.ctx.decodeAudioData(buf);
+        this.samples[name] = decoded;
+      } catch { /* 디코드 실패 → 해당 큐는 합성 폴백 */ }
+    }
   }
 
   // 이벤트 1발: 사운드 + 햅틱.
@@ -62,6 +92,9 @@ export class FeedbackBus {
 
   private playCue(name: string): void {
     if (!this.soundOn || !this.ctx || !this.master) return;
+    // 실제 샘플이 디코드돼 있으면 샘플 우선 재생(발사음 등). 없으면 합성.
+    const buf = this.samples[name];
+    if (buf) { this.playSample(buf, this.cues[name]?.sampleGain ?? 0.8); return; }
     const cue = this.cues[name];
     if (!cue) return;
     const ctx = this.ctx;
@@ -84,6 +117,19 @@ export class FeedbackBus {
     osc.start(t0);
     osc.stop(t0 + dur + 0.02);
     osc.onended = () => { osc.disconnect(); g.disconnect(); };
+  }
+
+  // 디코드된 샘플 1발 재생(렌더 전용). 믹스 음량은 content의 sampleGain으로 조정.
+  private playSample(buf: AudioBuffer, gain: number): void {
+    if (!this.ctx || !this.master) return;
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    src.connect(g).connect(this.master);
+    src.start();
+    src.onended = () => { src.disconnect(); g.disconnect(); };
   }
 
   private vibrate(name: string): void {

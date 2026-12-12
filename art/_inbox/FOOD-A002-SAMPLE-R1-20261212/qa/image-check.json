@@ -1,0 +1,77 @@
+{
+  "pngCount": 4,
+  "rgba8": true,
+  "transparentBorders": true,
+  "footBaselineTolerancePx": 2,
+  "frameRegistration": "same source scale for both poses, foot centers registered; no pose-wise alpha-fit resizing",
+  "items": [
+    {
+      "file": "assets/char_gimbap_throw_aim.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        119,
+        79,
+        401,
+        480
+      ],
+      "pivotPx": [
+        256,
+        480
+      ]
+    },
+    {
+      "file": "assets/char_gimbap_throw_release.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        116,
+        80,
+        476,
+        481
+      ],
+      "pivotPx": [
+        256,
+        480
+      ]
+    },
+    {
+      "file": "assets/medal_gold.png",
+      "framePx": [
+        128,
+        128
+      ],
+      "inkBoundsPx": [
+        8,
+        7,
+        120,
+        121
+      ],
+      "pivotPx": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "assets/medal_gold_3x.png",
+      "framePx": [
+        384,
+        384
+      ],
+      "inkBoundsPx": [
+        26,
+        23,
+        359,
+        360
+      ],
+      "pivotPx": [
+        192,
+        192
+      ]
+    }
+  ]
+}

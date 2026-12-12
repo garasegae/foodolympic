@@ -1,0 +1,173 @@
+{
+  "package": "FOOD-A002-SAMPLE-R1",
+  "baseCommit": "4eebd7d73d29f0193a20a8a48d042848d1863f5b",
+  "scope": "one athlete aim/release, one gold medal 1x+3x, one original launch sound sample; not full A002",
+  "items": {
+    "char_gimbap_throw_aim": {
+      "file": "assets/char_gimbap_throw_aim.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "pivotPx": [
+        256,
+        480
+      ],
+      "sourceRect": [
+        177,
+        70,
+        418,
+        590
+      ],
+      "registeredSourceFeet": [
+        380,
+        656
+      ],
+      "scale": 0.6884681583476764,
+      "anchorPose": "grip",
+      "anchorPx": [
+        360.6471600688468,
+        303.06368330464716
+      ],
+      "inkBoundsPx": [
+        119,
+        79,
+        401,
+        480
+      ],
+      "sha256": "e807a03fbb2527b61bab434def3e9783de635cbf92094882d30d885597f25c66",
+      "frameWorld": [
+        180,
+        180
+      ],
+      "baseRegistrationFrameWorld": [
+        64,
+        64
+      ],
+      "runtimeFrameSource": "content.render.athleteWorld, same as idle; do not hardcode 180 if owner changes data",
+      "depth": 30
+    },
+    "char_gimbap_throw_release": {
+      "file": "assets/char_gimbap_throw_release.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "pivotPx": [
+        256,
+        480
+      ],
+      "sourceRect": [
+        850,
+        70,
+        532,
+        591
+      ],
+      "registeredSourceFeet": [
+        1058,
+        656
+      ],
+      "scale": 0.6884681583476764,
+      "anchorPose": "open-hand",
+      "anchorPx": [
+        446.7056798623064,
+        224.57831325301206
+      ],
+      "inkBoundsPx": [
+        116,
+        80,
+        476,
+        481
+      ],
+      "sha256": "1a06543c73d183c42a2cf6785366c71d991039b3933eaf1e8aece533a78ef3e5",
+      "frameWorld": [
+        180,
+        180
+      ],
+      "baseRegistrationFrameWorld": [
+        64,
+        64
+      ],
+      "runtimeFrameSource": "content.render.athleteWorld, same as idle; do not hardcode 180 if owner changes data",
+      "depth": 30
+    },
+    "medal_gold": {
+      "file": "assets/medal_gold.png",
+      "framePx": [
+        128,
+        128
+      ],
+      "pivotPx": [
+        64,
+        64
+      ],
+      "sourceRect": {
+        "left": 1624,
+        "top": 228,
+        "width": 355,
+        "height": 360
+      },
+      "scale": 0.32,
+      "inkBoundsPx": [
+        8,
+        7,
+        120,
+        121
+      ],
+      "sha256": "b96d14cdd51d6e63890bb0b2bec51388550460ae274c46dc65813d8bb5baf803",
+      "frameWorld": [
+        128,
+        128
+      ],
+      "depth": 100
+    },
+    "medal_gold_3x": {
+      "file": "assets/medal_gold_3x.png",
+      "framePx": [
+        384,
+        384
+      ],
+      "pivotPx": [
+        192,
+        192
+      ],
+      "sourceRect": {
+        "left": 1624,
+        "top": 228,
+        "width": 355,
+        "height": 360
+      },
+      "scale": 0.96,
+      "inkBoundsPx": [
+        26,
+        23,
+        359,
+        360
+      ],
+      "sha256": "67ad009bf650f7ca290b511affbb5622b133f563bbf6d00fb62af12627a0050c",
+      "frameWorld": [
+        128,
+        128
+      ],
+      "depth": 100
+    }
+  },
+  "world": [
+    720,
+    1280
+  ],
+  "gameplayReference": {
+    "athleteFeet": [
+      260,
+      1195
+    ],
+    "launch": [
+      360,
+      1130
+    ],
+    "athleteFrameWorld": 180,
+    "sushiFrameWorld": 156,
+    "gripRoute": "Left elastic may route cup -> transformed aim anchor -> shot, then return to direct cup -> shot at release; render-only proposal, no input/physics changes."
+  },
+  "sourceSheet": "source/sample-sheet.png"
+}

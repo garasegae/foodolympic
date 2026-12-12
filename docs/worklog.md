@@ -148,3 +148,22 @@
 - **원인:** 착지 초밥을 **고정 월드 좌표**(`seatedSushi.x`)에 앉혀서, 접시(`plateCenterX(t)`)가 그 아래로 빠져나감.
 - **수정:** `seatedSushi`를 `{ plateId, offsetX, y, w }`로 변경 — 착지 시 **접시 중심 기준 상대 오프셋** 저장. `drawDynamic`에서 매 프레임 `plateCenterX(plate,t)+offsetX`로 초밥 X와 접촉 그림자를 접시에 동반. 접시는 X로만 움직이고 cy 고정이라 X만 추적. **렌더 전용 — 엔진/결정론/점수 불변.**
 - **검증:** tsc 0 / vitest 22 / build OK / 실기 — 씬 상태 수치 측정(임시 노출 후 제거): 이동 접시 안착 중 **접시 최대 42.6px 이동에도 초밥-접시 간격 변동 0.0px**(상대 오프셋 완전 유지) 3회 확인. 커밋 `01081f1`.
+
+## 2026-12-12 (14) — 워홀 ②착지보정 + ①A002 샘플 통합
+- **무엇:** 마스터 지시("①+② 모두 진행해"). 워홀 회신 2건 통합.
+- **② 착지 Y 스케일-정확 보정(워홀 발견·제안, 렌더 전용):**
+  - 구 식 `landedArtOffsetWorld(8.667)` 비례 확대는 프레임64 기준이라 현재 표시 배율에서 틀림. 초밥 가시 바닥이 접시 표면보다 **x1 +22.1px / x2 +12.6px 가라앉고 x3만 ≈0**이던 문제.
+  - 신 식: `restY = (lp.y + sushiRadius) − inkBottomPx·rest` (`inkBottomPx = inkBoundsPx[3] − pivotPx[1] = 52`). **전 접시 잉크바닥=표면 정확 접촉(0.0px)**. 물리중심·판정·점수 불변.
+  - 수치 검증: 전후 계산으로 접시별 가라앉음 0.0px 확인(워홀 보고와 일치).
+- **① FOOD-A002 샘플 통합(던지기 포즈·금메달·발사음):**
+  - 반입: `art/_inbox/FOOD-A002-SAMPLE-R1-20261212/`(런타임 PNG4·OGG/MP3·전달서·provenance·QA json). 대용량 리뷰 미디어(qa PNG/영상, source 시트)는 A001 선례대로 제외.
+  - **던지기 포즈 상태머신**(`setAthletePose`): aiming 드래그 시작→**조준(aim)**, 발사→**발사후속(release)** ~150ms→**대기(idle)** 복귀. 취소/다음장전/라운드에서도 idle. 발 피벗·등록배율·feet(260,1195)는 idle과 동일(납품 assets.json SSOT). 포즈 미보유 선수는 idle 유지. **렌더 전용, 연출 제안이라 엔진 tick 불변.**
+  - **금메달 이미지**: 종료화면 임시 도형 → `medal_gold`(3x, 별·옥색 리본 원화). 은/동은 원화 입고 전까지 임시 도형 유지.
+  - **발사음 샘플**: `FeedbackBus`에 샘플 재생 경로 추가 — 큐에 디코드된 샘플(launch)이 있으면 합성 대신 샘플 재생(OGG 우선, 미지원 시 MP3), 없으면 합성 폴백. `content.audio.cues.launch.sampleGain=0.65`(SSOT, zod 스키마 확장). 나머지 큐는 합성 유지(SFX 2차 입고 전).
+  - art.ts: A002 `assets.json` items를 ART에 병합(SSOT), TEX/AUDIO 등록. preload에 포즈·메달 텍스처.
+- **검증:** tsc 0 / vitest **22** / build OK(ogg·mp3·메달 dist 포함) / 실기(Playwright, 에러 0):
+  - 포즈 전환 idle→aim(char_gimbap_aim)→release(char_gimbap_release)→idle 씬상태·육안 확인.
+  - 발사음 디코드 **179ms**(논리 180ms) · sampleGain 0.65 적용 확인.
+  - 종료화면 **금메달 이미지** 렌더 확인(별·옥색 리본).
+  - 임시 씬 노출(`window.__game`)은 검증 후 제거(`src/`에 잔존 0).
+- **다음:** 마스터 확인 후 푸시 + 아티팩트 게시(외부 액션). **워홀 회신**(이슈 #3 유지): 포즈 발위치·최대/좌우 조준 고무줄 접속·착지 접시3종·메달 가독성·발사음 의견. 전체 A002(핫도그/마카롱 동작·장애물·은/동·관중·토글아이콘·나머지 SFX)는 계속 대기.

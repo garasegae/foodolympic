@@ -1,0 +1,76 @@
+{
+  "images": [
+    {
+      "file": "assets/char_gimbap_throw_aim.png",
+      "rgba8": true,
+      "hashVerified": true,
+      "framePx": [
+        512,
+        512
+      ],
+      "pivotPx": [
+        256,
+        480
+      ]
+    },
+    {
+      "file": "assets/char_gimbap_throw_release.png",
+      "rgba8": true,
+      "hashVerified": true,
+      "framePx": [
+        512,
+        512
+      ],
+      "pivotPx": [
+        256,
+        480
+      ]
+    },
+    {
+      "file": "assets/medal_gold.png",
+      "rgba8": true,
+      "hashVerified": true,
+      "framePx": [
+        128,
+        128
+      ],
+      "pivotPx": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "assets/medal_gold_3x.png",
+      "rgba8": true,
+      "hashVerified": true,
+      "framePx": [
+        384,
+        384
+      ],
+      "pivotPx": [
+        192,
+        192
+      ]
+    }
+  ],
+  "audio": [
+    {
+      "file": "audio/sfx_launch.ogg",
+      "decodedDurationSec": 0.2017233560090703,
+      "peakDbFS": -4.2081732749938965,
+      "sampleRate": 44100,
+      "channels": 1
+    },
+    {
+      "file": "audio/sfx_launch.mp3",
+      "decodedDurationSec": 0.18,
+      "peakDbFS": -4.25770378112793,
+      "sampleRate": 44100,
+      "channels": 1
+    }
+  ],
+  "assemblyConditions": 6,
+  "releaseBandReturned": true,
+  "landingFormulaCases": 3,
+  "actualGameVerified": false
+}

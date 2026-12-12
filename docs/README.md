@@ -30,3 +30,5 @@
 ## 아직 없음 (해당 단계 진입 시 생성)
 - `qa/*` — QA
 - `operations/release.md` — 출시
+
+| 2차 던지기·금메달·발사음 샘플 적용 / 착지 보정 정정 | [FOOD-A002 샘플 전달서](../art/_inbox/FOOD-A002-SAMPLE-R1-20261212/HANDOFF.md) |

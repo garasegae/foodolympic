@@ -1,0 +1,9 @@
+FOOD-A002-SAMPLE-R1
+PNG 4 RGBA8 / dimensions / hashes / clear borders / common foot registration PASS.
+Audio OGG+MP3 44.1kHz mono decoded, no clipping PASS. Vorbis decoded tail documented.
+393x852 and 320x568 x3 states loaded, font loaded, no horizontal overflow PASS.
+Release regression: flying projectile detached from elastic; both elastic endpoints at launch PASS.
+Landing formula: x1/x2/x3 old vs corrected calculation recorded.
+Actual Phaser integration, all drag angles and real-device sound review pending.
+NO-PROMOTE: source/sample-sheet.png qa/* audio/sfx_launch_master.wav
+VERDICT: pass

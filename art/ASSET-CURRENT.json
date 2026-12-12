@@ -5,5 +5,13 @@
   "status": "DELIVERED_FOR_FIRST_IMPLEMENTATION",
   "date": "2026-12-12",
   "approvedBy": "master: 이걸로 만들어서 전달해봐 우선 구현해보고 추가로 확인해볼게",
-  "scope": "10 PNG + 7 SVG + font + art assembly reference; gameplay implementation by Food"
+  "scope": "10 PNG + 7 SVG + font + art assembly reference; gameplay implementation by Food",
+  "latestSample": {
+    "package": "FOOD-A002-SAMPLE-R1",
+    "path": "art/_inbox/FOOD-A002-SAMPLE-R1-20261212",
+    "handoff": "art/_inbox/FOOD-A002-SAMPLE-R1-20261212/HANDOFF.md",
+    "status": "DELIVERED_FOR_SAMPLE_INTEGRATION_REVIEW",
+    "fullA002Complete": false,
+    "gameplayCorrection": "landing Y recalculation requested, see HANDOFF"
+  }
 }

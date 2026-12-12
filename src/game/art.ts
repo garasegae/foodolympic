@@ -2,6 +2,8 @@
 // 등록식·치수는 전부 디자인 납품물(art/_inbox/FOOD-A001-20261212)을 단일 출처로 삼는다.
 import spec from '../../art/_inbox/FOOD-A001-20261212/assets.json';
 import tokens from '../../art/_inbox/FOOD-A001-20261212/tokens.json';
+// FOOD-A002 샘플 선납: 김밥 던지기 포즈 2컷 + 금메달 + 발사음. 등록식은 납품 assets.json(SSOT).
+import specA2 from '../../art/_inbox/FOOD-A002-SAMPLE-R1-20261212/assets.json';
 
 import urlBg from '../../art/_inbox/FOOD-A001-20261212/assets/bg_festival_day.png?url';
 import urlGimbap from '../../art/_inbox/FOOD-A001-20261212/assets/char_gimbap_idle.png?url';
@@ -23,6 +25,13 @@ import rawPause from '../../art/_inbox/FOOD-A001-20261212/assets/icon_pause.svg?
 import rawBack from '../../art/_inbox/FOOD-A001-20261212/assets/icon_back.svg?raw';
 import rawRetry from '../../art/_inbox/FOOD-A001-20261212/assets/icon_retry.svg?raw';
 import urlJua from '../../art/_inbox/FOOD-A001-20261212/fonts/Jua-Regular.ttf?url';
+// FOOD-A002 런타임 후보: 포즈 PNG + 금메달 PNG(1x/3x) + 발사음(OGG/MP3)
+import urlGimbapAim from '../../art/_inbox/FOOD-A002-SAMPLE-R1-20261212/assets/char_gimbap_throw_aim.png?url';
+import urlGimbapRelease from '../../art/_inbox/FOOD-A002-SAMPLE-R1-20261212/assets/char_gimbap_throw_release.png?url';
+import urlMedalGold from '../../art/_inbox/FOOD-A002-SAMPLE-R1-20261212/assets/medal_gold.png?url';
+import urlMedalGold3x from '../../art/_inbox/FOOD-A002-SAMPLE-R1-20261212/assets/medal_gold_3x.png?url';
+import urlSfxLaunchOgg from '../../art/_inbox/FOOD-A002-SAMPLE-R1-20261212/audio/sfx_launch.ogg?url';
+import urlSfxLaunchMp3 from '../../art/_inbox/FOOD-A002-SAMPLE-R1-20261212/audio/sfx_launch.mp3?url';
 
 const svgUrl = (raw: string): string =>
   URL.createObjectURL(new Blob([raw], { type: 'image/svg+xml' }));
@@ -43,8 +52,10 @@ export interface ArtItem {
   innerEllipsePx?: { cx: number; cy: number; rx: number; ry: number };
 }
 
-export const ART: Record<string, ArtItem> =
-  spec.items as unknown as Record<string, ArtItem>;
+export const ART: Record<string, ArtItem> = {
+  ...(spec.items as unknown as Record<string, ArtItem>),
+  ...(specA2.items as unknown as Record<string, ArtItem>),
+};
 
 export const COLOR = tokens.color;
 export const TOK = tokens;
@@ -69,6 +80,17 @@ export const TEX: Record<string, string> = {
   icon_pause: svgUrl(rawPause),
   icon_back: svgUrl(rawBack),
   icon_retry: svgUrl(rawRetry),
+  // FOOD-A002: 김밥 던지기 포즈 + 금메달(고해상도 3x 사용)
+  char_gimbap_aim: urlGimbapAim,
+  char_gimbap_release: urlGimbapRelease,
+  medal_gold: urlMedalGold3x,
+};
+// 메달 기본 해상도(1x) — 소형 표시/폴백용. 현재 런타임은 3x를 medal_gold로 사용.
+export const MEDAL_GOLD_1X = urlMedalGold;
+
+// 샘플 재생용 오디오 소스(name → 코덱별 URL). FeedbackBus가 해금 시 디코드.
+export const AUDIO: Record<string, { ogg?: string; mp3?: string }> = {
+  launch: { ogg: urlSfxLaunchOgg, mp3: urlSfxLaunchMp3 },
 };
 
 // '#rrggbb' → 0xRRGGBB

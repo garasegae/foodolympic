@@ -1,0 +1,11 @@
+{
+  "method": "Original procedural layered Foley-style design; elastic modal body + short wooden/cork tap + filtered air + contact transient; no third-party samples, no AI audio generation",
+  "sampleRate": 44100,
+  "channels": 1,
+  "durationSec": 0.18,
+  "peakDbFS": -4.0,
+  "rmsDbFS": -21.303913164096006,
+  "license": "Original sound design for this project; no sampled/catalog recording used",
+  "toolCost": "Local NumPy/SciPy/FFmpeg processing; no paid audio service called",
+  "previewStatus": "Sample for auditory review, not final sonic approval"
+}

@@ -8,7 +8,7 @@ import {
 } from '../engine/characters';
 import { PAL, plateColor } from './palette';
 import { medalFor, pointsToNextMedal, type MedalTier } from '../engine/medal';
-import { ART, COLOR, FONT, TEX, originOf, plateScale, toInt } from './art';
+import { ART, AUDIO, COLOR, FONT, TEX, originOf, plateScale, toInt } from './art';
 import { FeedbackBus, type AudioConfig } from './audio';
 import rawContent from '../content/sushi-toss.json';
 import rawChars from '../content/characters.json';
@@ -37,6 +37,7 @@ export class GameScene extends Phaser.Scene {
 
   private sushiImg!: Phaser.GameObjects.Image;
   private athleteImg?: Phaser.GameObjects.Image;
+  private athletePose: 'idle' | 'aim' | 'release' = 'idle';
 
   private plateBack: Phaser.GameObjects.Image[] = [];
   private plateFront: Phaser.GameObjects.Image[] = [];
@@ -108,7 +109,7 @@ export class GameScene extends Phaser.Scene {
     this.chars = validateCharacters(rawChars);
     this.best = this.readBest();
     this.seed = (Date.now() & 0xffffffff) >>> 0; // 세션 시드(렌더 입력 — 엔진 밖)
-    this.fb = new FeedbackBus(this.content.audio as AudioConfig | undefined);
+    this.fb = new FeedbackBus(this.content.audio as AudioConfig | undefined, AUDIO);
   }
 
   preload() {
@@ -116,7 +117,15 @@ export class GameScene extends Phaser.Scene {
     this.load.image('launcher', TEX.launcher);
     this.load.image('sushi', TEX.sushi);
     this.load.image('panel', TEX.panel);
-    for (const c of this.chars.roster) this.load.image(`char_${c.id}`, TEX[`char_${c.id}`]);
+    for (const c of this.chars.roster) {
+      this.load.image(`char_${c.id}`, TEX[`char_${c.id}`]);
+      // 던지기 포즈(조준/발사) — 보유한 선수만(현재 김밥 샘플). 없으면 idle 유지.
+      for (const pose of ['aim', 'release']) {
+        const key = `char_${c.id}_${pose}`;
+        if (TEX[key]) this.load.image(key, TEX[key]);
+      }
+    }
+    if (TEX.medal_gold) this.load.image('medal_gold', TEX.medal_gold);
     for (const m of [1, 2, 3]) {
       const a = ART[`plate_x${m}`];
       this.load.image(`plate_x${m}`, TEX[`plate_x${m}`]);
@@ -332,9 +341,7 @@ export class GameScene extends Phaser.Scene {
     this.selectObjects = [];
     // 발사대 옆 선수(대기 포즈)
     if (!this.athleteImg) this.athleteImg = this.add.image(0, 0, `char_${c.id}`).setDepth(D.athlete);
-    this.athleteImg.setTexture(`char_${c.id}`);
-    const aw = this.athleteWorld();
-    this.placeArt(this.athleteImg, `char_${c.id}_idle`, 260, 1195, [aw, aw]);
+    this.setAthletePose('idle');
     this.athleteImg.setVisible(true);
     this.sushiImg.setVisible(true);
     this.setPlayVisuals(true);
@@ -443,6 +450,7 @@ export class GameScene extends Phaser.Scene {
 
   private placeSushiAtLauncher() {
     this.tweens.killTweensOf(this.sushiImg);
+    this.setAthletePose('idle'); // 다음 초밥 장전 — 대기 포즈로 복귀
     this.seatedSushi = undefined; // 다음 초밥 장전 — 이전 접촉 그림자 제거
     // 시뮬 시작점(content.launch)과 표시 시작점을 일치 — 발사 순간 점프 없음.
     this.sushiImg.setPosition(this.content.launch.x, this.content.launch.y);
@@ -457,6 +465,25 @@ export class GameScene extends Phaser.Scene {
 
   private athleteWorld(): number {
     return this.content.render?.athleteWorld ?? ART.char_gimbap_idle.frameWorld[0];
+  }
+
+  // 선수 포즈 교체(렌더 전용 — 엔진/결정론 무관). 포즈 미보유 선수는 idle 유지.
+  // 발 피벗·등록 배율·feet(260,1195)·frame override는 idle과 동일(납품 assets.json 기준).
+  private setAthletePose(pose: 'idle' | 'aim' | 'release'): void {
+    if (!this.athleteImg || !this.selected) return;
+    const id = this.selected.id;
+    let use = pose;
+    if (pose !== 'idle') {
+      const texKey = `char_${id}_${pose}`;
+      const artKey = `char_${id}_throw_${pose}`;
+      if (!this.textures.exists(texKey) || !ART[artKey]) use = 'idle';
+    }
+    this.athletePose = use;
+    const texKey = use === 'idle' ? `char_${id}` : `char_${id}_${use}`;
+    const artKey = use === 'idle' ? `char_${id}_idle` : `char_${id}_throw_${use}`;
+    const aw = this.athleteWorld();
+    this.athleteImg.setTexture(texKey);
+    this.placeArt(this.athleteImg, artKey, 260, 1195, [aw, aw]);
   }
 
   private sushiBaseScale(): number {
@@ -544,6 +571,7 @@ export class GameScene extends Phaser.Scene {
     this.dragging = true;
     this.dragStart = { x: p.worldX, y: p.worldY };
     this.curDrag = { x: 0, y: 0 };
+    this.setAthletePose('aim'); // 조준/힘모음 포즈
     this.fb.fire('stretch'); // 고무줄 당김 시작
   }
 
@@ -558,7 +586,7 @@ export class GameScene extends Phaser.Scene {
     this.gfxAim.clear();
     const drag = { x: p.worldX - this.dragStart.x, y: p.worldY - this.dragStart.y };
     const { velocity } = aimToVelocity(this.content, drag, this.mods);
-    if (velocity.x === 0 && velocity.y === 0) return;
+    if (velocity.x === 0 && velocity.y === 0) { this.setAthletePose('idle'); return; } // 취소 → 대기
     this.commitThrow(velocity);
   }
 
@@ -586,6 +614,9 @@ export class GameScene extends Phaser.Scene {
     this.flightAccum = 0;
     this.trailAccum = 0;
     this.phase = 'flying';
+    // 발사 후속 포즈 → 약150ms 뒤 대기 복귀(연출 제안, 엔진 tick 불변). Reduce Motion에서도 상태 교체만.
+    this.setAthletePose('release');
+    this.time.delayedCall(150, () => { if (this.athletePose === 'release') this.setAthletePose('idle'); });
     // 비행 중에는 매 프레임 원근 scale을 적용하므로 발사 스쿼시 트윈은 생략(충돌 방지). 카메라 흔들림만.
     this.cameras.main.shake(70, 0.0035);
     this.fb.fire('launch');
@@ -682,8 +713,11 @@ export class GameScene extends Phaser.Scene {
     const fitScale = (fitRatio * 2 * halfW) / framePxW;
     const flightScale = this.sushiScaleAt(lp.y);
     const rest = Math.min(flightScale, fitScale); // 접시보다 크면 줄이고, 이미 작으면 그대로
-    const offY = ((a.landedArtOffsetWorld?.[1] ?? 0) * (framePxW * rest)) / a.frameWorld[1];
-    const restY = lp.y + offY;
+    // 착지 Y: 그림 '잉크 바닥'을 접시 표면에 정확히 접촉(스케일 정확). 표시 배율이 바뀌어도 접시마다 일관.
+    // inkBottomPx = 피벗에서 잉크 하단까지 프레임px, rest로 스케일 → 화면상 피벗 아래 거리.
+    const surfaceY = lp.y + this.content.sim.sushiRadius;
+    const inkBottomPx = a.inkBoundsPx[3] - a.pivotPx[1];
+    const restY = surfaceY - inkBottomPx * rest;
 
     this.tweens.killTweensOf(this.sushiImg);
     this.tweens.chain({
@@ -930,6 +964,15 @@ export class GameScene extends Phaser.Scene {
         fontFamily: FONT, fontSize: '30px', color: COLOR.cream,
       }).setOrigin(0.5).setDepth(D.done);
       this.doneObjects.push(t);
+      return;
+    }
+    // 금메달: 납품 원화(별·옥색 포인트·리본 포함)로 표시. 은/동은 원화 입고 전까지 임시 도형.
+    if (tier === 'gold' && this.textures.exists('medal_gold')) {
+      const medal = this.add.image(x, y, 'medal_gold').setDisplaySize(128, 128).setDepth(D.done);
+      const name = this.add.text(x, y + 92, this.medalName(tier), {
+        fontFamily: FONT, fontSize: '32px', color: COLOR.cream,
+      }).setOrigin(0.5).setDepth(D.done);
+      this.doneObjects.push(medal, name);
       return;
     }
     const col = tier === 'gold' ? PAL.medalGold : tier === 'silver' ? PAL.medalSilver : PAL.medalBronze;
