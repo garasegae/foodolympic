@@ -21,7 +21,9 @@
 | MVP 스코프·로드맵 | `roadmap.md` |
 | 수익모델·윤리선 | `product/bm.md` |
 
+| 디자인 에셋 발주 | `design/asset-brief.md` + `design/reference/` (현 임시 상태 참조) |
+
 ## 아직 없음 (해당 단계 진입 시 생성)
-- `design/design-rules.md`, `product/mockups/` — 디자인
+- `design/design-rules.md` — 디자이너가 토큰/스타일 확정 후
 - `qa/*` — QA
 - `operations/release.md` — 출시
