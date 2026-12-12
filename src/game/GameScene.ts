@@ -351,7 +351,7 @@ export class GameScene extends Phaser.Scene {
     // 시뮬 시작점(content.launch)과 표시 시작점을 일치 — 발사 순간 점프 없음.
     this.sushiImg.setPosition(this.content.launch.x, this.content.launch.y);
     this.sushiImg.setRotation(0);
-    this.sushiImg.setScale(this.sushiBaseScale());
+    this.sushiImg.setScale(this.sushiScaleAt(this.content.launch.y));
     this.sushiImg.setVisible(true);
   }
 
@@ -365,6 +365,22 @@ export class GameScene extends Phaser.Scene {
 
   private sushiBaseScale(): number {
     return this.sushiWorld() / ART.sushi_projectile.framePx[0];
+  }
+
+  // 원근: y가 발사대쪽(nearY)이면 1배, 먼 쪽(farY)이면 farScale배. 초밥이 날아가며 커지고 작아진다.
+  private perspectiveScale(y: number): number {
+    const p = this.content.render?.perspective;
+    const nearY = p?.nearY ?? this.content.launch.y;
+    const farY = p?.farY ?? 360;
+    const farScale = p?.farScale ?? 0.5;
+    const t = (y - farY) / (nearY - farY); // far=0, near=1
+    const s = farScale + (1 - farScale) * t;
+    return Math.min(1, Math.max(farScale, s));
+  }
+
+  // 특정 y에서 초밥에 적용할 실제 scale(기본 표시배율 × 원근).
+  private sushiScaleAt(y: number): number {
+    return this.sushiBaseScale() * this.perspectiveScale(y);
   }
 
   private buildHud() {
@@ -447,9 +463,8 @@ export class GameScene extends Phaser.Scene {
     this.flightAccum = 0;
     this.trailAccum = 0;
     this.phase = 'flying';
-    const base = this.sushiBaseScale();
+    // 비행 중에는 매 프레임 원근 scale을 적용하므로 발사 스쿼시 트윈은 생략(충돌 방지). 카메라 흔들림만.
     this.cameras.main.shake(70, 0.0035);
-    this.tweens.add({ targets: this.sushiImg, scaleX: base * 0.78, scaleY: base * 1.28, duration: 70, yoyo: true });
   }
 
   // ---- 루프 (렌더 전용) ----
@@ -466,6 +481,7 @@ export class GameScene extends Phaser.Scene {
       this.worldClock = this.flightT0 + this.flightIndex * this.content.sim.dt;
       const pt = this.flightPoints[this.flightIndex];
       this.sushiImg.setPosition(pt.x, pt.y);
+      this.sushiImg.setScale(this.sushiScaleAt(pt.y)); // 원근: 멀어지면 작게, 가까우면 크게
       this.sushiImg.rotation += ds * 10;
       this.trailAccum += ds;
       if (this.trailAccum >= 0.018) { this.trailAccum = 0; this.addTrailDot(pt.x, pt.y); }
@@ -489,8 +505,8 @@ export class GameScene extends Phaser.Scene {
     this.sushiImg.setRotation(0);
     if (res.landing.kind === 'hit') {
       const off = ART.sushi_projectile.landedArtOffsetWorld ?? [0, 0];
-      // 초밥 표시를 키운 비율만큼 착지 오프셋도 비례 확대(바닥이 접시에 닿도록)
-      const k = this.sushiWorld() / ART.sushi_projectile.frameWorld[1];
+      // 표시 배율(원근 포함)만큼 착지 오프셋도 비례 — 바닥이 접시에 닿도록
+      const k = (this.sushiWorld() * this.perspectiveScale(res.landing.point.y)) / ART.sushi_projectile.frameWorld[1];
       this.sushiImg.y += off[1] * k;
     }
     this.showLandingPopup(res);
@@ -533,7 +549,7 @@ export class GameScene extends Phaser.Scene {
   // ---- 타격감(juice) — 렌더 전용, 엔진 무관 ----
   private playLandingJuice(res: ThrowResult) {
     const lp = res.landing.point;
-    const base = this.sushiBaseScale();
+    const base = this.sushiScaleAt(lp.y); // 원근 반영 — 착지 지점 기준 scale
     if (res.landing.kind === 'hit') {
       const mult = res.landing.multiplier ?? 1;
       this.cameras.main.shake(130, 0.003 + 0.0016 * mult);
@@ -547,7 +563,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private addTrailDot(x: number, y: number) {
-    const d = this.add.circle(x, y, this.content.sim.sushiRadius * 0.5, 0xffffff, 0.3).setDepth(D.sushi - 1);
+    const r = this.content.sim.sushiRadius * 0.5 * this.perspectiveScale(y);
+    const d = this.add.circle(x, y, r, 0xffffff, 0.3).setDepth(D.sushi - 1);
     this.tweens.add({ targets: d, alpha: 0, scale: 0.3, duration: 240, onComplete: () => d.destroy() });
   }
 

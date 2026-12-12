@@ -32,8 +32,14 @@ export const ContentSchema = z.object({
   round: z.object({ sushiPerThrowSet: z.number().int().positive() }),
   // 렌더 표시 크기(월드 px). 물리와 무관 — 아트만 키운다.
   render: z.object({
-    sushiWorld: z.number().positive(),   // 초밥 표시 한 변
+    sushiWorld: z.number().positive(),   // 초밥 표시 한 변(가까울 때 기준)
     athleteWorld: z.number().positive(), // 발사대 옆 선수 표시 한 변
+    // 원근: y가 nearY(발사대쪽)면 1배, farY(먼쪽)면 farScale배로 초밥을 줄인다.
+    perspective: z.object({
+      nearY: z.number(),
+      farY: z.number(),
+      farScale: z.number().positive(),
+    }).optional(),
   }).optional(),
   plates: z.object({
     surfaceInset: z.number().nonnegative(),
