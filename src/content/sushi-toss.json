@@ -16,6 +16,28 @@
     "athleteWorld": 180,
     "perspective": { "nearY": 1130, "farY": 360, "farScale": 0.5 }
   },
+  "audio": {
+    "cues": {
+      "stretch": { "type": "sine", "freq": 320, "freqTo": 440, "dur": 0.07, "gain": 0.08 },
+      "launch": { "type": "triangle", "freq": 520, "freqTo": 180, "dur": 0.16, "gain": 0.2 },
+      "land": { "type": "sine", "freq": 300, "freqTo": 150, "dur": 0.14, "gain": 0.22 },
+      "perfect": { "type": "triangle", "freq": 660, "freqTo": 1320, "dur": 0.26, "gain": 0.24 },
+      "miss": { "type": "sawtooth", "freq": 200, "freqTo": 90, "dur": 0.22, "gain": 0.16 },
+      "obstacle": { "type": "square", "freq": 150, "freqTo": 70, "dur": 0.2, "gain": 0.18 },
+      "select": { "type": "sine", "freq": 600, "freqTo": 820, "dur": 0.1, "gain": 0.16 },
+      "finish": { "type": "triangle", "freq": 520, "freqTo": 1040, "dur": 0.4, "gain": 0.22 }
+    },
+    "haptics": {
+      "stretch": 8,
+      "launch": 18,
+      "land": 28,
+      "perfect": [0, 22, 40, 22],
+      "miss": 45,
+      "obstacle": [0, 30, 30, 30],
+      "select": 12,
+      "finish": [0, 30, 50, 30, 50, 60]
+    }
+  },
   "plates": {
     "surfaceInset": 14,
     "layout": [

@@ -8,6 +8,7 @@ import {
 } from '../engine/characters';
 import { PAL, plateColor } from './palette';
 import { ART, COLOR, FONT, TEX, originOf, plateScale, toInt } from './art';
+import { FeedbackBus, type AudioConfig } from './audio';
 import rawContent from '../content/sushi-toss.json';
 import rawChars from '../content/characters.json';
 
@@ -84,6 +85,8 @@ export class GameScene extends Phaser.Scene {
 
   private doneObjects: Phaser.GameObjects.GameObject[] = [];
 
+  private fb!: FeedbackBus; // 사운드/햅틱(렌더 전용)
+
   constructor() { super('game'); }
 
   init() {
@@ -91,6 +94,7 @@ export class GameScene extends Phaser.Scene {
     this.chars = validateCharacters(rawChars);
     this.best = this.readBest();
     this.seed = (Date.now() & 0xffffffff) >>> 0; // 세션 시드(렌더 입력 — 엔진 밖)
+    this.fb = new FeedbackBus(this.content.audio as AudioConfig | undefined);
   }
 
   preload() {
@@ -190,6 +194,10 @@ export class GameScene extends Phaser.Scene {
     }).setOrigin(0.5).setDepth(D.hud);
     this.selectObjects = [title];
 
+    // 설정 토글(소리/진동) — 임시 텍스트 칩. 전용 아이콘은 워홀 2차 발주 대상.
+    this.addToggleChip(width - 116, 72, '소리', () => this.fb.isSoundOn(), () => this.fb.toggleSound());
+    this.addToggleChip(width - 116 - 176, 72, '진동', () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics());
+
     const roster = this.chars.roster;
     const px = 36, cardW = width - 72, cardH = 246, gap = 26, startY = 200;
     roster.forEach((c, i) => {
@@ -239,7 +247,27 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  // 선택화면 설정 칩(소리/진동). ON=진하게, OFF=흐리게. selectObjects로 수명 관리.
+  private addToggleChip(cx: number, cy: number, name: string, stateOn: () => boolean, toggle: () => void) {
+    const w = 160, h = 58;
+    const bg = this.add.nineslice(cx, cy, 'panel', undefined, w, h, 48, 48, 48, 48).setDepth(D.hudPanel);
+    const txt = this.add.text(cx, cy, '', { fontFamily: FONT, fontSize: '25px', color: COLOR.text })
+      .setOrigin(0.5).setDepth(D.hud);
+    const paint = () => {
+      const on = stateOn();
+      txt.setText(`${name} ${on ? '켬' : '끔'}`);
+      txt.setColor(on ? COLOR.text : COLOR.outline);
+      bg.setAlpha(on ? 1 : 0.55);
+    };
+    paint();
+    const zone = this.add.zone(cx, cy, w, h).setInteractive();
+    zone.on('pointerdown', () => { this.fb.unlock(); toggle(); paint(); });
+    this.selectObjects.push(bg, txt, zone);
+  }
+
   private pickCharacter(c: Character) {
+    this.fb.unlock();
+    this.fb.fire('select');
     this.selected = c;
     this.mods = resolveMods(this.chars, c);
     for (const o of this.selectObjects) o.destroy();
@@ -417,11 +445,13 @@ export class GameScene extends Phaser.Scene {
 
   // ---- 입력 ----
   private onPointerDown(p: Phaser.Input.Pointer) {
+    this.fb.unlock(); // 첫 제스처에 오디오 컨텍스트 활성화
     if (this.phase === 'done') { this.restart(); return; }
     if (this.phase !== 'aiming') return;
     this.dragging = true;
     this.dragStart = { x: p.worldX, y: p.worldY };
     this.curDrag = { x: 0, y: 0 };
+    this.fb.fire('stretch'); // 고무줄 당김 시작
   }
 
   private onPointerMove(p: Phaser.Input.Pointer) {
@@ -465,6 +495,7 @@ export class GameScene extends Phaser.Scene {
     this.phase = 'flying';
     // 비행 중에는 매 프레임 원근 scale을 적용하므로 발사 스쿼시 트윈은 생략(충돌 방지). 카메라 흔들림만.
     this.cameras.main.shake(70, 0.0035);
+    this.fb.fire('launch');
   }
 
   // ---- 루프 (렌더 전용) ----
@@ -554,11 +585,15 @@ export class GameScene extends Phaser.Scene {
       const mult = res.landing.multiplier ?? 1;
       this.cameras.main.shake(130, 0.003 + 0.0016 * mult);
       this.spawnBurst(lp.x, lp.y, plateColor(mult), 12);
-      if (res.landing.perfect) this.spawnSparkle(lp.x, lp.y);
+      if (res.landing.perfect) { this.spawnSparkle(lp.x, lp.y); this.fb.fire('perfect'); }
+      else this.fb.fire('land');
       this.tweens.add({ targets: this.sushiImg, scaleX: base * 1.32, scaleY: base * 0.7, duration: 90, yoyo: true });
     } else if (res.landing.reason === 'obstacle') {
       this.cameras.main.shake(150, 0.006);
       this.spawnBurst(lp.x, lp.y, PAL.obstacleRim, 8);
+      this.fb.fire('obstacle');
+    } else {
+      this.fb.fire('miss');
     }
   }
 
@@ -618,6 +653,7 @@ export class GameScene extends Phaser.Scene {
 
   private showDone() {
     this.phase = 'done';
+    this.fb.fire('finish');
     const { width, height } = this.content.world;
     const panel = this.add.graphics().setDepth(D.done);
     panel.fillStyle(toInt(COLOR.text), 0.78);

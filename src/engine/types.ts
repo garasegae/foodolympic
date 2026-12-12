@@ -41,6 +41,18 @@ export const ContentSchema = z.object({
       farScale: z.number().positive(),
     }).optional(),
   }).optional(),
+  // 피드백(사운드/햅틱) — 렌더 전용. 값은 여기(SSOT). 없으면 무음/무진동.
+  audio: z.object({
+    cues: z.record(z.string(), z.object({
+      type: z.enum(['sine', 'triangle', 'square', 'sawtooth']).optional(),
+      freq: z.number().positive(),
+      freqTo: z.number().positive().optional(),
+      dur: z.number().positive(),
+      gain: z.number().positive().optional(),
+      attack: z.number().nonnegative().optional(),
+    })),
+    haptics: z.record(z.string(), z.union([z.number(), z.array(z.number())])).optional(),
+  }).optional(),
   plates: z.object({
     surfaceInset: z.number().nonnegative(),
     layout: z.array(PlateSchema).min(1),
