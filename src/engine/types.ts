@@ -40,6 +40,8 @@ export const ContentSchema = z.object({
       farY: z.number(),
       farScale: z.number().positive(),
     }).optional(),
+    // 착지 시 초밥을 '접시폭 × 이 비율'에 맞게 줄여 접시에 담기게(작게만, 키우지 않음).
+    landedFitRatio: z.number().positive().optional(),
   }).optional(),
   // 피드백(사운드/햅틱) — 렌더 전용. 값은 여기(SSOT). 없으면 무음/무진동.
   audio: z.object({

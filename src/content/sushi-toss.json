@@ -14,7 +14,8 @@
   "render": {
     "sushiWorld": 156,
     "athleteWorld": 180,
-    "perspective": { "nearY": 1130, "farY": 360, "farScale": 0.5 }
+    "perspective": { "nearY": 1130, "farY": 360, "farScale": 0.5 },
+    "landedFitRatio": 0.72
   },
   "audio": {
     "cues": {

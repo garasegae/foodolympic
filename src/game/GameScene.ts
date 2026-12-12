@@ -84,6 +84,7 @@ export class GameScene extends Phaser.Scene {
   private readonly playbackStepHz = 1 / 160;
 
   private doneObjects: Phaser.GameObjects.GameObject[] = [];
+  private seatedSushi?: { x: number; y: number; w: number }; // 접시에 담긴 초밥 접촉 그림자
 
   private fb!: FeedbackBus; // 사운드/햅틱(렌더 전용)
 
@@ -342,6 +343,9 @@ export class GameScene extends Phaser.Scene {
       this.badgeText[i].setText(`×${plate.multiplier}`).setPosition(cx, plate.cy + 88);
     });
 
+    // 접시에 담긴 초밥 접촉 그림자
+    if (this.seatedSushi) this.softShadow(this.seatedSushi.x, this.seatedSushi.y, this.seatedSushi.w);
+
     // 장애물(임시 도형 — 후속 발주 대상)
     for (const o of this.round.obstacles) {
       const p = obstaclePos(o, t);
@@ -376,6 +380,7 @@ export class GameScene extends Phaser.Scene {
 
   private placeSushiAtLauncher() {
     this.tweens.killTweensOf(this.sushiImg);
+    this.seatedSushi = undefined; // 다음 초밥 장전 — 이전 접촉 그림자 제거
     // 시뮬 시작점(content.launch)과 표시 시작점을 일치 — 발사 순간 점프 없음.
     this.sushiImg.setPosition(this.content.launch.x, this.content.launch.y);
     this.sushiImg.setRotation(0);
@@ -532,14 +537,10 @@ export class GameScene extends Phaser.Scene {
     this.sushiLeftInRound -= 1;
     if (this.totalScore > this.best) { this.best = this.totalScore; this.writeBest(this.best); }
     this.refreshHud();
-    // 착지: 각도 0 정착 + 그림만 Y오프셋(물리/점수는 불변).
+    // 착지: 각도 0 정착. 명중이면 '담기듯' — 접시폭에 맞게 줄이며 접시 안에 안착.
     this.sushiImg.setRotation(0);
-    if (res.landing.kind === 'hit') {
-      const off = ART.sushi_projectile.landedArtOffsetWorld ?? [0, 0];
-      // 표시 배율(원근 포함)만큼 착지 오프셋도 비례 — 바닥이 접시에 닿도록
-      const k = (this.sushiWorld() * this.perspectiveScale(res.landing.point.y)) / ART.sushi_projectile.frameWorld[1];
-      this.sushiImg.y += off[1] * k;
-    }
+    this.seatedSushi = undefined;
+    if (res.landing.kind === 'hit') this.seatSushiInPlate(res);
     this.showLandingPopup(res);
     this.playLandingJuice(res);
 
@@ -577,17 +578,42 @@ export class GameScene extends Phaser.Scene {
 
   private clearPopup() { this.popup?.destroy(); this.popup = undefined; }
 
+  // 명중 시 '담기듯 안착': 비행 끝 크기 → 접시폭에 맞는 안착 크기로 짧게 정착(작게만).
+  // 바닥이 접시에 닿도록 restScale 기준으로 Y오프셋. 물리/점수는 불변(렌더 전용).
+  private seatSushiInPlate(res: ThrowResult) {
+    const lp = res.landing.point;
+    const a = ART.sushi_projectile;
+    const framePxW = a.framePx[0];
+    const plate = this.round.plates.find((p) => p.id === res.landing.plateId);
+    const halfW = plate?.halfWidth ?? this.content.sim.sushiRadius;
+    const fitRatio = this.content.render?.landedFitRatio ?? 0.72;
+    const fitScale = (fitRatio * 2 * halfW) / framePxW;
+    const flightScale = this.sushiScaleAt(lp.y);
+    const rest = Math.min(flightScale, fitScale); // 접시보다 크면 줄이고, 이미 작으면 그대로
+    const offY = ((a.landedArtOffsetWorld?.[1] ?? 0) * (framePxW * rest)) / a.frameWorld[1];
+    const restY = lp.y + offY;
+
+    this.tweens.killTweensOf(this.sushiImg);
+    this.tweens.chain({
+      targets: this.sushiImg,
+      tweens: [
+        { scaleX: flightScale * 1.16, scaleY: flightScale * 0.84, duration: 60, ease: 'Quad.easeOut' },
+        { scaleX: rest, scaleY: rest, y: restY, duration: 165, ease: 'Back.easeOut' },
+      ],
+    });
+    // 접시 표면 접촉 그림자(접시에 닿은 느낌)
+    this.seatedSushi = { x: lp.x, y: lp.y + this.content.sim.sushiRadius, w: framePxW * rest * 0.72 };
+  }
+
   // ---- 타격감(juice) — 렌더 전용, 엔진 무관 ----
   private playLandingJuice(res: ThrowResult) {
     const lp = res.landing.point;
-    const base = this.sushiScaleAt(lp.y); // 원근 반영 — 착지 지점 기준 scale
     if (res.landing.kind === 'hit') {
       const mult = res.landing.multiplier ?? 1;
       this.cameras.main.shake(130, 0.003 + 0.0016 * mult);
       this.spawnBurst(lp.x, lp.y, plateColor(mult), 12);
       if (res.landing.perfect) { this.spawnSparkle(lp.x, lp.y); this.fb.fire('perfect'); }
       else this.fb.fire('land');
-      this.tweens.add({ targets: this.sushiImg, scaleX: base * 1.32, scaleY: base * 0.7, duration: 90, yoyo: true });
     } else if (res.landing.reason === 'obstacle') {
       this.cameras.main.shake(150, 0.006);
       this.spawnBurst(lp.x, lp.y, PAL.obstacleRim, 8);
