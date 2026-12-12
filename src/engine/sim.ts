@@ -1,36 +1,38 @@
 import { ContentSchema, type Content, type PlateRuntime, type RoundState, type ThrowResult, type Vec2 } from './types';
 import { obstaclePos, plateCenterX } from './level';
+import { NEUTRAL_MODS, type CharacterMods } from './characters';
 
 // 드래그 벡터(초밥 → 포인터, 아래로 당김)를 발사 속도로 변환.
-// 반대 방향으로 날아간다. 순수 함수 — 입력 같으면 출력 같다.
-export function aimToVelocity(content: Content, drag: Vec2): { velocity: Vec2; power01: number } {
+// 반대 방향으로 날아간다. 순수 함수 — 입력 같으면 출력 같다. mods.speed = 캐릭터 파워.
+export function aimToVelocity(content: Content, drag: Vec2, mods: CharacterMods = NEUTRAL_MODS): { velocity: Vec2; power01: number } {
   const { minDrag, maxDrag, powerScale, maxSpeed } = content.aim;
   const len = Math.hypot(drag.x, drag.y);
   if (len < minDrag) return { velocity: { x: 0, y: 0 }, power01: 0 };
   const clamped = Math.min(len, maxDrag);
   const nx = drag.x / len;
   const ny = drag.y / len;
-  let speed = clamped * powerScale;
+  let speed = clamped * powerScale * mods.speed;
   if (speed > maxSpeed) speed = maxSpeed;
   const power01 = (clamped - minDrag) / (maxDrag - minDrag);
   // 당긴 반대 방향으로 발사
   return { velocity: { x: -nx * speed, y: -ny * speed }, power01 };
 }
 
-function scoreFor(content: Content, plate: PlateRuntime, plateCx: number, landX: number): { perfect: boolean; score: number } {
-  const perfectRadius = plate.halfWidth * content.scoring.perfectRadiusRatio;
+function scoreFor(content: Content, plate: PlateRuntime, plateCx: number, landX: number, perfectMult: number): { perfect: boolean; score: number } {
+  const perfectRadius = plate.halfWidth * content.scoring.perfectRadiusRatio * perfectMult;
   const perfect = Math.abs(landX - plateCx) <= perfectRadius;
   const mult = plate.multiplier * (perfect ? content.scoring.perfectMultiplier : 1);
   return { perfect, score: Math.round(content.scoring.baseScore * mult) };
 }
 
 // 결정론 시뮬: 고정 dt, 세미-임플리싯 오일러. Date.now() 없음.
-// round: 바람/이동접시/장애물. t0: 발사 순간의 월드 시간(이동 위상). 입력 같으면 출력 같다.
-export function simulateThrow(content: Content, round: RoundState, velocity: Vec2, t0 = 0): ThrowResult {
+// round: 바람/이동접시/장애물. t0: 발사 순간 월드시간. mods: 캐릭터 보정. 입력 같으면 출력 같다.
+export function simulateThrow(content: Content, round: RoundState, velocity: Vec2, t0 = 0, mods: CharacterMods = NEUTRAL_MODS): ThrowResult {
   const { dt, maxSteps, sushiRadius } = content.sim;
   const g = content.gravity;
   const W = content.world.width;
   const H = content.world.height;
+  const wind = round.wind * mods.wind; // 캐릭터 안정성이 바람 영향을 줄임
 
   let x = content.launch.x;
   let y = content.launch.y;
@@ -46,7 +48,7 @@ export function simulateThrow(content: Content, round: RoundState, velocity: Vec
 
   for (let i = 0; i < maxSteps; i++) {
     const px = x, py = y;
-    vx += round.wind * dt; // 바람(가로 가속)
+    vx += wind * dt; // 바람(가로 가속, 캐릭터 안정성 반영)
     vy += g * dt;
     x += vx * dt;
     y += vy * dt;
@@ -79,7 +81,7 @@ export function simulateThrow(content: Content, round: RoundState, velocity: Vec
           if (Math.abs(landX - plateCx) <= plate.halfWidth) {
             const landPoint = { x: landX, y: surface - sushiRadius };
             points.push(landPoint);
-            const { perfect, score } = scoreFor(content, plate, plateCx, landX);
+            const { perfect, score } = scoreFor(content, plate, plateCx, landX, mods.perfect);
             return {
               points,
               landing: { kind: 'hit', plateId: plate.id, multiplier: plate.multiplier, perfect, score, point: landPoint },

@@ -2,9 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { makeRng } from '../src/engine/rng';
 import { aimToVelocity, simulateThrow, hashTrajectory, validateContent } from '../src/engine/sim';
 import { generateRound, plateCenterX, obstaclePos } from '../src/engine/level';
+import { validateCharacters, resolveMods } from '../src/engine/characters';
 import rawContent from '../src/content/sushi-toss.json';
+import rawChars from '../src/content/characters.json';
 
 const content = validateContent(rawContent);
+const chars = validateCharacters(rawChars);
+const byId = (id: string) => chars.roster.find((c) => c.id === id)!;
 const SEED = 20261212;
 const r0 = generateRound(content, SEED, 0); // 정적
 const r4 = generateRound(content, SEED, 4); // 바람+이동+장애물
@@ -90,6 +94,41 @@ describe('난이도 요소 효과', () => {
         if (simulateThrow(content, r0, { x: vx, y: vy }).landing.kind === 'hit') { hit = true; break; }
       }
     expect(hit).toBe(true);
+  });
+});
+
+describe('캐릭터 스탯', () => {
+  it('JSON 스키마 통과 + 스탯 수평(합 일정)', () => {
+    expect(() => validateCharacters(rawChars)).not.toThrow();
+    const sums = chars.roster.map((c) => c.stats.power + c.stats.precision + c.stats.stability);
+    expect(new Set(sums.map((s) => Math.round(s * 100))).size).toBe(1); // 모두 같은 합
+  });
+  it('밸런스(김밥)는 중립 보정(1,1,1)', () => {
+    const m = resolveMods(chars, byId('gimbap'));
+    expect(m.speed).toBeCloseTo(1); expect(m.wind).toBeCloseTo(1); expect(m.perfect).toBeCloseTo(1);
+  });
+  it('파워형(핫도그)은 같은 드래그로 더 빠르게 발사', () => {
+    const drag = { x: 0, y: 180 };
+    const hp = aimToVelocity(content, drag, resolveMods(chars, byId('hotdog'))).velocity;
+    const mp = aimToVelocity(content, drag, resolveMods(chars, byId('macaron'))).velocity;
+    expect(Math.abs(hp.y)).toBeGreaterThan(Math.abs(mp.y)); // 핫도그 > 마카롱 속도
+  });
+  it('안정성 높은 캐릭터는 바람에 덜 밀린다', () => {
+    const v = { x: 0, y: -1900 };
+    const windy = generateRound(content, SEED, 4); // 바람 있는 라운드
+    const low = simulateThrow(content, windy, v, 0, resolveMods(chars, byId('hotdog')));  // stability .25
+    const high = simulateThrow(content, windy, v, 0, resolveMods(chars, byId('gimbap'))); // stability .5
+    const driftLow = Math.abs(low.points[low.points.length - 1].x - content.launch.x);
+    const driftHigh = Math.abs(high.points[high.points.length - 1].x - content.launch.x);
+    expect(driftLow).toBeGreaterThan(driftHigh);
+  });
+  it('캐릭터 보정 포함해도 결정론 (run1==run2)', () => {
+    const v = { x: -300, y: -1800 };
+    const m = resolveMods(chars, byId('macaron'));
+    const a = simulateThrow(content, r4, v, 0.3, m);
+    const b = simulateThrow(content, r4, v, 0.3, m);
+    expect(hashTrajectory(a.points)).toBe(hashTrajectory(b.points));
+    expect(a.landing).toEqual(b.landing);
   });
 });
 

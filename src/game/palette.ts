@@ -20,6 +20,7 @@ export const PAL = {
   text: '#f2f4f8',
   textDim: '#9aa6bf',
   perfect: '#ffe08a',
+  accentText: '#6fe3c4',
 } as const;
 
 export const plateColor = (mult: number): number =>

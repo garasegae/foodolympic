@@ -13,6 +13,7 @@
 
 | 게임 코드 구조 | `../src/engine/`(결정론 로직) · `../src/game/`(렌더/입력) · `../src/content/`(JSON SSOT) |
 | 밸런스/수치 수정 | `../src/content/sushi-toss.json` (코드 하드코딩 금지) |
+| 캐릭터 스탯/추가 | `../src/content/characters.json` + `../src/engine/characters.ts` |
 
 | 시장·경쟁 근거 | `research/market.md` (경쟁 비교표 + 포지셔닝 + 리스크) |
 | 컨셉·차별점 | `product/concept.md` |

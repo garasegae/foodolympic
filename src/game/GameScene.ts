@@ -2,15 +2,24 @@ import Phaser from 'phaser';
 import type { Content, RoundState, ThrowResult, Vec2 } from '../engine/types';
 import { aimToVelocity, simulateThrow, validateContent } from '../engine/sim';
 import { generateRound, obstaclePos, plateCenterX } from '../engine/level';
+import {
+  NEUTRAL_MODS, resolveMods, validateCharacters,
+  type Character, type CharactersConfig, type CharacterMods,
+} from '../engine/characters';
 import { PAL, plateColor } from './palette';
 import rawContent from '../content/sushi-toss.json';
+import rawChars from '../content/characters.json';
 
 const BEST_KEY = 'foodolympic.sushitoss.best.v1';
 
-type Phase = 'aiming' | 'flying' | 'resolved' | 'done';
+type Phase = 'select' | 'aiming' | 'flying' | 'resolved' | 'done';
 
 export class GameScene extends Phaser.Scene {
   private content!: Content;
+  private chars!: CharactersConfig;
+  private selected?: Character;
+  private mods: CharacterMods = NEUTRAL_MODS;
+  private selectObjects: Phaser.GameObjects.GameObject[] = [];
 
   private gfxField!: Phaser.GameObjects.Graphics;   // 정적(발사대)
   private gfxDynamic!: Phaser.GameObjects.Graphics; // 접시·장애물·바람(매 프레임)
@@ -19,6 +28,7 @@ export class GameScene extends Phaser.Scene {
   private sushi!: Phaser.GameObjects.Container;
 
   private hudRound!: Phaser.GameObjects.Text;
+  private hudChar!: Phaser.GameObjects.Text;
   private hudSushi!: Phaser.GameObjects.Text;
   private hudScore!: Phaser.GameObjects.Text;
   private hudBest!: Phaser.GameObjects.Text;
@@ -48,6 +58,7 @@ export class GameScene extends Phaser.Scene {
 
   init() {
     this.content = validateContent(rawContent);
+    this.chars = validateCharacters(rawChars);
     this.best = this.readBest();
     this.seed = (Date.now() & 0xffffffff) >>> 0; // 세션 시드(렌더 입력 — 엔진 밖)
   }
@@ -79,6 +90,64 @@ export class GameScene extends Phaser.Scene {
     this.input.on('pointerup', this.onPointerUp, this);
     this.input.on('pointerupoutside', this.onPointerUp, this);
 
+    this.showCharacterSelect();
+  }
+
+  // ---- 캐릭터 선택 ----
+  private showCharacterSelect() {
+    this.phase = 'select';
+    const { width } = this.content.world;
+    const title = this.add.text(width / 2, 180, '선수 선택', {
+      fontFamily: 'system-ui, sans-serif', fontSize: '44px', color: PAL.text, fontStyle: 'bold',
+    }).setOrigin(0.5);
+    this.selectObjects = [title];
+
+    const roster = this.chars.roster;
+    const cardW = width - 120, cardH = 180, gap = 28;
+    const startY = 320;
+    roster.forEach((c, i) => {
+      const cx = width / 2, cy = startY + i * (cardH + gap);
+      const g = this.add.graphics();
+      g.fillStyle(PAL.field, 1);
+      g.fillRoundedRect(cx - cardW / 2, cy, cardW, cardH, 18);
+      g.lineStyle(3, PAL.launcherRim, 1);
+      g.strokeRoundedRect(cx - cardW / 2, cy, cardW, cardH, 18);
+      const name = this.add.text(cx - cardW / 2 + 28, cy + 24, `${c.name}`, {
+        fontFamily: 'system-ui, sans-serif', fontSize: '34px', color: PAL.text, fontStyle: 'bold',
+      });
+      const kind = this.add.text(cx - cardW / 2 + 28, cy + 70, c.kind, {
+        fontFamily: 'system-ui, sans-serif', fontSize: '22px', color: PAL.textDim,
+      });
+      this.selectObjects.push(g, name, kind);
+      // 스탯 바
+      const stats: Array<[string, number, number]> = [
+        ['파워', c.stats.power, PAL.sushiBand],
+        ['정밀', c.stats.precision, PAL.aimGood],
+        ['안정', c.stats.stability, PAL.windArrow],
+      ];
+      stats.forEach(([label, val, col], si) => {
+        const by = cy + 24 + si * 46;
+        const bx = cx + 40, bw = cardW / 2 - 60;
+        const lab = this.add.text(bx - 70, by, label, {
+          fontFamily: 'system-ui, sans-serif', fontSize: '20px', color: PAL.textDim,
+        }).setOrigin(0, 0);
+        const bar = this.add.graphics();
+        bar.fillStyle(0x000000, 0.3); bar.fillRoundedRect(bx, by + 2, bw, 16, 8);
+        bar.fillStyle(col, 1); bar.fillRoundedRect(bx, by + 2, bw * val, 16, 8);
+        this.selectObjects.push(lab, bar);
+      });
+      // 탭 영역
+      const zone = this.add.zone(cx, cy + cardH / 2, cardW, cardH).setInteractive();
+      zone.on('pointerdown', () => this.pickCharacter(c));
+      this.selectObjects.push(zone);
+    });
+  }
+
+  private pickCharacter(c: Character) {
+    this.selected = c;
+    this.mods = resolveMods(this.chars, c);
+    for (const o of this.selectObjects) o.destroy();
+    this.selectObjects = [];
     this.startSet();
   }
 
@@ -178,7 +247,10 @@ export class GameScene extends Phaser.Scene {
     this.hudRound = this.add.text(pad, pad, '', {
       fontFamily: 'system-ui, sans-serif', fontSize: '30px', color: PAL.text, fontStyle: 'bold',
     });
-    this.hudSushi = this.add.text(pad, pad + 38, '', {
+    this.hudChar = this.add.text(pad, pad + 38, '', {
+      fontFamily: 'system-ui, sans-serif', fontSize: '20px', color: PAL.accentText,
+    });
+    this.hudSushi = this.add.text(pad, pad + 64, '', {
       fontFamily: 'system-ui, sans-serif', fontSize: '20px', color: PAL.textDim,
     });
     this.hudScore = this.add.text(this.content.world.width - pad, pad, '', {
@@ -192,6 +264,7 @@ export class GameScene extends Phaser.Scene {
 
   private refreshHud() {
     this.hudRound.setText(`R${this.currentRound + 1}/${this.content.rounds.count}`);
+    this.hudChar.setText(this.selected ? `${this.selected.name} · ${this.selected.kind}` : '');
     this.hudSushi.setText(`초밥 ${this.sushiLeftInRound}`);
     this.hudScore.setText(`${this.totalScore}`);
     this.hudBest.setText(`BEST ${this.best}`);
@@ -216,17 +289,17 @@ export class GameScene extends Phaser.Scene {
     this.dragging = false;
     this.gfxAim.clear();
     const drag = { x: p.worldX - this.dragStart.x, y: p.worldY - this.dragStart.y };
-    const { velocity } = aimToVelocity(this.content, drag);
+    const { velocity } = aimToVelocity(this.content, drag, this.mods);
     if (velocity.x === 0 && velocity.y === 0) return;
     this.commitThrow(velocity);
   }
 
   private drawAimPreview(drag: Vec2, t0: number) {
-    const { velocity, power01 } = aimToVelocity(this.content, drag);
+    const { velocity, power01 } = aimToVelocity(this.content, drag, this.mods);
     const g = this.gfxAim;
     g.clear();
     if (velocity.x === 0 && velocity.y === 0) return;
-    const res = simulateThrow(this.content, this.round, velocity, t0);
+    const res = simulateThrow(this.content, this.round, velocity, t0, this.mods);
     const col = power01 > 0.2 ? PAL.aimGood : PAL.aimWeak;
     for (let i = 0; i < res.points.length; i += 6) {
       const pt = res.points[i];
@@ -238,7 +311,7 @@ export class GameScene extends Phaser.Scene {
 
   private commitThrow(velocity: Vec2) {
     this.flightT0 = this.worldClock;
-    this.flightResult = simulateThrow(this.content, this.round, velocity, this.flightT0);
+    this.flightResult = simulateThrow(this.content, this.round, velocity, this.flightT0, this.mods);
     this.flightPoints = this.flightResult.points;
     this.flightIndex = 0;
     this.flightAccum = 0;
@@ -247,6 +320,7 @@ export class GameScene extends Phaser.Scene {
 
   // ---- 루프 (렌더 전용) ----
   update(_time: number, deltaMs: number) {
+    if (this.phase === 'select' || !this.round) return; // 선택 화면: 동적 렌더 없음
     const ds = deltaMs / 1000;
 
     if (this.phase === 'flying' && this.flightResult) {
@@ -328,7 +402,7 @@ export class GameScene extends Phaser.Scene {
     const t3 = this.add.text(width / 2, height / 2 + 50, `BEST ${this.best}`, {
       fontFamily: 'system-ui, sans-serif', fontSize: '26px', color: PAL.textDim,
     }).setOrigin(0.5);
-    const t4 = this.add.text(width / 2, height / 2 + 140, '탭하여 다시', {
+    const t4 = this.add.text(width / 2, height / 2 + 140, '탭하여 선수 다시 선택', {
       fontFamily: 'system-ui, sans-serif', fontSize: '28px', color: PAL.text,
     }).setOrigin(0.5);
     this.doneObjects = [panel, t1, t2, t3, t4];
@@ -340,7 +414,11 @@ export class GameScene extends Phaser.Scene {
     for (const o of this.doneObjects) o.destroy();
     this.doneObjects = [];
     this.seed = (Date.now() & 0xffffffff) >>> 0;
-    this.startSet();
+    this.selected = undefined;
+    this.mods = NEUTRAL_MODS;
+    this.refreshHud();
+    this.placeSushiAtLauncher();
+    this.showCharacterSelect();
   }
 
   // ---- 세이브 (로컬, 서버 0) ----
