@@ -3,6 +3,7 @@ import { makeRng } from '../src/engine/rng';
 import { aimToVelocity, simulateThrow, hashTrajectory, validateContent } from '../src/engine/sim';
 import { generateRound, plateCenterX, obstaclePos } from '../src/engine/level';
 import { validateCharacters, resolveMods } from '../src/engine/characters';
+import { medalFor, pointsToNextMedal } from '../src/engine/medal';
 import rawContent from '../src/content/sushi-toss.json';
 import rawChars from '../src/content/characters.json';
 
@@ -135,5 +136,33 @@ describe('캐릭터 스탯', () => {
 describe('content SSOT', () => {
   it('JSON이 스키마를 통과한다', () => {
     expect(() => validateContent(rawContent)).not.toThrow();
+  });
+});
+
+describe('메달 수여(고정 점수컷)', () => {
+  const m = content.medals!;
+  it('content에 점수컷이 있고 금>은>동>0', () => {
+    expect(m).toBeDefined();
+    expect(m.gold).toBeGreaterThan(m.silver);
+    expect(m.silver).toBeGreaterThan(m.bronze);
+    expect(m.bronze).toBeGreaterThan(0);
+  });
+  it('점수컷 경계에서 정확히 승급 (이상이면 수여)', () => {
+    expect(medalFor(content, m.gold)).toBe('gold');
+    expect(medalFor(content, m.gold - 1)).toBe('silver');
+    expect(medalFor(content, m.silver)).toBe('silver');
+    expect(medalFor(content, m.silver - 1)).toBe('bronze');
+    expect(medalFor(content, m.bronze)).toBe('bronze');
+    expect(medalFor(content, m.bronze - 1)).toBe('none');
+    expect(medalFor(content, 0)).toBe('none');
+  });
+  it('medals 없으면 항상 none', () => {
+    const noMedal = { ...content, medals: undefined };
+    expect(medalFor(noMedal, 999999)).toBe('none');
+  });
+  it('다음 메달까지 남은 점수(동기부여)', () => {
+    expect(pointsToNextMedal(content, 0)).toEqual({ tier: 'bronze', remaining: m.bronze });
+    expect(pointsToNextMedal(content, m.bronze)).toEqual({ tier: 'silver', remaining: m.silver - m.bronze });
+    expect(pointsToNextMedal(content, m.gold)).toEqual({ tier: 'gold', remaining: 0 });
   });
 });

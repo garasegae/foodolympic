@@ -29,6 +29,12 @@ export const ContentSchema = z.object({
     perfectRadiusRatio: z.number().positive(),
     perfectMultiplier: z.number().positive(),
   }),
+  // 고정 점수컷 메달(SSOT). 대회 총점이 이 값 이상이면 해당 메달. 없으면 메달 없음.
+  medals: z.object({
+    gold: z.number().nonnegative(),
+    silver: z.number().nonnegative(),
+    bronze: z.number().nonnegative(),
+  }).optional(),
   round: z.object({ sushiPerThrowSet: z.number().int().positive() }),
   // 렌더 표시 크기(월드 px). 물리와 무관 — 아트만 키운다.
   render: z.object({

@@ -7,6 +7,7 @@ import {
   type Character, type CharactersConfig, type CharacterMods,
 } from '../engine/characters';
 import { PAL, plateColor } from './palette';
+import { medalFor, pointsToNextMedal, type MedalTier } from '../engine/medal';
 import { ART, COLOR, FONT, TEX, originOf, plateScale, toInt } from './art';
 import { FeedbackBus, type AudioConfig } from './audio';
 import rawContent from '../content/sushi-toss.json';
@@ -681,22 +682,67 @@ export class GameScene extends Phaser.Scene {
     this.phase = 'done';
     this.fb.fire('finish');
     const { width, height } = this.content.world;
+    const cx = width / 2;
+    const tier = medalFor(this.content, this.totalScore);
+    const bestTier = medalFor(this.content, this.best);
+
     const panel = this.add.graphics().setDepth(D.done);
     panel.fillStyle(toInt(COLOR.text), 0.78);
     panel.fillRect(0, 0, width, height);
-    const t1 = this.add.text(width / 2, height / 2 - 90, '대회 종료', {
+    const t1 = this.add.text(cx, height / 2 - 230, '대회 종료', {
       fontFamily: FONT, fontSize: '44px', color: COLOR.cream,
     }).setOrigin(0.5).setDepth(D.done);
-    const t2 = this.add.text(width / 2, height / 2 - 14, `${this.totalScore}`, {
+    this.doneObjects = [panel, t1];
+
+    // 메달(임시 도형 — 입고 시 medal_gold/silver/bronze 스프라이트로 교체)
+    this.drawMedalBadge(cx, height / 2 - 120, tier);
+
+    const t2 = this.add.text(cx, height / 2 + 10, `${this.totalScore}`, {
       fontFamily: FONT, fontSize: '68px', color: COLOR.yellow,
     }).setOrigin(0.5).setDepth(D.done);
-    const t3 = this.add.text(width / 2, height / 2 + 54, `BEST ${this.best}`, {
+    const bestLabel = bestTier !== 'none'
+      ? `BEST ${this.best}  ·  최고 ${this.medalName(bestTier)}`
+      : `BEST ${this.best}`;
+    const t3 = this.add.text(cx, height / 2 + 78, bestLabel, {
       fontFamily: FONT, fontSize: '28px', color: COLOR.cream,
     }).setOrigin(0.5).setDepth(D.done);
-    const t4 = this.add.text(width / 2, height / 2 + 140, '탭하여 선수 다시 선택', {
+    const t4 = this.add.text(cx, height / 2 + 164, '탭하여 선수 다시 선택', {
       fontFamily: FONT, fontSize: '30px', color: COLOR.cream,
     }).setOrigin(0.5).setDepth(D.done);
-    this.doneObjects = [panel, t1, t2, t3, t4];
+    this.doneObjects.push(t2, t3, t4);
+
+    if (tier === 'gold') this.spawnSparkle(cx, height / 2 - 120);
+  }
+
+  private medalName(tier: MedalTier): string {
+    return tier === 'gold' ? '금메달' : tier === 'silver' ? '은메달' : tier === 'bronze' ? '동메달' : '메달 없음';
+  }
+
+  // 임시 메달 배지(원형 도형 + 라벨). 미수여면 다음 메달까지 남은 점수 안내.
+  private drawMedalBadge(x: number, y: number, tier: MedalTier) {
+    if (tier === 'none') {
+      const next = pointsToNextMedal(this.content, this.totalScore);
+      const msg = next.remaining > 0
+        ? `${this.medalName(next.tier)}까지 ${next.remaining}점`
+        : '메달 없음';
+      const t = this.add.text(x, y, msg, {
+        fontFamily: FONT, fontSize: '30px', color: COLOR.cream,
+      }).setOrigin(0.5).setDepth(D.done);
+      this.doneObjects.push(t);
+      return;
+    }
+    const col = tier === 'gold' ? PAL.medalGold : tier === 'silver' ? PAL.medalSilver : PAL.medalBronze;
+    const g = this.add.graphics().setDepth(D.done);
+    g.fillStyle(PAL.medalRim, 1); g.fillCircle(x, y, 58);
+    g.fillStyle(col, 1); g.fillCircle(x, y, 48);
+    g.lineStyle(4, PAL.medalRim, 0.9); g.strokeCircle(x, y, 48);
+    const mark = this.add.text(x, y - 2, tier === 'gold' ? '1' : tier === 'silver' ? '2' : '3', {
+      fontFamily: FONT, fontSize: '46px', color: COLOR.text,
+    }).setOrigin(0.5).setDepth(D.done);
+    const name = this.add.text(x, y + 92, this.medalName(tier), {
+      fontFamily: FONT, fontSize: '32px', color: COLOR.cream,
+    }).setOrigin(0.5).setDepth(D.done);
+    this.doneObjects.push(g, mark, name);
   }
 
   private restart() {
