@@ -91,7 +91,8 @@ export class GameScene extends Phaser.Scene {
   private readonly playbackStepHz = 1 / 160;
 
   private doneObjects: Phaser.GameObjects.GameObject[] = [];
-  private seatedSushi?: { x: number; y: number; w: number }; // 접시에 담긴 초밥 접촉 그림자
+  // 접시에 담긴 초밥: 접시 중심 기준 상대 오프셋으로 저장 → 이동 접시를 따라 같이 움직인다.
+  private seatedSushi?: { plateId: string; offsetX: number; y: number; w: number };
 
   private fb!: FeedbackBus; // 사운드/햅틱(렌더 전용)
 
@@ -400,8 +401,13 @@ export class GameScene extends Phaser.Scene {
       this.badgeText[i].setText(`×${plate.multiplier}`).setPosition(cx, plate.cy + 88);
     });
 
-    // 접시에 담긴 초밥 접촉 그림자
-    if (this.seatedSushi) this.softShadow(this.seatedSushi.x, this.seatedSushi.y, this.seatedSushi.w);
+    // 접시에 담긴 초밥: 이동 접시를 따라 X 동반 + 접촉 그림자
+    if (this.seatedSushi) {
+      const sp = this.round.plates.find((p) => p.id === this.seatedSushi!.plateId);
+      const sx = sp ? plateCenterX(sp, t) + this.seatedSushi.offsetX : this.sushiImg.x;
+      this.sushiImg.x = sx;
+      this.softShadow(sx, this.seatedSushi.y, this.seatedSushi.w);
+    }
 
     // 장애물(임시 도형 — 후속 발주 대상)
     for (const o of this.round.obstacles) {
@@ -687,8 +693,15 @@ export class GameScene extends Phaser.Scene {
         { scaleX: rest, scaleY: rest, y: restY, duration: 165, ease: 'Back.easeOut' },
       ],
     });
-    // 접시 표면 접촉 그림자(접시에 닿은 느낌)
-    this.seatedSushi = { x: lp.x, y: lp.y + this.content.sim.sushiRadius, w: framePxW * rest * 0.72 };
+    // 접시 중심 기준 상대 오프셋 저장 → drawDynamic이 매 프레임 접시를 따라 X 이동.
+    // X만 추적(접시는 X로만 움직이고 cy 고정). 그림자 y도 접시 표면 고정.
+    const offsetX = plate ? lp.x - plateCenterX(plate, this.worldClock) : 0;
+    this.seatedSushi = {
+      plateId: res.landing.plateId!,
+      offsetX,
+      y: lp.y + this.content.sim.sushiRadius,
+      w: framePxW * rest * 0.72,
+    };
   }
 
   // ---- 타격감(juice) — 렌더 전용, 엔진 무관 ----
