@@ -1,0 +1,26 @@
+[
+  {
+    "plate": 1,
+    "cy": 760,
+    "restScale": 0.6035714285714286,
+    "oldVisibleBottomBelowSurfaceWorld": 21.078571428571436,
+    "proposedOffsetWorld": -5.38571428571429,
+    "newBottomErrorWorld": 0
+  },
+  {
+    "plate": 2,
+    "cy": 560,
+    "restScale": 0.49499999999999994,
+    "oldVisibleBottomBelowSurfaceWorld": 12.61,
+    "proposedOffsetWorld": 0.26000000000000156,
+    "newBottomErrorWorld": 0
+  },
+  {
+    "plate": 3,
+    "cy": 360,
+    "restScale": 0.33,
+    "oldVisibleBottomBelowSurfaceWorld": -0.259999999999998,
+    "proposedOffsetWorld": 8.84,
+    "newBottomErrorWorld": 0
+  }
+]

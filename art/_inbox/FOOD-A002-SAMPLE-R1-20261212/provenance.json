@@ -1,0 +1,18 @@
+{
+  "images": {
+    "aiGenerated": true,
+    "tool": "OpenAI image_gen",
+    "calls": 1,
+    "sourceSheet": "source/sample-sheet.png",
+    "sha256": "a86512a46335469d64985420e0a5b709d8c37a8b0024542f1adbd6fbf8102ab1",
+    "reference": "FOOD-A001 approved gimbap and approved-style; no new font or stock asset"
+  },
+  "sound": {
+    "aiAudioModel": false,
+    "method": "Original procedural layered elastic/wood/air/snap synthesis",
+    "externalSamples": false,
+    "paidAudioServiceUsed": false
+  },
+  "export": "Sharp crop/resample/transparent registration, no Python image painting",
+  "scope": "A002 requested early samples, not final full order"
+}
