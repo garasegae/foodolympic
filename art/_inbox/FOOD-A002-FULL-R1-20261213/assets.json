@@ -1,0 +1,1467 @@
+{
+  "package": "FOOD-A002-FULL-R1-20261213",
+  "world": [
+    720,
+    1280
+  ],
+  "baseAppCommit": "e74f5c7",
+  "alphaBoundsConvention": "alpha>=16; right/bottom exclusive",
+  "renderRule": "Uniform scale from whole frame; do not bbox-refit. Character pivot256,480. Full-body expression sprites REPLACE body, never overlay an existing face.",
+  "items": {
+    "char_hotdog_throw_aim": {
+      "file": "assets/char_hotdog_throw_aim.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        109,
+        31,
+        381,
+        481
+      ],
+      "pivotPx": [
+        256,
+        480
+      ],
+      "frameWorld": [
+        180,
+        180
+      ],
+      "selectionFrameWorld": [
+        192,
+        192
+      ],
+      "depth": 30,
+      "sourceSheet": "poses",
+      "sourceRect": {
+        "left": 99,
+        "top": 25,
+        "width": 366,
+        "height": 599
+      },
+      "registration": {
+        "scale": 0.7619047619047619,
+        "sourceFeet": [
+          274.5,
+          618
+        ],
+        "targetFeet": [
+          238.5,
+          480
+        ],
+        "sameScaleAcrossCharacterStateGroup": true
+      },
+      "pose": "aim",
+      "baseRegistrationFrameWorld": [
+        64,
+        64
+      ],
+      "runtimeFrameSource": "content.render.athleteWorld (current180), same whole frame as idle; no bbox fit",
+      "expressionMode": null,
+      "sha256": "5854f1a8216db4661ed90262bf04b329113b8dda2758b9bf1825481f81fa49d6",
+      "bytes": 279730
+    },
+    "char_hotdog_throw_release": {
+      "file": "assets/char_hotdog_throw_release.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        107,
+        30,
+        469,
+        482
+      ],
+      "pivotPx": [
+        256,
+        480
+      ],
+      "frameWorld": [
+        180,
+        180
+      ],
+      "selectionFrameWorld": [
+        192,
+        192
+      ],
+      "depth": 30,
+      "sourceSheet": "poses",
+      "sourceRect": {
+        "left": 645,
+        "top": 22,
+        "width": 482,
+        "height": 602
+      },
+      "registration": {
+        "scale": 0.7619047619047619,
+        "sourceFeet": [
+          820.5,
+          618
+        ],
+        "targetFeet": [
+          238.5,
+          480
+        ],
+        "sameScaleAcrossCharacterStateGroup": true
+      },
+      "pose": "release",
+      "baseRegistrationFrameWorld": [
+        64,
+        64
+      ],
+      "runtimeFrameSource": "content.render.athleteWorld (current180), same whole frame as idle; no bbox fit",
+      "expressionMode": null,
+      "sha256": "bc09f3d92c7b05f71cd6e885866863f4d4a92e3af2545f91b5e2df69f43e3a3a",
+      "bytes": 307802
+    },
+    "char_macaron_throw_aim": {
+      "file": "assets/char_macaron_throw_aim.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        97,
+        112,
+        434,
+        482
+      ],
+      "pivotPx": [
+        256,
+        480
+      ],
+      "frameWorld": [
+        180,
+        180
+      ],
+      "selectionFrameWorld": [
+        192,
+        192
+      ],
+      "depth": 30,
+      "sourceSheet": "poses",
+      "sourceRect": {
+        "left": 67,
+        "top": 757,
+        "width": 441,
+        "height": 484
+      },
+      "registration": {
+        "scale": 0.7780126849894292,
+        "sourceFeet": [
+          269.5,
+          1235
+        ],
+        "targetFeet": [
+          252,
+          480
+        ],
+        "sameScaleAcrossCharacterStateGroup": true
+      },
+      "pose": "aim",
+      "baseRegistrationFrameWorld": [
+        64,
+        64
+      ],
+      "runtimeFrameSource": "content.render.athleteWorld (current180), same whole frame as idle; no bbox fit",
+      "expressionMode": null,
+      "sha256": "b58876ce90fb9fe84179f3e00c65542cb38ed21882af458c54022b62cc990a6f",
+      "bytes": 272577
+    },
+    "char_macaron_throw_release": {
+      "file": "assets/char_macaron_throw_release.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        97,
+        113,
+        507,
+        481
+      ],
+      "pivotPx": [
+        256,
+        480
+      ],
+      "frameWorld": [
+        180,
+        180
+      ],
+      "selectionFrameWorld": [
+        192,
+        192
+      ],
+      "depth": 30,
+      "sourceSheet": "poses",
+      "sourceRect": {
+        "left": 612,
+        "top": 758,
+        "width": 536,
+        "height": 483
+      },
+      "registration": {
+        "scale": 0.7780126849894292,
+        "sourceFeet": [
+          814.5,
+          1235
+        ],
+        "targetFeet": [
+          252,
+          480
+        ],
+        "sameScaleAcrossCharacterStateGroup": true
+      },
+      "pose": "release",
+      "baseRegistrationFrameWorld": [
+        64,
+        64
+      ],
+      "runtimeFrameSource": "content.render.athleteWorld (current180), same whole frame as idle; no bbox fit",
+      "expressionMode": null,
+      "sha256": "7b4f189c4b9fc97715efa97989eab8a68b5fd154feb2a1065ede4867ee71c2e2",
+      "bytes": 290856
+    },
+    "char_gimbap_face_focus": {
+      "file": "assets/char_gimbap_face_focus.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        77,
+        80,
+        432,
+        483
+      ],
+      "pivotPx": [
+        256,
+        480
+      ],
+      "frameWorld": [
+        180,
+        180
+      ],
+      "selectionFrameWorld": [
+        192,
+        192
+      ],
+      "depth": 30,
+      "expressionMode": "whole_body_swap_not_overlay",
+      "sourceSheet": "expressions",
+      "sourceRect": {
+        "left": 44,
+        "top": 14,
+        "width": 320,
+        "height": 363
+      },
+      "registration": {
+        "scale": 1.1363636363636365,
+        "sourceFeet": [
+          209.5,
+          371
+        ],
+        "targetFeet": [
+          260.5,
+          480
+        ],
+        "sameScaleAcrossCharacterStateGroup": true
+      },
+      "pose": "focus",
+      "baseRegistrationFrameWorld": [
+        64,
+        64
+      ],
+      "runtimeFrameSource": "content.render.athleteWorld (current180), same whole frame as idle; no bbox fit",
+      "sha256": "fd9138fab11b4960086695f41836143a61f862e3d7109a9f4c8611dcfb348c02",
+      "bytes": 326048
+    },
+    "char_gimbap_face_happy": {
+      "file": "assets/char_gimbap_face_happy.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        78,
+        79,
+        431,
+        482
+      ],
+      "pivotPx": [
+        256,
+        480
+      ],
+      "frameWorld": [
+        180,
+        180
+      ],
+      "selectionFrameWorld": [
+        192,
+        192
+      ],
+      "depth": 30,
+      "expressionMode": "whole_body_swap_not_overlay",
+      "sourceSheet": "expressions",
+      "sourceRect": {
+        "left": 449,
+        "top": 14,
+        "width": 320,
+        "height": 364
+      },
+      "registration": {
+        "scale": 1.1363636363636365,
+        "sourceFeet": [
+          615,
+          372
+        ],
+        "targetFeet": [
+          260.5,
+          480
+        ],
+        "sameScaleAcrossCharacterStateGroup": true
+      },
+      "pose": "happy",
+      "baseRegistrationFrameWorld": [
+        64,
+        64
+      ],
+      "runtimeFrameSource": "content.render.athleteWorld (current180), same whole frame as idle; no bbox fit",
+      "sha256": "4a9959a48f64be07ff78e20c556eb1c0b7a5f9720b7706f4d62a67419dfd4b57",
+      "bytes": 325585
+    },
+    "char_gimbap_face_sad": {
+      "file": "assets/char_gimbap_face_sad.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        77,
+        80,
+        431,
+        483
+      ],
+      "pivotPx": [
+        256,
+        480
+      ],
+      "frameWorld": [
+        180,
+        180
+      ],
+      "selectionFrameWorld": [
+        192,
+        192
+      ],
+      "depth": 30,
+      "expressionMode": "whole_body_swap_not_overlay",
+      "sourceSheet": "expressions",
+      "sourceRect": {
+        "left": 856,
+        "top": 14,
+        "width": 320,
+        "height": 363
+      },
+      "registration": {
+        "scale": 1.1363636363636365,
+        "sourceFeet": [
+          1021.5,
+          371
+        ],
+        "targetFeet": [
+          260.5,
+          480
+        ],
+        "sameScaleAcrossCharacterStateGroup": true
+      },
+      "pose": "sad",
+      "baseRegistrationFrameWorld": [
+        64,
+        64
+      ],
+      "runtimeFrameSource": "content.render.athleteWorld (current180), same whole frame as idle; no bbox fit",
+      "sha256": "c123fa813b33036810bc775d56a987ab551154647674a6ac0ef4a3c476544cd7",
+      "bytes": 326961
+    },
+    "char_hotdog_face_focus": {
+      "file": "assets/char_hotdog_face_focus.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        113,
+        32,
+        400,
+        483
+      ],
+      "pivotPx": [
+        256,
+        480
+      ],
+      "frameWorld": [
+        180,
+        180
+      ],
+      "selectionFrameWorld": [
+        192,
+        192
+      ],
+      "depth": 30,
+      "expressionMode": "whole_body_swap_not_overlay",
+      "sourceSheet": "expressions",
+      "sourceRect": {
+        "left": 78,
+        "top": 396,
+        "width": 277,
+        "height": 429
+      },
+      "registration": {
+        "scale": 1.0717703349282297,
+        "sourceFeet": [
+          200.5,
+          819
+        ],
+        "targetFeet": [
+          238.5,
+          480
+        ],
+        "sameScaleAcrossCharacterStateGroup": true
+      },
+      "pose": "focus",
+      "baseRegistrationFrameWorld": [
+        64,
+        64
+      ],
+      "runtimeFrameSource": "content.render.athleteWorld (current180), same whole frame as idle; no bbox fit",
+      "sha256": "be3db373dc74764f7db180fd14fb5ad4ecd82ca4202deae88f69f79420c85c78",
+      "bytes": 306340
+    },
+    "char_hotdog_face_happy": {
+      "file": "assets/char_hotdog_face_happy.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        114,
+        32,
+        401,
+        483
+      ],
+      "pivotPx": [
+        256,
+        480
+      ],
+      "frameWorld": [
+        180,
+        180
+      ],
+      "selectionFrameWorld": [
+        192,
+        192
+      ],
+      "depth": 30,
+      "expressionMode": "whole_body_swap_not_overlay",
+      "sourceSheet": "expressions",
+      "sourceRect": {
+        "left": 485,
+        "top": 396,
+        "width": 276,
+        "height": 429
+      },
+      "registration": {
+        "scale": 1.0717703349282297,
+        "sourceFeet": [
+          606,
+          819
+        ],
+        "targetFeet": [
+          238.5,
+          480
+        ],
+        "sameScaleAcrossCharacterStateGroup": true
+      },
+      "pose": "happy",
+      "baseRegistrationFrameWorld": [
+        64,
+        64
+      ],
+      "runtimeFrameSource": "content.render.athleteWorld (current180), same whole frame as idle; no bbox fit",
+      "sha256": "03520ce94c124cb07c6d5d8d2936fb65d9cd36a646036403b2a203238ec02719",
+      "bytes": 306601
+    },
+    "char_hotdog_face_sad": {
+      "file": "assets/char_hotdog_face_sad.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        113,
+        32,
+        400,
+        483
+      ],
+      "pivotPx": [
+        256,
+        480
+      ],
+      "frameWorld": [
+        180,
+        180
+      ],
+      "selectionFrameWorld": [
+        192,
+        192
+      ],
+      "depth": 30,
+      "expressionMode": "whole_body_swap_not_overlay",
+      "sourceSheet": "expressions",
+      "sourceRect": {
+        "left": 891,
+        "top": 396,
+        "width": 277,
+        "height": 429
+      },
+      "registration": {
+        "scale": 1.0717703349282297,
+        "sourceFeet": [
+          1012.5,
+          819
+        ],
+        "targetFeet": [
+          238.5,
+          480
+        ],
+        "sameScaleAcrossCharacterStateGroup": true
+      },
+      "pose": "sad",
+      "baseRegistrationFrameWorld": [
+        64,
+        64
+      ],
+      "runtimeFrameSource": "content.render.athleteWorld (current180), same whole frame as idle; no bbox fit",
+      "sha256": "0e9994f588567e4a247a075d7cdaa3df80fba1160009162b02a1ad652bc4e47b",
+      "bytes": 307590
+    },
+    "char_macaron_face_focus": {
+      "file": "assets/char_macaron_face_focus.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        84,
+        110,
+        430,
+        482
+      ],
+      "pivotPx": [
+        256,
+        480
+      ],
+      "frameWorld": [
+        180,
+        180
+      ],
+      "selectionFrameWorld": [
+        192,
+        192
+      ],
+      "depth": 30,
+      "expressionMode": "whole_body_swap_not_overlay",
+      "sourceSheet": "expressions",
+      "sourceRect": {
+        "left": 37,
+        "top": 863,
+        "width": 347,
+        "height": 372
+      },
+      "registration": {
+        "scale": 1.0193905817174516,
+        "sourceFeet": [
+          206.5,
+          1229
+        ],
+        "targetFeet": [
+          252,
+          480
+        ],
+        "sameScaleAcrossCharacterStateGroup": true
+      },
+      "pose": "focus",
+      "baseRegistrationFrameWorld": [
+        64,
+        64
+      ],
+      "runtimeFrameSource": "content.render.athleteWorld (current180), same whole frame as idle; no bbox fit",
+      "sha256": "e4dc9a23cbd05dff57ae7be9f274de9e63286c454dd378d78b1f3562a4e91a32",
+      "bytes": 291047
+    },
+    "char_macaron_face_happy": {
+      "file": "assets/char_macaron_face_happy.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        84,
+        110,
+        430,
+        482
+      ],
+      "pivotPx": [
+        256,
+        480
+      ],
+      "frameWorld": [
+        180,
+        180
+      ],
+      "selectionFrameWorld": [
+        192,
+        192
+      ],
+      "depth": 30,
+      "expressionMode": "whole_body_swap_not_overlay",
+      "sourceSheet": "expressions",
+      "sourceRect": {
+        "left": 443,
+        "top": 862,
+        "width": 347,
+        "height": 373
+      },
+      "registration": {
+        "scale": 1.0193905817174516,
+        "sourceFeet": [
+          612.5,
+          1229
+        ],
+        "targetFeet": [
+          252,
+          480
+        ],
+        "sameScaleAcrossCharacterStateGroup": true
+      },
+      "pose": "happy",
+      "baseRegistrationFrameWorld": [
+        64,
+        64
+      ],
+      "runtimeFrameSource": "content.render.athleteWorld (current180), same whole frame as idle; no bbox fit",
+      "sha256": "9cd462bbebc2df2b92cb55574cb5fb7a1d21a0723b3a2ff0d5dfb1dde6c7ddd7",
+      "bytes": 292540
+    },
+    "char_macaron_face_sad": {
+      "file": "assets/char_macaron_face_sad.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        84,
+        110,
+        429,
+        482
+      ],
+      "pivotPx": [
+        256,
+        480
+      ],
+      "frameWorld": [
+        180,
+        180
+      ],
+      "selectionFrameWorld": [
+        192,
+        192
+      ],
+      "depth": 30,
+      "expressionMode": "whole_body_swap_not_overlay",
+      "sourceSheet": "expressions",
+      "sourceRect": {
+        "left": 850,
+        "top": 863,
+        "width": 347,
+        "height": 372
+      },
+      "registration": {
+        "scale": 1.0193905817174516,
+        "sourceFeet": [
+          1019.5,
+          1229
+        ],
+        "targetFeet": [
+          252,
+          480
+        ],
+        "sameScaleAcrossCharacterStateGroup": true
+      },
+      "pose": "sad",
+      "baseRegistrationFrameWorld": [
+        64,
+        64
+      ],
+      "runtimeFrameSource": "content.render.athleteWorld (current180), same whole frame as idle; no bbox fit",
+      "sha256": "a9f8487741447c5472e4884cc68102c5fb32324a327d73ea9cea39f596fe2c74",
+      "bytes": 291715
+    },
+    "crowd_left_idle": {
+      "file": "assets/crowd_left_idle.png",
+      "framePx": [
+        768,
+        384
+      ],
+      "inkBoundsPx": [
+        56,
+        64,
+        714,
+        338
+      ],
+      "pivotPx": [
+        384,
+        344
+      ],
+      "frameWorld": [
+        232,
+        116
+      ],
+      "depth": 2,
+      "anchorWorld": [
+        116,
+        356
+      ],
+      "side": "left",
+      "state": "idle",
+      "requiresCleanBackground": true,
+      "sourceScale": 1.48,
+      "sha256": "b79d77deddb3838c0a9e3b0e08f1c1d676ab42fe060c8b61c12f8f232ae3fd82",
+      "bytes": 322459
+    },
+    "crowd_left_cheer": {
+      "file": "assets/crowd_left_cheer.png",
+      "framePx": [
+        768,
+        384
+      ],
+      "inkBoundsPx": [
+        53,
+        70,
+        716,
+        338
+      ],
+      "pivotPx": [
+        384,
+        344
+      ],
+      "frameWorld": [
+        232,
+        116
+      ],
+      "depth": 2,
+      "anchorWorld": [
+        116,
+        356
+      ],
+      "side": "left",
+      "state": "cheer",
+      "requiresCleanBackground": true,
+      "sourceScale": 1.48,
+      "sha256": "768264338863dbf36db5410769542648dda5797515b5f38070b41fc5906ab09a",
+      "bytes": 346941
+    },
+    "crowd_left_boo": {
+      "file": "assets/crowd_left_boo.png",
+      "framePx": [
+        768,
+        384
+      ],
+      "inkBoundsPx": [
+        54,
+        53,
+        716,
+        337
+      ],
+      "pivotPx": [
+        384,
+        344
+      ],
+      "frameWorld": [
+        232,
+        116
+      ],
+      "depth": 2,
+      "anchorWorld": [
+        116,
+        356
+      ],
+      "side": "left",
+      "state": "boo",
+      "requiresCleanBackground": true,
+      "sourceScale": 1.48,
+      "sha256": "b7923c761649c1482ee036fede76cb46c9b5a12bffa5a41dd3b15869d33b7d06",
+      "bytes": 329870
+    },
+    "crowd_right_idle": {
+      "file": "assets/crowd_right_idle.png",
+      "framePx": [
+        768,
+        384
+      ],
+      "inkBoundsPx": [
+        48,
+        68,
+        722,
+        339
+      ],
+      "pivotPx": [
+        384,
+        344
+      ],
+      "frameWorld": [
+        232,
+        116
+      ],
+      "depth": 2,
+      "anchorWorld": [
+        604,
+        356
+      ],
+      "side": "right",
+      "state": "idle",
+      "requiresCleanBackground": true,
+      "sourceScale": 1.48,
+      "sha256": "7d92bd76a33df2d8dca8cced662d95cd20804f9a7a67686ec655b2ea860b2897",
+      "bytes": 355635
+    },
+    "crowd_right_cheer": {
+      "file": "assets/crowd_right_cheer.png",
+      "framePx": [
+        768,
+        384
+      ],
+      "inkBoundsPx": [
+        48,
+        55,
+        722,
+        338
+      ],
+      "pivotPx": [
+        384,
+        344
+      ],
+      "frameWorld": [
+        232,
+        116
+      ],
+      "depth": 2,
+      "anchorWorld": [
+        604,
+        356
+      ],
+      "side": "right",
+      "state": "cheer",
+      "requiresCleanBackground": true,
+      "sourceScale": 1.48,
+      "sha256": "15e18869a328dba0b0ba6069b3a6a1d91476a01d922ef8e7481a3476dba4d4e7",
+      "bytes": 369186
+    },
+    "crowd_right_boo": {
+      "file": "assets/crowd_right_boo.png",
+      "framePx": [
+        768,
+        384
+      ],
+      "inkBoundsPx": [
+        47,
+        58,
+        722,
+        339
+      ],
+      "pivotPx": [
+        384,
+        344
+      ],
+      "frameWorld": [
+        232,
+        116
+      ],
+      "depth": 2,
+      "anchorWorld": [
+        604,
+        356
+      ],
+      "side": "right",
+      "state": "boo",
+      "requiresCleanBackground": true,
+      "sourceScale": 1.48,
+      "sha256": "13ab3f86e4a039986f06552c47c7ce68265c3f24a7c4e826a7c15d5ae6026a3a",
+      "bytes": 353906
+    },
+    "obstacle_01": {
+      "file": "assets/obstacle_01.png",
+      "framePx": [
+        128,
+        128
+      ],
+      "inkBoundsPx": [
+        11,
+        8,
+        118,
+        121
+      ],
+      "pivotPx": [
+        64.62456140350878,
+        78.70175438596492
+      ],
+      "frameWorld": [
+        68.57142857142857,
+        68.57142857142857
+      ],
+      "collisionRadiusWorld": 28,
+      "visibleDiameterWorld": 56,
+      "depth": 35,
+      "collisionCenterRule": "Place authored bulb/body-center pivot at engine obstaclePos(o,t). Keep engine circle radius28. Leaves are decorative and can extend outside circle; do not center the whole alpha bbox.",
+      "physicsChange": false,
+      "bodyDiameterPx": 104.53333333333333,
+      "bodyDiameterWorld": 56,
+      "sha256": "b78fb105a292635cbb189fb871e333e5bd1b1abecd014fec834beec0ea859190",
+      "bytes": 27741
+    },
+    "obstacle_02": {
+      "file": "assets/obstacle_02.png",
+      "framePx": [
+        128,
+        128
+      ],
+      "inkBoundsPx": [
+        8,
+        7,
+        121,
+        121
+      ],
+      "pivotPx": [
+        63.57746478873239,
+        76.98591549295774
+      ],
+      "frameWorld": [
+        64.91428571428571,
+        64.91428571428571
+      ],
+      "collisionRadiusWorld": 28,
+      "visibleDiameterWorld": 56,
+      "depth": 35,
+      "collisionCenterRule": "Place authored bulb/body-center pivot at engine obstaclePos(o,t). Keep engine circle radius28. Leaves are decorative and can extend outside circle; do not center the whole alpha bbox.",
+      "physicsChange": false,
+      "bodyDiameterPx": 110.4225352112676,
+      "bodyDiameterWorld": 56,
+      "sha256": "0d970b5a800155cd7644e167d9f0d3b37666d973f2bce20335cdf3164ff91864",
+      "bytes": 28619
+    },
+    "medal_silver": {
+      "file": "assets/medal_silver.png",
+      "framePx": [
+        128,
+        128
+      ],
+      "inkBoundsPx": [
+        8,
+        7,
+        119,
+        121
+      ],
+      "pivotPx": [
+        64,
+        64
+      ],
+      "frameWorld": [
+        128,
+        128
+      ],
+      "depth": 100,
+      "sha256": "88037b6dffa327468b7588a38202c6d010c31069d710b316d466fa428c93050f",
+      "bytes": 29136
+    },
+    "medal_silver_3x": {
+      "file": "assets/medal_silver_3x.png",
+      "framePx": [
+        384,
+        384
+      ],
+      "inkBoundsPx": [
+        26,
+        23,
+        358,
+        362
+      ],
+      "pivotPx": [
+        192,
+        192
+      ],
+      "frameWorld": [
+        128,
+        128
+      ],
+      "depth": 100,
+      "alternativeFor": "medal_silver",
+      "sha256": "52ad4fa9f2d8f0cbd80ca9d9465d90f2c3cee353b6ed19d7a43b559d0af9ed3d",
+      "bytes": 220322
+    },
+    "medal_bronze": {
+      "file": "assets/medal_bronze.png",
+      "framePx": [
+        128,
+        128
+      ],
+      "inkBoundsPx": [
+        8,
+        7,
+        120,
+        121
+      ],
+      "pivotPx": [
+        64,
+        64
+      ],
+      "frameWorld": [
+        128,
+        128
+      ],
+      "depth": 100,
+      "sha256": "fc359bb8d039218ec6d328cf872fd3bdb25c0a5fb277610e9b82c51663a54ab2",
+      "bytes": 30694
+    },
+    "medal_bronze_3x": {
+      "file": "assets/medal_bronze_3x.png",
+      "framePx": [
+        384,
+        384
+      ],
+      "inkBoundsPx": [
+        26,
+        24,
+        358,
+        362
+      ],
+      "pivotPx": [
+        192,
+        192
+      ],
+      "frameWorld": [
+        128,
+        128
+      ],
+      "depth": 100,
+      "alternativeFor": "medal_bronze",
+      "sha256": "ceb346c945aa3f6fa1b678ad1b24fbdc02f6743f233bdf548f4940a3ff12340c",
+      "bytes": 237115
+    },
+    "bg_festival_day_clean": {
+      "file": "assets/bg_festival_day_clean.png",
+      "framePx": [
+        1080,
+        1920
+      ],
+      "inkBoundsPx": [
+        0,
+        0,
+        1080,
+        1920
+      ],
+      "pivotPx": [
+        0,
+        0
+      ],
+      "frameWorld": [
+        720,
+        1280
+      ],
+      "depth": 0,
+      "opaque": true,
+      "replaces": "bg_festival_day only as part of crowd clean-base bundle; never use both backgrounds",
+      "resizeNote": "Source and destination retain9:16 composition; fixed registration to world720x1280",
+      "sha256": "f62526ed9f62cccfb5c77bb3d279b4b7acf8c71cea2c9b84268004cd0252a1c1",
+      "bytes": 3852528
+    },
+    "char_gimbap_throw_aim": {
+      "file": "assets/char_gimbap_throw_aim.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "pivotPx": [
+        256,
+        480
+      ],
+      "sourceRect": [
+        177,
+        70,
+        418,
+        590
+      ],
+      "registeredSourceFeet": [
+        380,
+        656
+      ],
+      "scale": 0.6884681583476764,
+      "anchorPose": "grip",
+      "anchorPx": [
+        360.6471600688468,
+        303.06368330464716
+      ],
+      "inkBoundsPx": [
+        119,
+        79,
+        401,
+        480
+      ],
+      "sha256": "e807a03fbb2527b61bab434def3e9783de635cbf92094882d30d885597f25c66",
+      "frameWorld": [
+        180,
+        180
+      ],
+      "baseRegistrationFrameWorld": [
+        64,
+        64
+      ],
+      "runtimeFrameSource": "content.render.athleteWorld (current180), same whole frame as idle; no bbox fit",
+      "depth": 30,
+      "reusedFrom": "FOOD-A002-SAMPLE-R1-20261212",
+      "expressionMode": null,
+      "bytes": 264711,
+      "anchorUsage": "Pose landmark only; former gripAnchor band routing proposal withdrawn. Use launcher cups -> sushi center."
+    },
+    "char_gimbap_throw_release": {
+      "file": "assets/char_gimbap_throw_release.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "pivotPx": [
+        256,
+        480
+      ],
+      "sourceRect": [
+        850,
+        70,
+        532,
+        591
+      ],
+      "registeredSourceFeet": [
+        1058,
+        656
+      ],
+      "scale": 0.6884681583476764,
+      "anchorPose": "open-hand",
+      "anchorPx": [
+        446.7056798623064,
+        224.57831325301206
+      ],
+      "inkBoundsPx": [
+        116,
+        80,
+        476,
+        481
+      ],
+      "sha256": "1a06543c73d183c42a2cf6785366c71d991039b3933eaf1e8aece533a78ef3e5",
+      "frameWorld": [
+        180,
+        180
+      ],
+      "baseRegistrationFrameWorld": [
+        64,
+        64
+      ],
+      "runtimeFrameSource": "content.render.athleteWorld (current180), same whole frame as idle; no bbox fit",
+      "depth": 30,
+      "reusedFrom": "FOOD-A002-SAMPLE-R1-20261212",
+      "expressionMode": null,
+      "bytes": 285466,
+      "anchorUsage": "Pose landmark only; former gripAnchor band routing proposal withdrawn. Use launcher cups -> sushi center."
+    },
+    "medal_gold": {
+      "file": "assets/medal_gold.png",
+      "framePx": [
+        128,
+        128
+      ],
+      "pivotPx": [
+        64,
+        64
+      ],
+      "sourceRect": {
+        "left": 1624,
+        "top": 228,
+        "width": 355,
+        "height": 360
+      },
+      "scale": 0.32,
+      "inkBoundsPx": [
+        8,
+        7,
+        120,
+        121
+      ],
+      "sha256": "b96d14cdd51d6e63890bb0b2bec51388550460ae274c46dc65813d8bb5baf803",
+      "frameWorld": [
+        128,
+        128
+      ],
+      "depth": 100,
+      "reusedFrom": "FOOD-A002-SAMPLE-R1-20261212",
+      "bytes": 29281
+    },
+    "medal_gold_3x": {
+      "file": "assets/medal_gold_3x.png",
+      "framePx": [
+        384,
+        384
+      ],
+      "pivotPx": [
+        192,
+        192
+      ],
+      "sourceRect": {
+        "left": 1624,
+        "top": 228,
+        "width": 355,
+        "height": 360
+      },
+      "scale": 0.96,
+      "inkBoundsPx": [
+        26,
+        23,
+        359,
+        360
+      ],
+      "sha256": "67ad009bf650f7ca290b511affbb5622b133f563bbf6d00fb62af12627a0050c",
+      "frameWorld": [
+        128,
+        128
+      ],
+      "depth": 100,
+      "reusedFrom": "FOOD-A002-SAMPLE-R1-20261212",
+      "bytes": 226236
+    },
+    "icon_sound_on": {
+      "file": "assets/icon_sound_on.png",
+      "svgSource": "assets/icon_sound_on.svg",
+      "framePx": [
+        64,
+        64
+      ],
+      "pivotPx": [
+        32,
+        32
+      ],
+      "frameWorld": [
+        48,
+        48
+      ],
+      "depth": 100,
+      "source": "Original authored vector; PERFECT letters outlined from existing Jua OFL font",
+      "fontRequiredAtRuntime": false,
+      "inkBoundsPx": [
+        7,
+        11,
+        61,
+        53
+      ],
+      "sha256": "c932b4f372b05270ffa9c9d0a1cd10300b41bec4a3137e79fd71eb65571841da",
+      "bytes": 1032
+    },
+    "icon_sound_off": {
+      "file": "assets/icon_sound_off.png",
+      "svgSource": "assets/icon_sound_off.svg",
+      "framePx": [
+        64,
+        64
+      ],
+      "pivotPx": [
+        32,
+        32
+      ],
+      "frameWorld": [
+        48,
+        48
+      ],
+      "depth": 100,
+      "source": "Original authored vector; PERFECT letters outlined from existing Jua OFL font",
+      "fontRequiredAtRuntime": false,
+      "inkBoundsPx": [
+        7,
+        7,
+        57,
+        57
+      ],
+      "sha256": "a546c96758541b4b0b00334d1e0ef62a9f0673fed1af108f81c7677849798f39",
+      "bytes": 763
+    },
+    "icon_haptic_on": {
+      "file": "assets/icon_haptic_on.png",
+      "svgSource": "assets/icon_haptic_on.svg",
+      "framePx": [
+        64,
+        64
+      ],
+      "pivotPx": [
+        32,
+        32
+      ],
+      "frameWorld": [
+        48,
+        48
+      ],
+      "depth": 100,
+      "source": "Original authored vector; PERFECT letters outlined from existing Jua OFL font",
+      "fontRequiredAtRuntime": false,
+      "inkBoundsPx": [
+        5,
+        7,
+        59,
+        57
+      ],
+      "sha256": "3ffd70f6b4ae81a5d723b68dda0fc7191d905976546f24500082810271c1a6fb",
+      "bytes": 708
+    },
+    "icon_haptic_off": {
+      "file": "assets/icon_haptic_off.png",
+      "svgSource": "assets/icon_haptic_off.svg",
+      "framePx": [
+        64,
+        64
+      ],
+      "pivotPx": [
+        32,
+        32
+      ],
+      "frameWorld": [
+        48,
+        48
+      ],
+      "depth": 100,
+      "source": "Original authored vector; PERFECT letters outlined from existing Jua OFL font",
+      "fontRequiredAtRuntime": false,
+      "inkBoundsPx": [
+        5,
+        5,
+        59,
+        59
+      ],
+      "sha256": "f861565d8e08ce1cb305a2ab5a1d0df6c9dbcb8cfe197039dda32702f6bc1c25",
+      "bytes": 794
+    },
+    "fx_spark_01": {
+      "file": "assets/fx_spark_01.png",
+      "svgSource": "assets/fx_spark_01.svg",
+      "framePx": [
+        64,
+        64
+      ],
+      "pivotPx": [
+        32,
+        32
+      ],
+      "frameWorld": [
+        28,
+        28
+      ],
+      "depth": 95,
+      "source": "Original authored vector; PERFECT letters outlined from existing Jua OFL font",
+      "fontRequiredAtRuntime": false,
+      "inkBoundsPx": [
+        4,
+        4,
+        60,
+        60
+      ],
+      "sha256": "b24b9df7fd8765cd1b8b24b59079cf3b25706aa4b59dfd3a08963fa4e0c50a8a",
+      "bytes": 1415
+    },
+    "fx_spark_02": {
+      "file": "assets/fx_spark_02.png",
+      "svgSource": "assets/fx_spark_02.svg",
+      "framePx": [
+        64,
+        64
+      ],
+      "pivotPx": [
+        32,
+        32
+      ],
+      "frameWorld": [
+        28,
+        28
+      ],
+      "depth": 95,
+      "source": "Original authored vector; PERFECT letters outlined from existing Jua OFL font",
+      "fontRequiredAtRuntime": false,
+      "inkBoundsPx": [
+        4,
+        4,
+        60,
+        60
+      ],
+      "sha256": "0116c11e6581ba20065419e5d8670fabedf23b247447f19b5d86e6edc3a388cd",
+      "bytes": 1140
+    },
+    "fx_spark_03": {
+      "file": "assets/fx_spark_03.png",
+      "svgSource": "assets/fx_spark_03.svg",
+      "framePx": [
+        64,
+        64
+      ],
+      "pivotPx": [
+        32,
+        32
+      ],
+      "frameWorld": [
+        28,
+        28
+      ],
+      "depth": 95,
+      "source": "Original authored vector; PERFECT letters outlined from existing Jua OFL font",
+      "fontRequiredAtRuntime": false,
+      "inkBoundsPx": [
+        11,
+        9,
+        53,
+        55
+      ],
+      "sha256": "45ad1d973e8d924ad8624fe0956888c70fd80f4ea1321d6c80b66cfa3c237703",
+      "bytes": 1190
+    },
+    "fx_perfect": {
+      "file": "assets/fx_perfect.png",
+      "svgSource": "assets/fx_perfect.svg",
+      "framePx": [
+        1080,
+        360
+      ],
+      "pivotPx": [
+        540,
+        180
+      ],
+      "frameWorld": [
+        360,
+        120
+      ],
+      "depth": 95,
+      "source": "Original authored vector; PERFECT letters outlined from existing Jua OFL font",
+      "fontRequiredAtRuntime": false,
+      "inkBoundsPx": [
+        2,
+        10,
+        1078,
+        290
+      ],
+      "sha256": "34caa431366012dd84e189e340750d894461ef11a136965e6a39ca1e4b8f3fc1",
+      "bytes": 50669
+    }
+  }
+}

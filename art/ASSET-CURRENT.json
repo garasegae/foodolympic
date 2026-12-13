@@ -10,8 +10,25 @@
     "package": "FOOD-A002-SAMPLE-R1",
     "path": "art/_inbox/FOOD-A002-SAMPLE-R1-20261212",
     "handoff": "art/_inbox/FOOD-A002-SAMPLE-R1-20261212/HANDOFF.md",
-    "status": "DELIVERED_FOR_SAMPLE_INTEGRATION_REVIEW",
+    "status": "SUPERSEDED_BY_FULL_A002_SAME_ART_BYTES",
     "fullA002Complete": false,
-    "gameplayCorrection": "landing Y recalculation requested, see HANDOFF"
+    "gameplayCorrection": "Applied by Food cce5516; no repeat request"
+  },
+  "latestFullA002": {
+    "package": "FOOD-A002-FULL-R1-20261213",
+    "path": "art/_inbox/FOOD-A002-FULL-R1-20261213",
+    "handoff": "art/_inbox/FOOD-A002-FULL-R1-20261213/HANDOFF.md",
+    "status": "DELIVERED_FOR_INTEGRATION_REVIEW",
+    "fullRequestedArtProduced": true,
+    "hostIntegrationVerified": false,
+    "replacesSampleLayoutOnly": false,
+    "reusesSampleArtBytes": true,
+    "counts": {
+      "png": 38,
+      "svgAlternative": 8,
+      "audioLogicalCues": 10,
+      "audioRuntimeCodecFiles": 20
+    },
+    "textureMap": "art/_inbox/FOOD-A002-FULL-R1-20261213/texture-map.json"
   }
 }

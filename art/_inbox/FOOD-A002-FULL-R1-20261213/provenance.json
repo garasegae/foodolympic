@@ -1,0 +1,80 @@
+{
+  "package": "FOOD-A002-FULL-R1-20261213",
+  "date": "2026-12-13",
+  "authority": "User: 진행하고 회신해",
+  "imageGeneration": {
+    "tool": "image_gen.imagegen",
+    "callsThisTask": 5,
+    "calls": [
+      {
+        "purpose": "Hotdog/macaron4throw poses",
+        "source": "poses.png"
+      },
+      {
+        "purpose": "9whole-body expression swaps",
+        "source": "expressions.png"
+      },
+      {
+        "purpose": "Clean spectator background",
+        "source": "clean_background.png"
+      },
+      {
+        "purpose": "Crowd/obstacle/medal sheet",
+        "source": "world_sheet_initial.png"
+      },
+      {
+        "purpose": "Alpha cleanup request for world sheet",
+        "source": "world.png"
+      }
+    ],
+    "reference": "Existing FOOD-A001 approved characters/background and A002 sample gold medal",
+    "runtimeFiles": "Exported cutouts retain painterly generated imagery; SVG originals are authored separately",
+    "cost": "Tool billing amount is not exposed; no currency amount asserted"
+  },
+  "vectorArt": {
+    "method": "Original SVG geometry; Sharp PNG rasterization",
+    "font": "Static PERFECT lettering is outlined from existing Jua Regular OFL1.1 font; existing license included"
+  },
+  "audio": {
+    "method": "Original local NumPy/SciPy layer synthesis + FFmpeg encoding",
+    "thirdPartySamples": false,
+    "externalAudioGenerationService": false,
+    "crowd": "Synthetic multi-voice formant food-character voices and synthesized clap transients, not recorded human crowd",
+    "reused": "sfx_launch byte-identical prior sample"
+  },
+  "rights": "No external stock image, sound catalog, branded character or new font dependency added. Original authored vector/audio work is provided for this project. Generated art is identified as AI output; no exclusivity claim beyond applicable tool terms.",
+  "sourceSheetsInRepository": false,
+  "sourceSheetsInMasterZip": true,
+  "sourceFiles": [
+    {
+      "file": "clean_background.png",
+      "bytes": 2005504,
+      "sha256": "5097c560316e20e8740a572f8d103f1aebcabcbab12713bbb3e6fbda75a461a7"
+    },
+    {
+      "file": "components.json",
+      "bytes": 5457,
+      "sha256": "863fbc7c4c0185a4f2ce4b27b9d545fec6ad51b96c1b36d43468abf79dbb544a"
+    },
+    {
+      "file": "expressions.png",
+      "bytes": 1792173,
+      "sha256": "362dc0cf97f1c75951025c15b3bb0421d8fe823588463ef20764dcf94294160a"
+    },
+    {
+      "file": "poses.png",
+      "bytes": 1421287,
+      "sha256": "8297e75edbab3f28567d0c514977133d9f232064352ab92da74ecc314a42251e"
+    },
+    {
+      "file": "world.png",
+      "bytes": 2075762,
+      "sha256": "375932d68ebc986ae1e2c4f3565e4351d6ea2975ea203bda4cb525fedd077c87"
+    },
+    {
+      "file": "world_sheet_initial.png",
+      "bytes": 2051371,
+      "sha256": "d9a520097f66e3851bb9f3e4456f0b7049236572a81c4f29369743ce022549de"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "effect": { "powerSpan": 0.22, "precisionSpan": 0.5, "stabilitySpan": 0.7 },
+  "roster": [
+    { "id": "gimbap", "name": "김밥", "kind": "밸런스", "stats": { "power": 0.5, "precision": 0.5, "stability": 0.5 }, "locked": false },
+    { "id": "hotdog", "name": "핫도그", "kind": "파워", "stats": { "power": 0.85, "precision": 0.4, "stability": 0.25 }, "locked": false },
+    { "id": "macaron", "name": "마카롱", "kind": "테크닉", "stats": { "power": 0.35, "precision": 0.85, "stability": 0.3 }, "locked": false }
+  ]
+}

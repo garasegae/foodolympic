@@ -1,0 +1,595 @@
+{
+  "algorithm": "SHA256",
+  "files": [
+    {
+      "file": "HANDOFF.md",
+      "bytes": 3294,
+      "sha256": "09bd132a6cec06fde8e73a8f9243de0ca151d8d8d82042a1537acf6681da1dc5"
+    },
+    {
+      "file": "INTEGRATION.md",
+      "bytes": 9502,
+      "sha256": "de8753cec3b9c69cc5bcdca316ae02d057485864a86c0533786ac611e1f69dd9"
+    },
+    {
+      "file": "assets/bg_festival_day_clean.png",
+      "bytes": 3852528,
+      "sha256": "f62526ed9f62cccfb5c77bb3d279b4b7acf8c71cea2c9b84268004cd0252a1c1"
+    },
+    {
+      "file": "assets/char_gimbap_face_focus.png",
+      "bytes": 326048,
+      "sha256": "fd9138fab11b4960086695f41836143a61f862e3d7109a9f4c8611dcfb348c02"
+    },
+    {
+      "file": "assets/char_gimbap_face_happy.png",
+      "bytes": 325585,
+      "sha256": "4a9959a48f64be07ff78e20c556eb1c0b7a5f9720b7706f4d62a67419dfd4b57"
+    },
+    {
+      "file": "assets/char_gimbap_face_sad.png",
+      "bytes": 326961,
+      "sha256": "c123fa813b33036810bc775d56a987ab551154647674a6ac0ef4a3c476544cd7"
+    },
+    {
+      "file": "assets/char_gimbap_throw_aim.png",
+      "bytes": 264711,
+      "sha256": "e807a03fbb2527b61bab434def3e9783de635cbf92094882d30d885597f25c66"
+    },
+    {
+      "file": "assets/char_gimbap_throw_release.png",
+      "bytes": 285466,
+      "sha256": "1a06543c73d183c42a2cf6785366c71d991039b3933eaf1e8aece533a78ef3e5"
+    },
+    {
+      "file": "assets/char_hotdog_face_focus.png",
+      "bytes": 306340,
+      "sha256": "be3db373dc74764f7db180fd14fb5ad4ecd82ca4202deae88f69f79420c85c78"
+    },
+    {
+      "file": "assets/char_hotdog_face_happy.png",
+      "bytes": 306601,
+      "sha256": "03520ce94c124cb07c6d5d8d2936fb65d9cd36a646036403b2a203238ec02719"
+    },
+    {
+      "file": "assets/char_hotdog_face_sad.png",
+      "bytes": 307590,
+      "sha256": "0e9994f588567e4a247a075d7cdaa3df80fba1160009162b02a1ad652bc4e47b"
+    },
+    {
+      "file": "assets/char_hotdog_throw_aim.png",
+      "bytes": 279730,
+      "sha256": "5854f1a8216db4661ed90262bf04b329113b8dda2758b9bf1825481f81fa49d6"
+    },
+    {
+      "file": "assets/char_hotdog_throw_release.png",
+      "bytes": 307802,
+      "sha256": "bc09f3d92c7b05f71cd6e885866863f4d4a92e3af2545f91b5e2df69f43e3a3a"
+    },
+    {
+      "file": "assets/char_macaron_face_focus.png",
+      "bytes": 291047,
+      "sha256": "e4dc9a23cbd05dff57ae7be9f274de9e63286c454dd378d78b1f3562a4e91a32"
+    },
+    {
+      "file": "assets/char_macaron_face_happy.png",
+      "bytes": 292540,
+      "sha256": "9cd462bbebc2df2b92cb55574cb5fb7a1d21a0723b3a2ff0d5dfb1dde6c7ddd7"
+    },
+    {
+      "file": "assets/char_macaron_face_sad.png",
+      "bytes": 291715,
+      "sha256": "a9f8487741447c5472e4884cc68102c5fb32324a327d73ea9cea39f596fe2c74"
+    },
+    {
+      "file": "assets/char_macaron_throw_aim.png",
+      "bytes": 272577,
+      "sha256": "b58876ce90fb9fe84179f3e00c65542cb38ed21882af458c54022b62cc990a6f"
+    },
+    {
+      "file": "assets/char_macaron_throw_release.png",
+      "bytes": 290856,
+      "sha256": "7b4f189c4b9fc97715efa97989eab8a68b5fd154feb2a1065ede4867ee71c2e2"
+    },
+    {
+      "file": "assets/crowd_left_boo.png",
+      "bytes": 329870,
+      "sha256": "b7923c761649c1482ee036fede76cb46c9b5a12bffa5a41dd3b15869d33b7d06"
+    },
+    {
+      "file": "assets/crowd_left_cheer.png",
+      "bytes": 346941,
+      "sha256": "768264338863dbf36db5410769542648dda5797515b5f38070b41fc5906ab09a"
+    },
+    {
+      "file": "assets/crowd_left_idle.png",
+      "bytes": 322459,
+      "sha256": "b79d77deddb3838c0a9e3b0e08f1c1d676ab42fe060c8b61c12f8f232ae3fd82"
+    },
+    {
+      "file": "assets/crowd_right_boo.png",
+      "bytes": 353906,
+      "sha256": "13ab3f86e4a039986f06552c47c7ce68265c3f24a7c4e826a7c15d5ae6026a3a"
+    },
+    {
+      "file": "assets/crowd_right_cheer.png",
+      "bytes": 369186,
+      "sha256": "15e18869a328dba0b0ba6069b3a6a1d91476a01d922ef8e7481a3476dba4d4e7"
+    },
+    {
+      "file": "assets/crowd_right_idle.png",
+      "bytes": 355635,
+      "sha256": "7d92bd76a33df2d8dca8cced662d95cd20804f9a7a67686ec655b2ea860b2897"
+    },
+    {
+      "file": "assets/fx_perfect.png",
+      "bytes": 50669,
+      "sha256": "34caa431366012dd84e189e340750d894461ef11a136965e6a39ca1e4b8f3fc1"
+    },
+    {
+      "file": "assets/fx_perfect.svg",
+      "bytes": 8737,
+      "sha256": "c10dc64986cac9d6b176137b7256912602ab77288c5f0497d4c7aa88f92e2601"
+    },
+    {
+      "file": "assets/fx_spark_01.png",
+      "bytes": 1415,
+      "sha256": "b24b9df7fd8765cd1b8b24b59079cf3b25706aa4b59dfd3a08963fa4e0c50a8a"
+    },
+    {
+      "file": "assets/fx_spark_01.svg",
+      "bytes": 218,
+      "sha256": "12e2975167a5c37b55f907f8d7922fc51ff2a77a67424b2ebb1f07e661550eb6"
+    },
+    {
+      "file": "assets/fx_spark_02.png",
+      "bytes": 1140,
+      "sha256": "0116c11e6581ba20065419e5d8670fabedf23b247447f19b5d86e6edc3a388cd"
+    },
+    {
+      "file": "assets/fx_spark_02.svg",
+      "bytes": 207,
+      "sha256": "6f0b0d7dd1754594888e7371e32e3f7c58cadce54f875e033886ca4fdb23d13d"
+    },
+    {
+      "file": "assets/fx_spark_03.png",
+      "bytes": 1190,
+      "sha256": "45ad1d973e8d924ad8624fe0956888c70fd80f4ea1321d6c80b66cfa3c237703"
+    },
+    {
+      "file": "assets/fx_spark_03.svg",
+      "bytes": 221,
+      "sha256": "081deec623c39bbdc9dbefe78d4223fe5e335345b559e78bc64a1c839df4d260"
+    },
+    {
+      "file": "assets/icon_haptic_off.png",
+      "bytes": 794,
+      "sha256": "f861565d8e08ce1cb305a2ab5a1d0df6c9dbcb8cfe197039dda32702f6bc1c25"
+    },
+    {
+      "file": "assets/icon_haptic_off.svg",
+      "bytes": 304,
+      "sha256": "53a2e3d7f104bc875a12e5d556d59912dd6a6bc8fdad3bac7d8d7cdd6e3641d8"
+    },
+    {
+      "file": "assets/icon_haptic_on.png",
+      "bytes": 708,
+      "sha256": "3ffd70f6b4ae81a5d723b68dda0fc7191d905976546f24500082810271c1a6fb"
+    },
+    {
+      "file": "assets/icon_haptic_on.svg",
+      "bytes": 337,
+      "sha256": "9cba8a077e790621d6f12aa0336ba3e77db88656be7fb045e67fc13b6172c5ee"
+    },
+    {
+      "file": "assets/icon_sound_off.png",
+      "bytes": 763,
+      "sha256": "a546c96758541b4b0b00334d1e0ef62a9f0673fed1af108f81c7677849798f39"
+    },
+    {
+      "file": "assets/icon_sound_off.svg",
+      "bytes": 268,
+      "sha256": "af3dbc8df32390b469b3a850677b4241aacb7d9f4fbab2212028a45cd3294982"
+    },
+    {
+      "file": "assets/icon_sound_on.png",
+      "bytes": 1032,
+      "sha256": "c932b4f372b05270ffa9c9d0a1cd10300b41bec4a3137e79fd71eb65571841da"
+    },
+    {
+      "file": "assets/icon_sound_on.svg",
+      "bytes": 288,
+      "sha256": "051da92ffe66d9fb43f659da470436c517d98f8a3c21cb00f68b9032f919efb6"
+    },
+    {
+      "file": "assets/medal_bronze.png",
+      "bytes": 30694,
+      "sha256": "fc359bb8d039218ec6d328cf872fd3bdb25c0a5fb277610e9b82c51663a54ab2"
+    },
+    {
+      "file": "assets/medal_bronze_3x.png",
+      "bytes": 237115,
+      "sha256": "ceb346c945aa3f6fa1b678ad1b24fbdc02f6743f233bdf548f4940a3ff12340c"
+    },
+    {
+      "file": "assets/medal_gold.png",
+      "bytes": 29281,
+      "sha256": "b96d14cdd51d6e63890bb0b2bec51388550460ae274c46dc65813d8bb5baf803"
+    },
+    {
+      "file": "assets/medal_gold_3x.png",
+      "bytes": 226236,
+      "sha256": "67ad009bf650f7ca290b511affbb5622b133f563bbf6d00fb62af12627a0050c"
+    },
+    {
+      "file": "assets/medal_silver.png",
+      "bytes": 29136,
+      "sha256": "88037b6dffa327468b7588a38202c6d010c31069d710b316d466fa428c93050f"
+    },
+    {
+      "file": "assets/medal_silver_3x.png",
+      "bytes": 220322,
+      "sha256": "52ad4fa9f2d8f0cbd80ca9d9465d90f2c3cee353b6ed19d7a43b559d0af9ed3d"
+    },
+    {
+      "file": "assets/obstacle_01.png",
+      "bytes": 27741,
+      "sha256": "b78fb105a292635cbb189fb871e333e5bd1b1abecd014fec834beec0ea859190"
+    },
+    {
+      "file": "assets/obstacle_02.png",
+      "bytes": 28619,
+      "sha256": "0d970b5a800155cd7644e167d9f0d3b37666d973f2bce20335cdf3164ff91864"
+    },
+    {
+      "file": "assets.json",
+      "bytes": 32050,
+      "sha256": "e448cf7327620d3b2dd4cd8306882a47d10a67c5d6b90b97d5967cc0faaf861a"
+    },
+    {
+      "file": "audio/crowd_boo.mp3",
+      "bytes": 18851,
+      "sha256": "78219ea3d6fad194206c146e99e14aac246d836d655447d48763e2977a76fd17"
+    },
+    {
+      "file": "audio/crowd_boo.ogg",
+      "bytes": 10885,
+      "sha256": "cad4b9e9db06644c3569a4b106ff266f83d89bf56bbb0dca0f96ac687a54206f"
+    },
+    {
+      "file": "audio/crowd_boo_master.wav",
+      "bytes": 63548,
+      "sha256": "4aebe679158b7144c9ee21859c50abd409e481eb07a54c8065d212b49fa7cae2"
+    },
+    {
+      "file": "audio/crowd_cheer.mp3",
+      "bytes": 23866,
+      "sha256": "4869bb28d3ff86f1bae79634cf9b367a13bbe99b9f23149ef502dd44082936a8"
+    },
+    {
+      "file": "audio/crowd_cheer.ogg",
+      "bytes": 14438,
+      "sha256": "1619d7d5e112735529baad5a39fb6085afe322ee2c792d9b141cce58e780a037"
+    },
+    {
+      "file": "audio/crowd_cheer_master.wav",
+      "bytes": 81188,
+      "sha256": "b3005c7b2ed81254bdaf9274a0bfd737703bae81843d5db632cdd7a5074e828e"
+    },
+    {
+      "file": "audio/sfx_finish.mp3",
+      "bytes": 15089,
+      "sha256": "d3f2b8f1828cda05909b4713851af5fef27b0f56071479c9d4ca1643b0041528"
+    },
+    {
+      "file": "audio/sfx_finish.ogg",
+      "bytes": 14370,
+      "sha256": "51ecb116d08b7f421777f47cb7b5875b9415ee64915540076d01fa9a80a34472"
+    },
+    {
+      "file": "audio/sfx_finish_master.wav",
+      "bytes": 98828,
+      "sha256": "f42d9a77574a054527a9fc17c4ab360ee2c2954d7206103ef971ecaa4acaff12"
+    },
+    {
+      "file": "audio/sfx_land.mp3",
+      "bytes": 5058,
+      "sha256": "a3b8e8f5a296f56560b2016abbea16af324a78ec787ca1b41f16458b43d5edab"
+    },
+    {
+      "file": "audio/sfx_land.ogg",
+      "bytes": 5685,
+      "sha256": "f2459f477fce2fed878dfe60706b67af6b9c65d56af675388d1a2fb9272fba52"
+    },
+    {
+      "file": "audio/sfx_land_master.wav",
+      "bytes": 12392,
+      "sha256": "ba7aeaef98d659e28f4533e4aea163be0b79d624f510b80d6f9386036bf0155e"
+    },
+    {
+      "file": "audio/sfx_launch.mp3",
+      "bytes": 5685,
+      "sha256": "756e0b75299a94fa0f8d6f4783d1cd01cc8ccf3cd3a83aee749a4528e43de746"
+    },
+    {
+      "file": "audio/sfx_launch.ogg",
+      "bytes": 6041,
+      "sha256": "a934e68fa2071952f52abd4931f1364261027b9e75c0b79121f975efcccdc5db"
+    },
+    {
+      "file": "audio/sfx_launch_master.wav",
+      "bytes": 15920,
+      "sha256": "53970ecdf226afc021aa398410990fc2f2f094c4543bf1dcd15e3906920ace87"
+    },
+    {
+      "file": "audio/sfx_miss.mp3",
+      "bytes": 6939,
+      "sha256": "8cea37ae2349f990a1634586018864d0154580ff1615672eb4c0bba2f61a48b6"
+    },
+    {
+      "file": "audio/sfx_miss.ogg",
+      "bytes": 5778,
+      "sha256": "4fa7c431d4932cbc57d7e9af9e0f24c5ad2c43874d10c6d16b82adb3202bdff7"
+    },
+    {
+      "file": "audio/sfx_miss_master.wav",
+      "bytes": 19448,
+      "sha256": "bfbd15c4c7649c9fc21e1ffe6bfd370f3968a8d04e3426885e83f6fd6ce65495"
+    },
+    {
+      "file": "audio/sfx_obstacle.mp3",
+      "bytes": 6312,
+      "sha256": "876e7afdec9b7c7b28f0b4295d17e0fa335e0c78d6014cf516e1680b864399b4"
+    },
+    {
+      "file": "audio/sfx_obstacle.ogg",
+      "bytes": 5914,
+      "sha256": "f796a4f8d1ebf965d9cc8185b8eec9f8f13a78fe8e9181b7ad6a3e11d14786e3"
+    },
+    {
+      "file": "audio/sfx_obstacle_master.wav",
+      "bytes": 17684,
+      "sha256": "700d369ab4024f1c0aef919a3184947808239d25243ae0e938fe07677c3dddf0"
+    },
+    {
+      "file": "audio/sfx_perfect.mp3",
+      "bytes": 7566,
+      "sha256": "482578d6343631da62843a7b2b7714333f8d79571d5f671e433ba25fcf6a89c7"
+    },
+    {
+      "file": "audio/sfx_perfect.ogg",
+      "bytes": 7283,
+      "sha256": "783ac23787ca286ce279fd64a661fe82861b73d66391bd39d0b0136e2c7bafb2"
+    },
+    {
+      "file": "audio/sfx_perfect_master.wav",
+      "bytes": 22976,
+      "sha256": "8bd9672d7b7af6187f4f2a7c0dfc50036a518b0923f58087c6188f510a93af96"
+    },
+    {
+      "file": "audio/sfx_select.mp3",
+      "bytes": 3804,
+      "sha256": "1e00adb46b9731379aee07f1c95b3119ccd0b0ce88ac5df224633f58566d4567"
+    },
+    {
+      "file": "audio/sfx_select.ogg",
+      "bytes": 5200,
+      "sha256": "b480037beffc6ef75097ceefd28033ee56f6d7ccf3fa44f302fa5f17893e8ef6"
+    },
+    {
+      "file": "audio/sfx_select_master.wav",
+      "bytes": 8864,
+      "sha256": "bea7cdf5062d436d4efefa584d8ce27e66badc1c4f5230aea99f0fad6d28b562"
+    },
+    {
+      "file": "audio/sfx_stretch.mp3",
+      "bytes": 3177,
+      "sha256": "9f638df976ec3e04eac7a3409cf9dc9aee8dc47043b0beaca6f8192f6b22ca5b"
+    },
+    {
+      "file": "audio/sfx_stretch.ogg",
+      "bytes": 4973,
+      "sha256": "fa5b96c1bee40fa8118744739849020ecffd1182051233c02877563f69139cab"
+    },
+    {
+      "file": "audio/sfx_stretch_master.wav",
+      "bytes": 6218,
+      "sha256": "5ddc97fddcb0cb4ec8d59c865395ee09889757142f0246b1f79a86544e69fade"
+    },
+    {
+      "file": "audio.json",
+      "bytes": 4190,
+      "sha256": "8d23476bea01e4425718f98951cf18384827a83bdeb84c3c53e7d53c8328ab3b"
+    },
+    {
+      "file": "motion.json",
+      "bytes": 4114,
+      "sha256": "f3758ce92c078509f0371da6aa822375380065de2eb00be6590b76f624bbab56"
+    },
+    {
+      "file": "preview/index.html",
+      "bytes": 1724,
+      "sha256": "c825933ce5bdb7f148a55f4f7284e2e1433ffc7c30df3bc09aef3e6109597bf2"
+    },
+    {
+      "file": "preview/phaser-proof.html",
+      "bytes": 2661,
+      "sha256": "8a5ace5fe104abbc0bb4b26d1ea03383315de8e481e42ab96ceb4be7e93d8f77"
+    },
+    {
+      "file": "preview/review.css",
+      "bytes": 2100,
+      "sha256": "b2c97f515a650e62ad190736fe4e653255760feb3183cea04863faf66306cb48"
+    },
+    {
+      "file": "preview/review.mjs",
+      "bytes": 5458,
+      "sha256": "12d5dceee46d9d8e615575986739cbfede788c65c74f48bee8a05ed22b995ade"
+    },
+    {
+      "file": "provenance.json",
+      "bytes": 2865,
+      "sha256": "8eae0703752e3790d70cc9dee85a094f81a4077f5d9af81cedd759a1bc64c3af"
+    },
+    {
+      "file": "qa/QA.md",
+      "bytes": 2556,
+      "sha256": "a0214eb35fa407b470c45452d994187fa81b6a445430199ba0d44237cbe9c13a"
+    },
+    {
+      "file": "qa/asset-audit.json",
+      "bytes": 17317,
+      "sha256": "22bba22526543c88c3982916dbf71873380743c99bd9808db28cb875cc71f4bb"
+    },
+    {
+      "file": "qa/browser-audit.json",
+      "bytes": 4048,
+      "sha256": "d35df5f80c339ef93384daa1ab9e1e0dac0f5bb9b7b536cdd0114eed41fa1289"
+    },
+    {
+      "file": "qa/check-phaser.cjs",
+      "bytes": 1721,
+      "sha256": "95f625f10b58733324b15b38bd30e505e4401ffc213850ba0b07a0bf340afa31"
+    },
+    {
+      "file": "qa/check-review.cjs",
+      "bytes": 2397,
+      "sha256": "7ef0b4e8ee8650f5992f0f7f712590c770c215c3f03a1c431e5dbcfec59c2020"
+    },
+    {
+      "file": "qa/crowds-overview.png",
+      "bytes": 155934,
+      "sha256": "de490d0f4f7e0aed89bc4802c8a473f8e24f7cac8ef81c1ae96974d2796ace84"
+    },
+    {
+      "file": "qa/expressions-overview.png",
+      "bytes": 310750,
+      "sha256": "4bc2fb1e5769100ff7f21076ff63f56622fd3344edcf2618aaebbe9336697c16"
+    },
+    {
+      "file": "qa/gimbap-aim.png",
+      "bytes": 393777,
+      "sha256": "bebf55a0b386e2d1343004cd5a7ef393459275c8a859bab5391978c597c432ec"
+    },
+    {
+      "file": "qa/macaron-happy.png",
+      "bytes": 395914,
+      "sha256": "6379badf51dd51b8ae0eadbf742bbb97f0d5936a9cd3f708d7511e5fe6c3bd92"
+    },
+    {
+      "file": "qa/objects-overview.png",
+      "bytes": 153797,
+      "sha256": "a28512c81ac6d0ce8c95813d5677d3c76503d0a10c9115df11961ce670a4a289"
+    },
+    {
+      "file": "qa/phaser-audit.json",
+      "bytes": 5469,
+      "sha256": "473a95d25af6e7a17e7943cf18cf43d2d2a603c7de5508cf8c7782521454d804"
+    },
+    {
+      "file": "qa/phaser-hotdog-release.png",
+      "bytes": 400925,
+      "sha256": "c8d017b04269745fe0c0ac8900e60689c546a92ac821b304cde6cac896cc2747"
+    },
+    {
+      "file": "qa/pose-crowd-review.mp4",
+      "bytes": 328610,
+      "sha256": "b072e07d8cc54d5fd4eadb88e2bdd09664f2601bfe71613c378c8ae8fb72345e"
+    },
+    {
+      "file": "qa/poses-overview.png",
+      "bytes": 201075,
+      "sha256": "0343bef2c7d02bbabc1627ce8911879be69c0acd44757a9e148d295748f58a04"
+    },
+    {
+      "file": "qa/serve-proof.py",
+      "bytes": 490,
+      "sha256": "92ace36786843562cd01f91ae9747ebe66c4d46fa1a3ce2a2ae75942be919aae"
+    },
+    {
+      "file": "reference/a001-assets.json",
+      "bytes": 7570,
+      "sha256": "0e1b622d471be005d6588266530649158120cac2dec3d9e56c01c8560a2922b2"
+    },
+    {
+      "file": "reference/bg_festival_day.png",
+      "bytes": 4015531,
+      "sha256": "0bfbb1b47e28c48f8cbbb6174d1dd8bf6672acc21cea937205c6903474bc8957"
+    },
+    {
+      "file": "reference/char_gimbap_idle.png",
+      "bytes": 301497,
+      "sha256": "8637905b9732f74cb375eff017f72bb4e516619295387da4380310ccd37055b7"
+    },
+    {
+      "file": "reference/char_hotdog_idle.png",
+      "bytes": 286831,
+      "sha256": "2c316dd9d5cf4188cb342c2c66e40414cca06e0aca52fd60ddd1ff9b597431ed"
+    },
+    {
+      "file": "reference/char_macaron_idle.png",
+      "bytes": 266375,
+      "sha256": "c2703a31597169b16fd527301682ac4fc604c0aad5678c1889771e5b282880d5"
+    },
+    {
+      "file": "reference/characters.json",
+      "bytes": 537,
+      "sha256": "4ff0a67bfb650afbbf9b98aaa50bb1805310b41c9caf48324ef23b73c7fcea36"
+    },
+    {
+      "file": "reference/fonts/Jua-Regular.ttf",
+      "bytes": 2119352,
+      "sha256": "769677aef240bfc3b9965f2b50748075bff885e6c6992fc591a3fb268279f898"
+    },
+    {
+      "file": "reference/fonts/OFL.txt",
+      "bytes": 4341,
+      "sha256": "37c7903f9c06b3c7935ea3f28f1dbf01f2fe45696da6b7eef5942ec61f4c1c09"
+    },
+    {
+      "file": "reference/fonts/SOURCE.md",
+      "bytes": 212,
+      "sha256": "5afb0620e9c635ef1ef0b958900d8258a21844651950406fb5bf2bdceee71d37"
+    },
+    {
+      "file": "reference/launcher_body.png",
+      "bytes": 197331,
+      "sha256": "67dbdb61385e97e8ea029f1fad891c0670dc1105e176f81a2e3504ef124e9360"
+    },
+    {
+      "file": "reference/plate_x1.png",
+      "bytes": 253641,
+      "sha256": "af5d2ee2716cbcc43e7b814c342bee0e1b8770e4db3c78778c9a53c41328d22e"
+    },
+    {
+      "file": "reference/plate_x2.png",
+      "bytes": 133706,
+      "sha256": "e879725a12311b9a8539f571736156ab32c7b41274ca2deb4fc9053795db77bb"
+    },
+    {
+      "file": "reference/plate_x3.png",
+      "bytes": 61925,
+      "sha256": "93d960cabcee338fdce7e1c7c1212916ecb5a4fd9e0788539dcb43a31de7ab2b"
+    },
+    {
+      "file": "reference/sushi-toss.json",
+      "bytes": 2540,
+      "sha256": "e21ab4334d82bfe450585c5283b1207689e54106990e4a8eeaf71425b41e12ca"
+    },
+    {
+      "file": "reference/sushi_projectile.png",
+      "bytes": 36699,
+      "sha256": "e3fc25adcccfb20fc8bf31fcab5a0c54abf0b9c5a35ebba8eed3968837662ba2"
+    },
+    {
+      "file": "reference/tokens.json",
+      "bytes": 700,
+      "sha256": "9d4e9f6d986b9000cad60cc63f3aa80654ae2da1556d774cf12ff88413b2b160"
+    },
+    {
+      "file": "texture-map.json",
+      "bytes": 4281,
+      "sha256": "70dfdc2dcd5f3e9f003cd30fc660d1c7baf088d66c8d65020484e5970bccb89a"
+    }
+  ]
+}
