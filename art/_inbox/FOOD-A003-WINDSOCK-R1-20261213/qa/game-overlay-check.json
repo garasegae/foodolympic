@@ -1,0 +1,300 @@
+{
+  "passed": true,
+  "renderer": "Actual current GameScene/Phaser WebGL with QA-only render overlay, no source/runtime integration change",
+  "baseCommit": "f8a7db3",
+  "rows": [
+    {
+      "wind": 0,
+      "choice": null,
+      "visible": false,
+      "anchor": [
+        0,
+        0
+      ],
+      "frame": [
+        384,
+        384
+      ],
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "flipX": false,
+      "bodyBox": null,
+      "gameStateUnchanged": true
+    },
+    {
+      "wind": 240,
+      "choice": {
+        "id": "windsock_weak_right",
+        "strength": "weak",
+        "direction": "right",
+        "label": "약한 바람"
+      },
+      "visible": true,
+      "anchor": [
+        596,
+        284
+      ],
+      "frame": [
+        128,
+        128
+      ],
+      "origin": [
+        0.25,
+        0.90625
+      ],
+      "flipX": false,
+      "bodyBox": {
+        "left": 564,
+        "top": 168,
+        "right": 692,
+        "bottom": 296
+      },
+      "gameStateUnchanged": true
+    },
+    {
+      "wind": 300,
+      "choice": {
+        "id": "windsock_mid_right",
+        "strength": "mid",
+        "direction": "right",
+        "label": "바람"
+      },
+      "visible": true,
+      "anchor": [
+        596,
+        284
+      ],
+      "frame": [
+        128,
+        128
+      ],
+      "origin": [
+        0.25,
+        0.90625
+      ],
+      "flipX": false,
+      "bodyBox": {
+        "left": 564,
+        "top": 168,
+        "right": 692,
+        "bottom": 296
+      },
+      "gameStateUnchanged": true
+    },
+    {
+      "wind": 360,
+      "choice": {
+        "id": "windsock_strong_right",
+        "strength": "strong",
+        "direction": "right",
+        "label": "센 바람"
+      },
+      "visible": true,
+      "anchor": [
+        596,
+        284
+      ],
+      "frame": [
+        128,
+        128
+      ],
+      "origin": [
+        0.25,
+        0.90625
+      ],
+      "flipX": false,
+      "bodyBox": {
+        "left": 564,
+        "top": 168,
+        "right": 692,
+        "bottom": 296
+      },
+      "gameStateUnchanged": true
+    },
+    {
+      "wind": -240,
+      "choice": {
+        "id": "windsock_weak_left",
+        "strength": "weak",
+        "direction": "left",
+        "label": "약한 바람"
+      },
+      "visible": true,
+      "anchor": [
+        596,
+        284
+      ],
+      "frame": [
+        128,
+        128
+      ],
+      "origin": [
+        0.75,
+        0.90625
+      ],
+      "flipX": false,
+      "bodyBox": {
+        "left": 500,
+        "top": 168,
+        "right": 628,
+        "bottom": 296
+      },
+      "gameStateUnchanged": true
+    },
+    {
+      "wind": -300,
+      "choice": {
+        "id": "windsock_mid_left",
+        "strength": "mid",
+        "direction": "left",
+        "label": "바람"
+      },
+      "visible": true,
+      "anchor": [
+        596,
+        284
+      ],
+      "frame": [
+        128,
+        128
+      ],
+      "origin": [
+        0.75,
+        0.90625
+      ],
+      "flipX": false,
+      "bodyBox": {
+        "left": 500,
+        "top": 168,
+        "right": 628,
+        "bottom": 296
+      },
+      "gameStateUnchanged": true
+    },
+    {
+      "wind": -360,
+      "choice": {
+        "id": "windsock_strong_left",
+        "strength": "strong",
+        "direction": "left",
+        "label": "센 바람"
+      },
+      "visible": true,
+      "anchor": [
+        596,
+        284
+      ],
+      "frame": [
+        128,
+        128
+      ],
+      "origin": [
+        0.75,
+        0.90625
+      ],
+      "flipX": false,
+      "bodyBox": {
+        "left": 500,
+        "top": 168,
+        "right": 628,
+        "bottom": 296
+      },
+      "gameStateUnchanged": true
+    }
+  ],
+  "boundaries": [
+    {
+      "wind": "1",
+      "choice": {
+        "id": "windsock_weak_right",
+        "strength": "weak",
+        "direction": "right",
+        "label": "약한 바람"
+      }
+    },
+    {
+      "wind": "270",
+      "choice": {
+        "id": "windsock_weak_right",
+        "strength": "weak",
+        "direction": "right",
+        "label": "약한 바람"
+      }
+    },
+    {
+      "wind": "271",
+      "choice": {
+        "id": "windsock_mid_right",
+        "strength": "mid",
+        "direction": "right",
+        "label": "바람"
+      }
+    },
+    {
+      "wind": "330",
+      "choice": {
+        "id": "windsock_mid_right",
+        "strength": "mid",
+        "direction": "right",
+        "label": "바람"
+      }
+    },
+    {
+      "wind": "331",
+      "choice": {
+        "id": "windsock_strong_right",
+        "strength": "strong",
+        "direction": "right",
+        "label": "센 바람"
+      }
+    },
+    {
+      "wind": "100001",
+      "choice": {
+        "id": "windsock_strong_right",
+        "strength": "strong",
+        "direction": "right",
+        "label": "센 바람"
+      }
+    },
+    {
+      "wind": "-270",
+      "choice": {
+        "id": "windsock_weak_left",
+        "strength": "weak",
+        "direction": "left",
+        "label": "약한 바람"
+      }
+    },
+    {
+      "wind": "-271",
+      "choice": {
+        "id": "windsock_mid_left",
+        "strength": "mid",
+        "direction": "left",
+        "label": "바람"
+      }
+    },
+    {
+      "wind": "-331",
+      "choice": {
+        "id": "windsock_strong_left",
+        "strength": "strong",
+        "direction": "left",
+        "label": "센 바람"
+      }
+    },
+    {
+      "wind": "NaN",
+      "choice": null
+    },
+    {
+      "wind": "Infinity",
+      "choice": null
+    }
+  ],
+  "errors": [],
+  "phoneDeviceQA": false
+}

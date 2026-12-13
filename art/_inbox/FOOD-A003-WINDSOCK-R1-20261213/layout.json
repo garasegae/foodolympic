@@ -1,0 +1,99 @@
+{
+  "package": "FOOD-A003-WINDSOCK-R1-20261213",
+  "world": [
+    720,
+    1280
+  ],
+  "baseCommit": "f8a7db3",
+  "frameWorld": [
+    128,
+    128
+  ],
+  "framePx": [
+    384,
+    384
+  ],
+  "pixelScale": 3,
+  "mastBaseWorld": [
+    596,
+    284
+  ],
+  "rightPivotPx": [
+    96,
+    348
+  ],
+  "leftPivotPx": [
+    288,
+    348
+  ],
+  "depth": 70,
+  "visiblePoleHeightWorld": 100,
+  "scaleByStrength": false,
+  "extraFlipX": false,
+  "directions": {
+    "positive": "right",
+    "negative": "left",
+    "zero": "hidden",
+    "definition": "tail points toward projectile drift, not the incoming wind source"
+  },
+  "strengthSource": "host content.render.windDisplay.tiers in existing order",
+  "thresholdSnapshot": [
+    270,
+    330,
+    100000
+  ],
+  "exampleValues": {
+    "weak": 240,
+    "mid": 300,
+    "strong": 360
+  },
+  "angleApproxDegreesFromHorizontal": {
+    "weak": 55,
+    "mid": 25,
+    "strong": 0
+  },
+  "placement": {
+    "fullFrameRightWorld": [
+      564,
+      168,
+      128,
+      128
+    ],
+    "fullFrameLeftWorld": [
+      500,
+      168,
+      128,
+      128
+    ],
+    "hudBottomWorld": 172,
+    "inkTopWorld": 184,
+    "liveLabelProposal": {
+      "centerWorld": [
+        456,
+        266
+      ],
+      "fontFamily": "Jua",
+      "fontSizeWorld": 24,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "optionalChipRectWorld": [
+        392,
+        250,
+        128,
+        32
+      ],
+      "labelSource": "same selected host tier.label",
+      "removeOldChipAndTriangle": true
+    },
+    "note": "Art+live caption form one HUD cluster; caption is below/left of the sock, clear of old HUD and central top plate. Actual owner layout must use current safe-area/FIT conversion."
+  },
+  "motion": "Static3states per direction. No loop, tween, oscillation or RNG. ReduceMotion same static images.",
+  "windZeroHide": [
+    "sprite",
+    "liveLabel",
+    "labelChip"
+  ],
+  "hostPhysics": "Never change round.wind, tiers maxAbs, forces, RNG, seed, collisions or save."
+}

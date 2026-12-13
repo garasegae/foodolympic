@@ -1,0 +1,14 @@
+{
+  "package": "FOOD-A003-WINDSOCK-R1-20261213",
+  "tool": "image_gen.imagegen",
+  "imageGenerationCalls": 1,
+  "method": "3right-facing states in one transparent sheet; registered technical cutout exports; left files are exact pixel reflections, not additional generations",
+  "reference": "Existing FOOD-A001 approved-style and launcher_body supplied as material/palette references",
+  "originalGeneratedFile": "exec-1fa5d2f2-ba5f-426c-a0b0-fd3a334f74b4.png",
+  "sourceSheetSha256": "97fcafea05dd06fe0eda26d71d2ff921a1501e53fa49a39ecdd98589d2ba1327",
+  "fonts": "No lettering in sprites. Existing project Jua for live labels only. No new font dependency.",
+  "thirdPartyStockUsed": false,
+  "sourceSheetsAreRuntime": false,
+  "billingAmount": "Not exposed by tool; no currency amount asserted",
+  "registrationScale": 0.4702194357366771
+}

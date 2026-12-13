@@ -18,7 +18,7 @@
     "package": "FOOD-A002-FULL-R1-20261213",
     "path": "art/_inbox/FOOD-A002-FULL-R1-20261213",
     "handoff": "art/_inbox/FOOD-A002-FULL-R1-20261213/HANDOFF.md",
-    "status": "DELIVERED_FOR_INTEGRATION_REVIEW",
+    "status": "OWNER_REPORTED_INTEGRATED_DEVICE_REVIEW_PENDING",
     "fullRequestedArtProduced": true,
     "hostIntegrationVerified": false,
     "replacesSampleLayoutOnly": false,
@@ -29,6 +29,24 @@
       "audioLogicalCues": 10,
       "audioRuntimeCodecFiles": 20
     },
-    "textureMap": "art/_inbox/FOOD-A002-FULL-R1-20261213/texture-map.json"
+    "textureMap": "art/_inbox/FOOD-A002-FULL-R1-20261213/texture-map.json",
+    "ownerReportedIntegrationCommit": "7d1c045"
+  },
+  "latestWindA003": {
+    "package": "FOOD-A003-WINDSOCK-R1-20261213",
+    "path": "art/_inbox/FOOD-A003-WINDSOCK-R1-20261213",
+    "handoff": "art/_inbox/FOOD-A003-WINDSOCK-R1-20261213/HANDOFF.md",
+    "status": "DELIVERED_FOR_INTEGRATION_REVIEW",
+    "concept": "windsock3strengths/directions",
+    "runtimePng": 6,
+    "frameWorld": [
+      128,
+      128
+    ],
+    "mastBaseWorld": [
+      596,
+      284
+    ],
+    "hostIntegrated": false
   }
 }

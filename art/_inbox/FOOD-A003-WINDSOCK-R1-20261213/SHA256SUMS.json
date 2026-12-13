@@ -1,0 +1,135 @@
+{
+  "algorithm": "sha256",
+  "files": [
+    {
+      "file": "HANDOFF.md",
+      "bytes": 6369,
+      "sha256": "161f9cf41e7af5011d82ec99ee7b7cdd106f2956b4851de86f029e4c2ac8f147"
+    },
+    {
+      "file": "assets/windsock_mid_left.png",
+      "bytes": 78726,
+      "sha256": "4a4676dc47da509e2ca674543700bfd096f809c27cf8c85a9600283e840a2785"
+    },
+    {
+      "file": "assets/windsock_mid_right.png",
+      "bytes": 78724,
+      "sha256": "7c6c576911a47320ec15bd16db3b608e3377dd32211333d540b15215b5a7f9e8"
+    },
+    {
+      "file": "assets/windsock_strong_left.png",
+      "bytes": 81693,
+      "sha256": "e684e995fcd6b645682811dc3d57742e6294f4fbe4fea248ad9fd721cdd16feb"
+    },
+    {
+      "file": "assets/windsock_strong_right.png",
+      "bytes": 81769,
+      "sha256": "1280c0874f4413c015b5dc42cab61996b5c57d49010cb4149f15a24003aeee94"
+    },
+    {
+      "file": "assets/windsock_weak_left.png",
+      "bytes": 74854,
+      "sha256": "31e20d98a41c08816965d15f4ec4953d9f4b83541a94f34d9ebeec8e0184c758"
+    },
+    {
+      "file": "assets/windsock_weak_right.png",
+      "bytes": 74676,
+      "sha256": "54aa24aa4c6d32efe58f8a43ca1cdd349bc778c99da2c29e8845ea80dfc231ba"
+    },
+    {
+      "file": "assets.json",
+      "bytes": 6977,
+      "sha256": "ee592a1b8a4de1d980bc044eaf3ad1bd4ca05fa3746b77437bfa175a77daab95"
+    },
+    {
+      "file": "layout.json",
+      "bytes": 2006,
+      "sha256": "973ecbe18df7fad71d7ef52b54bca269ee6fe65b07b863bb34969309702e87a1"
+    },
+    {
+      "file": "preview/index.html",
+      "bytes": 3109,
+      "sha256": "17ad445664c6687b34c825842370cef0f46e83890d7b9416c3b69f6770979ab6"
+    },
+    {
+      "file": "provenance.json",
+      "bytes": 841,
+      "sha256": "9cf2f615cd18dabae811c144788bbd415c521ebf7663f90f834b62f9dc51b3a0"
+    },
+    {
+      "file": "qa/QA.md",
+      "bytes": 2078,
+      "sha256": "ecd7ab7cb25d97c0e4a3807eaba0d4085ba7f8076cac03871b8336780620bf62"
+    },
+    {
+      "file": "qa/asset-check.json",
+      "bytes": 2422,
+      "sha256": "56d3402d97287421c829820e904f50c7efca23118035de407a389040ac9ff65c"
+    },
+    {
+      "file": "qa/check-game.cjs",
+      "bytes": 4566,
+      "sha256": "a92dfa32463821461dfafabbbcb29128d392817fbdc4ebb81481db470cfaaa94"
+    },
+    {
+      "file": "qa/game-mid-left.png",
+      "bytes": 1258309,
+      "sha256": "0d9ab5e2be55a98f5c9c4926557c35e3cc4775f0113600bcea7b14034680a65c"
+    },
+    {
+      "file": "qa/game-mid-right.png",
+      "bytes": 1258359,
+      "sha256": "bc53d595be08c6fc5e2510486ec303f9927ef42344f8f7624ce60179390363f0"
+    },
+    {
+      "file": "qa/game-overlay-check.json",
+      "bytes": 5543,
+      "sha256": "d83c080b272c0c3d86ef1138a2400efdd79f3af40fe395747666dd92d932bd2c"
+    },
+    {
+      "file": "qa/game-strong-left.png",
+      "bytes": 1258581,
+      "sha256": "9e77efd966408558c3b5fa345babf8070da6670fa716ed6775a99af225fd806e"
+    },
+    {
+      "file": "qa/game-strong-right.png",
+      "bytes": 1258599,
+      "sha256": "dba21b77369f38f11c0df93d36be87a5e9c48d29ce7309bf52afa8082bab085c"
+    },
+    {
+      "file": "qa/game-weak-left.png",
+      "bytes": 1260009,
+      "sha256": "f6c5b15b540f8a9b16b7224e6fa3bbb70affd9fd091a1c5fa17d87c802b4347a"
+    },
+    {
+      "file": "qa/game-weak-right.png",
+      "bytes": 1260405,
+      "sha256": "69738b5f411e8df40f77a931e73ff7776691d8d69be4732f9f8c524618ccaf4f"
+    },
+    {
+      "file": "qa/windsocks-at393.png",
+      "bytes": 136593,
+      "sha256": "d05bba59713bba6c466e4da0ae1240a9358b2e6db360010a2719f9e1691c85e6"
+    },
+    {
+      "file": "qa/windsocks-overview.png",
+      "bytes": 100924,
+      "sha256": "1c71bd7f2a7cb8cacfbf04964100de12f591478669ff5369c5818c59fb1ee6fe"
+    },
+    {
+      "file": "source/components.json",
+      "bytes": 686,
+      "sha256": "7371d2fd17f51313ea8af10ca8b58658ac765edfad44b512f14955c42404b041"
+    },
+    {
+      "file": "source/windsock-sheet.png",
+      "bytes": 630954,
+      "sha256": "97fcafea05dd06fe0eda26d71d2ff921a1501e53fa49a39ecdd98589d2ba1327"
+    },
+    {
+      "file": "wind-display.mjs",
+      "bytes": 1219,
+      "sha256": "d3be73708fecca821bb6a7ea80107f0bab991bf27a4dfe547d68bc21d9e8f3ad"
+    }
+  ]
+}
