@@ -62,6 +62,7 @@ export class GameScene extends Phaser.Scene {
 
   private windIcon!: Phaser.GameObjects.Image;
   private windLabel!: Phaser.GameObjects.Text;
+  private readonly windIconBase = 0.7; // 64px svg → ~45px 기준 배율(세기 tier가 곱해짐)
 
   private hudPanel!: Phaser.GameObjects.NineSlice;
   private hudRound!: Phaser.GameObjects.Text;
@@ -194,11 +195,13 @@ export class GameScene extends Phaser.Scene {
       .setDisplaySize(sw, sw)
       .setDepth(D.sushi);
 
-    // 바람 표시 — HUD 패널(y 24~172) 아래에 배치해 가림 방지
-    this.windLabel = this.add.text(width - 150, 208, '바람', {
+    // 바람 표시 — HUD 패널(y 24~172) 아래에 배치해 가림 방지.
+    // 아이콘(세기=배율) 왼쪽 + 세기 라벨 오른쪽(왼쪽정렬, '센 바람'까지 늘어나도 겹침 방지).
+    this.windIcon = this.add.image(width - 190, 208, 'wind')
+      .setScale(this.windIconBase).setDepth(D.wind).setVisible(false);
+    this.windLabel = this.add.text(width - 162, 208, '바람', {
       fontFamily: FONT, fontSize: '26px', color: COLOR.outline,
-    }).setOrigin(0.5).setDepth(D.wind).setVisible(false);
-    this.windIcon = this.add.image(width - 98, 208, 'wind').setDepth(D.wind).setVisible(false);
+    }).setOrigin(0, 0.5).setDepth(D.wind).setVisible(false);
 
     this.buildHud();
 
@@ -492,6 +495,7 @@ export class GameScene extends Phaser.Scene {
     this.round = generateRound(this.content, this.seed, index);
     this.sushiLeftInRound = this.content.rounds.sushiPerRound;
     this.rebuildObstacles();
+    this.applyWindDisplay(); // 바람 세기 표시(라운드당 1회)
     this.crowdIdle(); // 라운드 전환 시 관중 반응 리셋
     this.placeSushiAtLauncher();
     this.phase = 'aiming';
@@ -582,11 +586,22 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    // 바람 화살표
+  }
+
+  // 바람 세기 표시(간이): 라운드당 1회. 라벨=세기어, 아이콘 배율=세기, flipX=방향.
+  // 정식 아트(방향+세기) 도착 전 임시(FOOD-A003 발주).
+  private applyWindDisplay() {
     const windOn = this.round.wind !== 0;
     this.windIcon.setVisible(windOn);
     this.windLabel.setVisible(windOn);
-    if (windOn) this.windIcon.setFlipX(this.round.wind < 0);
+    if (!windOn) return;
+    const tiers = this.content.render?.windDisplay?.tiers;
+    const abs = Math.abs(this.round.wind);
+    let tier = tiers && tiers.length ? tiers[tiers.length - 1] : undefined;
+    if (tiers) for (const t of tiers) { if (abs <= t.maxAbs) { tier = t; break; } }
+    this.windLabel.setText(tier ? tier.label : '바람');
+    this.windIcon.setScale((tier ? tier.scale : 1) * this.windIconBase);
+    this.windIcon.setFlipX(this.round.wind < 0);
   }
 
   private softShadow(x: number, y: number, w: number) {

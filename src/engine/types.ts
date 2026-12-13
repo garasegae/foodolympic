@@ -53,6 +53,14 @@ export const ContentSchema = z.object({
       lengthWorld: z.number().positive(),  // 가이드 길이(월드 px). 궤적 앞부분만.
       stepEvery: z.number().int().positive(), // 샘플 간격(촘촘함)
     }).optional(),
+    // 바람 세기 표시(간이): |wind| 구간별 라벨·아이콘 배율. 정식 아트 도착 전 임시.
+    windDisplay: z.object({
+      tiers: z.array(z.object({
+        maxAbs: z.number().positive(), // 이 값 이하면 이 등급
+        label: z.string(),             // 세기 라벨(약/보통/강 등)
+        scale: z.number().positive(),  // 아이콘 배율(세기 시각화)
+      })).min(1),
+    }).optional(),
   }).optional(),
   // 피드백(사운드/햅틱) — 렌더 전용. 값은 여기(SSOT). 없으면 무음/무진동.
   audio: z.object({
