@@ -60,9 +60,8 @@ export class GameScene extends Phaser.Scene {
   private gfxBadge!: Phaser.GameObjects.Graphics;
   private gfxAim!: Phaser.GameObjects.Graphics;
 
-  private windIcon!: Phaser.GameObjects.Image;
+  private gfxWind!: Phaser.GameObjects.Graphics; // 바람 칩(크림 배경+방향 삼각형)
   private windLabel!: Phaser.GameObjects.Text;
-  private readonly windIconBase = 0.7; // 64px svg → ~45px 기준 배율(세기 tier가 곱해짐)
 
   private hudPanel!: Phaser.GameObjects.NineSlice;
   private hudRound!: Phaser.GameObjects.Text;
@@ -154,15 +153,12 @@ export class GameScene extends Phaser.Scene {
       this.load.image(`plate_x${m}`, TEX[`plate_x${m}`]);
       this.load.svg(`plate_x${m}_mask`, TEX[`plate_x${m}_mask`], { width: a.framePx[0], height: a.framePx[1] });
     }
-    this.load.svg('wind', TEX.wind, { width: 64, height: 64 });
     for (const k of ['icon_pause', 'icon_back', 'icon_retry']) {
       this.load.svg(k, TEX[k], { width: 64, height: 64 });
     }
   }
 
   create() {
-    const { width } = this.content.world;
-
     this.buildBackground();
 
     this.gfxShadow = this.add.graphics().setDepth(D.shadow);
@@ -195,12 +191,11 @@ export class GameScene extends Phaser.Scene {
       .setDisplaySize(sw, sw)
       .setDepth(D.sushi);
 
-    // 바람 표시 — HUD 패널(y 24~172) 아래에 배치해 가림 방지.
-    // 아이콘(세기=배율) 왼쪽 + 세기 라벨 오른쪽(왼쪽정렬, '센 바람'까지 늘어나도 겹침 방지).
-    this.windIcon = this.add.image(width - 190, 208, 'wind')
-      .setScale(this.windIconBase).setDepth(D.wind).setVisible(false);
-    this.windLabel = this.add.text(width - 162, 208, '바람', {
-      fontFamily: FONT, fontSize: '26px', color: COLOR.outline,
+    // 바람 표시 — ×N 배지와 같은 언어(크림 칩+옥색 테두리)로 그린다. 방향=삼각형, 세기=라벨.
+    // HUD 패널(y 24~172) 아래에 칩을 띄워 배경 가랜드 위에 둥둥 뜨지 않게 컨테이너로 감싼다.
+    this.gfxWind = this.add.graphics().setDepth(D.wind);
+    this.windLabel = this.add.text(0, 0, '바람', {
+      fontFamily: FONT, fontSize: '24px', color: COLOR.text,
     }).setOrigin(0, 0.5).setDepth(D.wind).setVisible(false);
 
     this.buildHud();
@@ -475,7 +470,7 @@ export class GameScene extends Phaser.Scene {
     this.hudPanel.setVisible(v);
     for (const o of [this.hudTitle, this.hudRound, this.hudScore, this.hudBest, this.hudSushi]) o.setVisible(v);
     this.setPauseButtonVisible(v);
-    if (!v) { this.windIcon.setVisible(false); this.windLabel.setVisible(false); }
+    if (!v) { this.gfxWind.clear(); this.windLabel.setVisible(false); }
     for (let i = 0; i < this.plateBack.length; i++) {
       this.plateBack[i].setVisible(v);
       this.plateFront[i].setVisible(v);
@@ -588,11 +583,12 @@ export class GameScene extends Phaser.Scene {
 
   }
 
-  // 바람 세기 표시(간이): 라운드당 1회. 라벨=세기어, 아이콘 배율=세기, flipX=방향.
+  // 바람 세기 표시(간이): 라운드당 1회. 크림 칩 안에 방향 삼각형 + 세기 라벨.
   // 정식 아트(방향+세기) 도착 전 임시(FOOD-A003 발주).
   private applyWindDisplay() {
+    const g = this.gfxWind;
+    g.clear();
     const windOn = this.round.wind !== 0;
-    this.windIcon.setVisible(windOn);
     this.windLabel.setVisible(windOn);
     if (!windOn) return;
     const tiers = this.content.render?.windDisplay?.tiers;
@@ -600,8 +596,32 @@ export class GameScene extends Phaser.Scene {
     let tier = tiers && tiers.length ? tiers[tiers.length - 1] : undefined;
     if (tiers) for (const t of tiers) { if (abs <= t.maxAbs) { tier = t; break; } }
     this.windLabel.setText(tier ? tier.label : '바람');
-    this.windIcon.setScale((tier ? tier.scale : 1) * this.windIconBase);
-    this.windIcon.setFlipX(this.round.wind < 0);
+    const scale = tier ? tier.scale : 1;        // 세기에 따라 삼각형 크기도 커진다(보조 신호)
+    const left = this.round.wind < 0;           // 음수 = 좌향 바람
+
+    // 칩 레이아웃(라벨 실제 폭으로 자동 피팅) — 우측 정렬(패널 우측 24px 여백과 맞춤)
+    const padX = 22, triW = 22 * scale, gap = 12, chipH = 54;
+    const labelW = this.windLabel.width;
+    const chipW = padX * 2 + triW + gap + labelW;
+    const chipX = this.content.world.width - 24 - chipW;
+    const chipY = 190;
+    const cy = chipY + chipH / 2;
+
+    g.fillStyle(toInt(COLOR.cream), 1);
+    g.fillRoundedRect(chipX, chipY, chipW, chipH, 24);
+    g.lineStyle(3, toInt(COLOR.outline), 1);
+    g.strokeRoundedRect(chipX, chipY, chipW, chipH, 24);
+
+    // 방향 삼각형(채움, 테두리색)
+    const triCx = chipX + padX + triW / 2, hw = triW / 2, hh = 15 * scale;
+    g.fillStyle(toInt(COLOR.outline), 1);
+    g.beginPath();
+    if (left) { g.moveTo(triCx - hw, cy); g.lineTo(triCx + hw, cy - hh); g.lineTo(triCx + hw, cy + hh); }
+    else { g.moveTo(triCx + hw, cy); g.lineTo(triCx - hw, cy - hh); g.lineTo(triCx - hw, cy + hh); }
+    g.closePath();
+    g.fillPath();
+
+    this.windLabel.setPosition(triCx + hw + gap, cy);
   }
 
   private softShadow(x: number, y: number, w: number) {
@@ -681,17 +701,18 @@ export class GameScene extends Phaser.Scene {
   private buildHud() {
     this.hudPanel = this.add.nineslice(24 + 672 / 2, 24 + 148 / 2, 'panel', undefined, 672, 148, 64, 64, 64, 64)
       .setDepth(D.hudPanel);
-    this.hudTitle = this.add.text(72, 72, '초밥 던지기', {
-      fontFamily: FONT, fontSize: '36px', color: COLOR.text,
+    // 텍스트 여백 — 패널 둥근 테두리에 붙지 않게 좌우 안쪽으로(좌 x92 / 우 x540) + 상하 중앙 쏠림.
+    this.hudTitle = this.add.text(92, 78, '초밥 던지기', {
+      fontFamily: FONT, fontSize: '32px', color: COLOR.text,
     }).setOrigin(0, 0.5).setDepth(D.hud);
-    this.hudRound = this.add.text(72, 120, '', {
-      fontFamily: FONT, fontSize: '26px', color: COLOR.outline,
-    }).setOrigin(0, 0.5).setDepth(D.hud);
-    this.hudScore = this.add.text(560, 72, '', {
-      fontFamily: FONT, fontSize: '34px', color: COLOR.text,
-    }).setOrigin(1, 0.5).setDepth(D.hud);
-    this.hudBest = this.add.text(560, 120, '', {
+    this.hudRound = this.add.text(92, 120, '', {
       fontFamily: FONT, fontSize: '24px', color: COLOR.outline,
+    }).setOrigin(0, 0.5).setDepth(D.hud);
+    this.hudScore = this.add.text(540, 78, '', {
+      fontFamily: FONT, fontSize: '32px', color: COLOR.text,
+    }).setOrigin(1, 0.5).setDepth(D.hud);
+    this.hudBest = this.add.text(540, 120, '', {
+      fontFamily: FONT, fontSize: '22px', color: COLOR.outline,
     }).setOrigin(1, 0.5).setDepth(D.hud);
     this.hudSushi = this.add.text(this.content.world.width / 2, this.content.world.height - 38, '', {
       fontFamily: FONT, fontSize: '26px', color: COLOR.text,

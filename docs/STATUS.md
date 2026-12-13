@@ -39,6 +39,7 @@
 - 2026-12-13: **워홀 FOOD-A002 전체본(A–H) 통합**(`worklog.md (15)`). 46에셋+10오디오큐 반입. **A** 3선수 던지기포즈 **B** 금/은/동 메달 이미지 **C** 장애물 캐릭터 스프라이트(위치 결정 변형, 엔진 반지름 불변) **D** 소리/햅틱 토글 아이콘(대각선 off, 히트타깃=zone) **E** 표정 전신교체(happy800/sad650, generation token 스테일 방지) **F** 관중(clean배경+좌우3상태+난간 GeometryMask, cheer/boo 900ms, maxActive1) **G** PERFECT 워드마크(scaleKeyframes·동시1)+spark 3종 풀 **H** 오디오 10큐(crowd_cheer/boo 쿨다운450ms·masterGain0.9, audio.json SSOT). `motion.json`→`MOTION` SSOT. 전부 렌더 전용·엔진/결정론 불변. Reduce Motion 전경로 정적 폴백. tsc0/vitest22/build/실기(3선수포즈·표정·관중·장애물·메달3종·PERFECT·토글·리듀스모션·에러0) 통과.
   - 수정 메모: `alpha` 트윈에 `delay` 옵션을 주면 지연 중 오브젝트가 렌더되지 않는 Phaser 이슈 발견 → `delayedCall`로 우회(`lessons-learned`).
 - 2026-12-13: **조준 예고선 '방향만' 축소**(`worklog.md (17)`). 전체 궤적+예측 착지 마커 → 궤적 앞부분만 누적길이 cap(230px)·착지 비노출(난이도 유지). `render.aimPreview` SSOT, 렌더 전용.
+- 2026-12-13: **바람 칩 재디자인 + HUD 여백**(`worklog.md (19)`). 바람을 크림 칩(×N 배지 언어)+방향 삼각형으로(둥둥 뜸 해소). HUD 제목 축소·좌우 안쪽 여백. 렌더 전용.
 - 2026-12-13: **바람 세기 표시 간이 개선 + A003 발주**(`worklog.md (18)`). 세기 라벨+아이콘 배율(`render.windDisplay` SSOT, 라운드당 1회). 임시 선아이콘 → 정식 아트는 `design/asset-brief-r3-wind.md`(FOOD-A003) 발주(워홀 전달 예정).
 - 2026-12-13: **장애물 제거 + 난이도 바람 기반 재구성**(`worklog.md (16)`). 마스터 지시("이 장애물은 빼고 필요하면 다른 난이도로"). 장애물이 코믹·캐주얼 톤과 충돌 → `content.rounds.tiers`에서 **전 라운드 obstacles=0**(데이터로 비활성, 엔진/렌더 코드는 재사용 대비 보존). 난이도 커브를 바람으로 재구성: **R1 무풍정적 → R2 이동접시 → R3 바람240정적 → R4 바람300이동 → R5 강풍360이동**. 장애물이 RNG를 마지막에 소비하므로 접시·바람 결정론 불변. tsc0/vitest22/build/실기(전 5라운드 장애물 0·스프라이트 0·바람 커브·에러0) 통과.
 
