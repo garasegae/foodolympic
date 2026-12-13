@@ -1,0 +1,336 @@
+{
+  "package": "FOOD-A001-R1",
+  "date": "2026-12-12",
+  "world": [
+    720,
+    1280
+  ],
+  "items": {
+    "bg_festival_day": {
+      "file": "assets/bg_festival_day.png",
+      "framePx": [
+        1080,
+        1920
+      ],
+      "inkBoundsPx": [
+        0,
+        0,
+        1080,
+        1920
+      ],
+      "alphaBoundsConvention": "alpha >=16; right/bottom exclusive",
+      "sha256": "0bfbb1b47e28c48f8cbbb6174d1dd8bf6672acc21cea937205c6903474bc8957",
+      "pivotPx": [
+        0,
+        0
+      ],
+      "frameWorld": [
+        720,
+        1280
+      ],
+      "depth": 0,
+      "opaque": true,
+      "layers": "single static background"
+    },
+    "char_gimbap_idle": {
+      "file": "assets/char_gimbap_idle.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        80,
+        80,
+        432,
+        481
+      ],
+      "alphaBoundsConvention": "alpha >=16; right/bottom exclusive",
+      "sha256": "8637905b9732f74cb375eff017f72bb4e516619295387da4380310ccd37055b7",
+      "pivotPx": [
+        256,
+        480
+      ],
+      "frameWorld": [
+        64,
+        64
+      ],
+      "selectionFrameWorld": [
+        192,
+        192
+      ],
+      "depth": 30,
+      "pose": "static whole-body idle; no rig or throw animation"
+    },
+    "char_hotdog_idle": {
+      "file": "assets/char_hotdog_idle.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        110,
+        32,
+        401,
+        481
+      ],
+      "alphaBoundsConvention": "alpha >=16; right/bottom exclusive",
+      "sha256": "2c316dd9d5cf4188cb342c2c66e40414cca06e0aca52fd60ddd1ff9b597431ed",
+      "pivotPx": [
+        256,
+        480
+      ],
+      "frameWorld": [
+        64,
+        64
+      ],
+      "selectionFrameWorld": [
+        192,
+        192
+      ],
+      "depth": 30,
+      "pose": "static whole-body idle; no rig or throw animation"
+    },
+    "char_macaron_idle": {
+      "file": "assets/char_macaron_idle.png",
+      "framePx": [
+        512,
+        512
+      ],
+      "inkBoundsPx": [
+        85,
+        112,
+        429,
+        481
+      ],
+      "alphaBoundsConvention": "alpha >=16; right/bottom exclusive",
+      "sha256": "c2703a31597169b16fd527301682ac4fc604c0aad5678c1889771e5b282880d5",
+      "pivotPx": [
+        256,
+        480
+      ],
+      "frameWorld": [
+        64,
+        64
+      ],
+      "selectionFrameWorld": [
+        192,
+        192
+      ],
+      "depth": 30,
+      "pose": "static whole-body idle; no rig or throw animation"
+    },
+    "launcher_body": {
+      "file": "assets/launcher_body.png",
+      "framePx": [
+        512,
+        352
+      ],
+      "inkBoundsPx": [
+        45,
+        42,
+        466,
+        310
+      ],
+      "alphaBoundsConvention": "alpha >=16; right/bottom exclusive",
+      "sha256": "67dbdb61385e97e8ea029f1fad891c0670dc1105e176f81a2e3504ef124e9360",
+      "pivotPx": [
+        256,
+        309
+      ],
+      "visibleWidthWorld": 140,
+      "scaleWorldPerPixel": 0.332541567695962,
+      "frameWorld": [
+        170.26128266033254,
+        117.05463182897861
+      ],
+      "cupAnchorsPx": [
+        [
+          113,
+          60
+        ],
+        [
+          397,
+          60
+        ]
+      ],
+      "groundAnchorWorld": [
+        360,
+        1195
+      ],
+      "depth": 25
+    },
+    "plate_x1": {
+      "file": "assets/plate_x1.png",
+      "framePx": [
+        640,
+        336
+      ],
+      "inkBoundsPx": [
+        34,
+        24,
+        609,
+        313
+      ],
+      "alphaBoundsConvention": "alpha >=16; right/bottom exclusive",
+      "sha256": "af5d2ee2716cbcc43e7b814c342bee0e1b8770e4db3c78778c9a53c41328d22e",
+      "pivotPx": [
+        321.5,
+        156
+      ],
+      "visibleWidthWorld": 192,
+      "scaleWorldPerPixel": 0.3339130434782609,
+      "frameWorld": [
+        213.70434782608697,
+        112.19478260869566
+      ],
+      "innerEllipsePx": {
+        "cx": 321.5,
+        "cy": 156,
+        "rx": 235,
+        "ry": 80
+      },
+      "frontMaskFile": "assets/plate_x1_front_mask.svg",
+      "depth": 20,
+      "frontDepth": 42,
+      "physics": "Use content halfWidth and plate.cy; art ellipse is not a collision boundary"
+    },
+    "plate_x2": {
+      "file": "assets/plate_x2.png",
+      "framePx": [
+        448,
+        240
+      ],
+      "inkBoundsPx": [
+        25,
+        20,
+        422,
+        219
+      ],
+      "alphaBoundsConvention": "alpha >=16; right/bottom exclusive",
+      "sha256": "e879725a12311b9a8539f571736156ab32c7b41274ca2deb4fc9053795db77bb",
+      "pivotPx": [
+        223.5,
+        109
+      ],
+      "visibleWidthWorld": 132,
+      "scaleWorldPerPixel": 0.33249370277078083,
+      "frameWorld": [
+        148.95717884130983,
+        79.7984886649874
+      ],
+      "innerEllipsePx": {
+        "cx": 223.5,
+        "cy": 109,
+        "rx": 161,
+        "ry": 55
+      },
+      "frontMaskFile": "assets/plate_x2_front_mask.svg",
+      "depth": 20,
+      "frontDepth": 42,
+      "physics": "Use content halfWidth and plate.cy; art ellipse is not a collision boundary"
+    },
+    "plate_x3": {
+      "file": "assets/plate_x3.png",
+      "framePx": [
+        320,
+        176
+      ],
+      "inkBoundsPx": [
+        28,
+        23,
+        292,
+        154
+      ],
+      "alphaBoundsConvention": "alpha >=16; right/bottom exclusive",
+      "sha256": "93d960cabcee338fdce7e1c7c1212916ecb5a4fd9e0788539dcb43a31de7ab2b",
+      "pivotPx": [
+        160,
+        81
+      ],
+      "visibleWidthWorld": 88,
+      "scaleWorldPerPixel": 0.3333333333333333,
+      "frameWorld": [
+        106.66666666666666,
+        58.666666666666664
+      ],
+      "innerEllipsePx": {
+        "cx": 160,
+        "cy": 81,
+        "rx": 108,
+        "ry": 36
+      },
+      "frontMaskFile": "assets/plate_x3_front_mask.svg",
+      "depth": 20,
+      "frontDepth": 42,
+      "physics": "Use content halfWidth and plate.cy; art ellipse is not a collision boundary"
+    },
+    "sushi_projectile": {
+      "file": "assets/sushi_projectile.png",
+      "framePx": [
+        192,
+        192
+      ],
+      "inkBoundsPx": [
+        19,
+        44,
+        173,
+        148
+      ],
+      "alphaBoundsConvention": "alpha >=16; right/bottom exclusive",
+      "sha256": "e3fc25adcccfb20fc8bf31fcab5a0c54abf0b9c5a35ebba8eed3968837662ba2",
+      "pivotPx": [
+        96,
+        96
+      ],
+      "frameWorld": [
+        64,
+        64
+      ],
+      "collisionRadiusWorld": 26,
+      "depth": 40,
+      "rotation": "Center pivot in flight. Landed sample rests at angle 0; offset art +8.6667 world in Y so ink touches plate.cy. This is render-only; keep engine landing center cy-26.",
+      "landedArtOffsetWorld": [
+        0,
+        8.666666666666668
+      ]
+    },
+    "ui_panel_cream": {
+      "file": "assets/ui_panel_cream.png",
+      "framePx": [
+        512,
+        192
+      ],
+      "inkBoundsPx": [
+        16,
+        8,
+        496,
+        186
+      ],
+      "alphaBoundsConvention": "alpha >=16; right/bottom exclusive",
+      "sha256": "ae9afa9434eb20514bb7a5da2fb7a6e28c4b6558474f5be99c18df54d8bf92e7",
+      "pivotPx": [
+        256,
+        96
+      ],
+      "nineSlicePx": {
+        "left": 64,
+        "right": 64,
+        "top": 64,
+        "bottom": 64
+      },
+      "minimumFramePx": [
+        160,
+        144
+      ],
+      "safeTextInsetPx": [
+        48,
+        32,
+        48,
+        32
+      ],
+      "depth": 100
+    }
+  },
+  "feetTolerancePx": 1,
+  "renderRule": "Scale each image uniformly. frameWorld includes alpha padding. Never use PNG frame width as visible ink width."
+}

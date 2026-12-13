@@ -1,0 +1,1 @@
+Jua Regular / Google Fonts ofl/jua. Copyright2018 The Jua Project Authors. SIL Open Font License1.1, see OFL.txt. Downloaded2026-12-12. Original font unmodified. https://github.com/google/fonts/tree/main/ofl/jua

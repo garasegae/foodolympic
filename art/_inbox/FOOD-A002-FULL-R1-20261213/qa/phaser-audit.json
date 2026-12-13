@@ -1,0 +1,334 @@
+{
+  "passed": true,
+  "renderer": "Phaser WebGL",
+  "assetCount": 38,
+  "registrationCases": [
+    {
+      "athlete": "gimbap",
+      "state": "idle",
+      "id": "old_char_gimbap",
+      "logicalFeet": [
+        260,
+        1195
+      ],
+      "origin": [
+        0.5,
+        0.9375
+      ],
+      "size": [
+        180,
+        180
+      ],
+      "textureWidth": 512
+    },
+    {
+      "athlete": "gimbap",
+      "state": "aim",
+      "id": "char_gimbap_throw_aim",
+      "logicalFeet": [
+        260,
+        1195
+      ],
+      "origin": [
+        0.5,
+        0.9375
+      ],
+      "size": [
+        180,
+        180
+      ],
+      "textureWidth": 512
+    },
+    {
+      "athlete": "gimbap",
+      "state": "release",
+      "id": "char_gimbap_throw_release",
+      "logicalFeet": [
+        260,
+        1195
+      ],
+      "origin": [
+        0.5,
+        0.9375
+      ],
+      "size": [
+        180,
+        180
+      ],
+      "textureWidth": 512
+    },
+    {
+      "athlete": "gimbap",
+      "state": "focus",
+      "id": "char_gimbap_face_focus",
+      "logicalFeet": [
+        260,
+        1195
+      ],
+      "origin": [
+        0.5,
+        0.9375
+      ],
+      "size": [
+        180,
+        180
+      ],
+      "textureWidth": 512
+    },
+    {
+      "athlete": "gimbap",
+      "state": "happy",
+      "id": "char_gimbap_face_happy",
+      "logicalFeet": [
+        260,
+        1195
+      ],
+      "origin": [
+        0.5,
+        0.9375
+      ],
+      "size": [
+        180,
+        180
+      ],
+      "textureWidth": 512
+    },
+    {
+      "athlete": "gimbap",
+      "state": "sad",
+      "id": "char_gimbap_face_sad",
+      "logicalFeet": [
+        260,
+        1195
+      ],
+      "origin": [
+        0.5,
+        0.9375
+      ],
+      "size": [
+        180,
+        180
+      ],
+      "textureWidth": 512
+    },
+    {
+      "athlete": "hotdog",
+      "state": "idle",
+      "id": "old_char_hotdog",
+      "logicalFeet": [
+        260,
+        1195
+      ],
+      "origin": [
+        0.5,
+        0.9375
+      ],
+      "size": [
+        180,
+        180
+      ],
+      "textureWidth": 512
+    },
+    {
+      "athlete": "hotdog",
+      "state": "aim",
+      "id": "char_hotdog_throw_aim",
+      "logicalFeet": [
+        260,
+        1195
+      ],
+      "origin": [
+        0.5,
+        0.9375
+      ],
+      "size": [
+        180,
+        180
+      ],
+      "textureWidth": 512
+    },
+    {
+      "athlete": "hotdog",
+      "state": "release",
+      "id": "char_hotdog_throw_release",
+      "logicalFeet": [
+        260,
+        1195
+      ],
+      "origin": [
+        0.5,
+        0.9375
+      ],
+      "size": [
+        180,
+        180
+      ],
+      "textureWidth": 512
+    },
+    {
+      "athlete": "hotdog",
+      "state": "focus",
+      "id": "char_hotdog_face_focus",
+      "logicalFeet": [
+        260,
+        1195
+      ],
+      "origin": [
+        0.5,
+        0.9375
+      ],
+      "size": [
+        180,
+        180
+      ],
+      "textureWidth": 512
+    },
+    {
+      "athlete": "hotdog",
+      "state": "happy",
+      "id": "char_hotdog_face_happy",
+      "logicalFeet": [
+        260,
+        1195
+      ],
+      "origin": [
+        0.5,
+        0.9375
+      ],
+      "size": [
+        180,
+        180
+      ],
+      "textureWidth": 512
+    },
+    {
+      "athlete": "hotdog",
+      "state": "sad",
+      "id": "char_hotdog_face_sad",
+      "logicalFeet": [
+        260,
+        1195
+      ],
+      "origin": [
+        0.5,
+        0.9375
+      ],
+      "size": [
+        180,
+        180
+      ],
+      "textureWidth": 512
+    },
+    {
+      "athlete": "macaron",
+      "state": "idle",
+      "id": "old_char_macaron",
+      "logicalFeet": [
+        260,
+        1195
+      ],
+      "origin": [
+        0.5,
+        0.9375
+      ],
+      "size": [
+        180,
+        180
+      ],
+      "textureWidth": 512
+    },
+    {
+      "athlete": "macaron",
+      "state": "aim",
+      "id": "char_macaron_throw_aim",
+      "logicalFeet": [
+        260,
+        1195
+      ],
+      "origin": [
+        0.5,
+        0.9375
+      ],
+      "size": [
+        180,
+        180
+      ],
+      "textureWidth": 512
+    },
+    {
+      "athlete": "macaron",
+      "state": "release",
+      "id": "char_macaron_throw_release",
+      "logicalFeet": [
+        260,
+        1195
+      ],
+      "origin": [
+        0.5,
+        0.9375
+      ],
+      "size": [
+        180,
+        180
+      ],
+      "textureWidth": 512
+    },
+    {
+      "athlete": "macaron",
+      "state": "focus",
+      "id": "char_macaron_face_focus",
+      "logicalFeet": [
+        260,
+        1195
+      ],
+      "origin": [
+        0.5,
+        0.9375
+      ],
+      "size": [
+        180,
+        180
+      ],
+      "textureWidth": 512
+    },
+    {
+      "athlete": "macaron",
+      "state": "happy",
+      "id": "char_macaron_face_happy",
+      "logicalFeet": [
+        260,
+        1195
+      ],
+      "origin": [
+        0.5,
+        0.9375
+      ],
+      "size": [
+        180,
+        180
+      ],
+      "textureWidth": 512
+    },
+    {
+      "athlete": "macaron",
+      "state": "sad",
+      "id": "char_macaron_face_sad",
+      "logicalFeet": [
+        260,
+        1195
+      ],
+      "origin": [
+        0.5,
+        0.9375
+      ],
+      "size": [
+        180,
+        180
+      ],
+      "textureWidth": 512
+    }
+  ],
+  "errors": [],
+  "gameplayEngineIntegration": false,
+  "note": "Actual Phaser rendering proof; not owner GameScene acceptance or iPhone device QA."
+}

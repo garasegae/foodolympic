@@ -1,0 +1,154 @@
+{
+  "char_hotdog_aim": {
+    "file": "assets/char_hotdog_throw_aim.png",
+    "metadataKey": "char_hotdog_throw_aim"
+  },
+  "char_hotdog_release": {
+    "file": "assets/char_hotdog_throw_release.png",
+    "metadataKey": "char_hotdog_throw_release"
+  },
+  "char_macaron_aim": {
+    "file": "assets/char_macaron_throw_aim.png",
+    "metadataKey": "char_macaron_throw_aim"
+  },
+  "char_macaron_release": {
+    "file": "assets/char_macaron_throw_release.png",
+    "metadataKey": "char_macaron_throw_release"
+  },
+  "char_gimbap_face_focus": {
+    "file": "assets/char_gimbap_face_focus.png",
+    "metadataKey": "char_gimbap_face_focus"
+  },
+  "char_gimbap_face_happy": {
+    "file": "assets/char_gimbap_face_happy.png",
+    "metadataKey": "char_gimbap_face_happy"
+  },
+  "char_gimbap_face_sad": {
+    "file": "assets/char_gimbap_face_sad.png",
+    "metadataKey": "char_gimbap_face_sad"
+  },
+  "char_hotdog_face_focus": {
+    "file": "assets/char_hotdog_face_focus.png",
+    "metadataKey": "char_hotdog_face_focus"
+  },
+  "char_hotdog_face_happy": {
+    "file": "assets/char_hotdog_face_happy.png",
+    "metadataKey": "char_hotdog_face_happy"
+  },
+  "char_hotdog_face_sad": {
+    "file": "assets/char_hotdog_face_sad.png",
+    "metadataKey": "char_hotdog_face_sad"
+  },
+  "char_macaron_face_focus": {
+    "file": "assets/char_macaron_face_focus.png",
+    "metadataKey": "char_macaron_face_focus"
+  },
+  "char_macaron_face_happy": {
+    "file": "assets/char_macaron_face_happy.png",
+    "metadataKey": "char_macaron_face_happy"
+  },
+  "char_macaron_face_sad": {
+    "file": "assets/char_macaron_face_sad.png",
+    "metadataKey": "char_macaron_face_sad"
+  },
+  "crowd_left_idle": {
+    "file": "assets/crowd_left_idle.png",
+    "metadataKey": "crowd_left_idle"
+  },
+  "crowd_left_cheer": {
+    "file": "assets/crowd_left_cheer.png",
+    "metadataKey": "crowd_left_cheer"
+  },
+  "crowd_left_boo": {
+    "file": "assets/crowd_left_boo.png",
+    "metadataKey": "crowd_left_boo"
+  },
+  "crowd_right_idle": {
+    "file": "assets/crowd_right_idle.png",
+    "metadataKey": "crowd_right_idle"
+  },
+  "crowd_right_cheer": {
+    "file": "assets/crowd_right_cheer.png",
+    "metadataKey": "crowd_right_cheer"
+  },
+  "crowd_right_boo": {
+    "file": "assets/crowd_right_boo.png",
+    "metadataKey": "crowd_right_boo"
+  },
+  "obstacle_01": {
+    "file": "assets/obstacle_01.png",
+    "metadataKey": "obstacle_01"
+  },
+  "obstacle_02": {
+    "file": "assets/obstacle_02.png",
+    "metadataKey": "obstacle_02"
+  },
+  "medal_silver": {
+    "file": "assets/medal_silver_3x.png",
+    "metadataKey": "medal_silver_3x"
+  },
+  "medal_silver_3x": {
+    "file": "assets/medal_silver_3x.png",
+    "metadataKey": "medal_silver_3x"
+  },
+  "medal_bronze": {
+    "file": "assets/medal_bronze_3x.png",
+    "metadataKey": "medal_bronze_3x"
+  },
+  "medal_bronze_3x": {
+    "file": "assets/medal_bronze_3x.png",
+    "metadataKey": "medal_bronze_3x"
+  },
+  "bg_festival_day_clean": {
+    "file": "assets/bg_festival_day_clean.png",
+    "metadataKey": "bg_festival_day_clean"
+  },
+  "char_gimbap_aim": {
+    "file": "assets/char_gimbap_throw_aim.png",
+    "metadataKey": "char_gimbap_throw_aim"
+  },
+  "char_gimbap_release": {
+    "file": "assets/char_gimbap_throw_release.png",
+    "metadataKey": "char_gimbap_throw_release"
+  },
+  "medal_gold": {
+    "file": "assets/medal_gold_3x.png",
+    "metadataKey": "medal_gold_3x"
+  },
+  "medal_gold_3x": {
+    "file": "assets/medal_gold_3x.png",
+    "metadataKey": "medal_gold_3x"
+  },
+  "icon_sound_on": {
+    "file": "assets/icon_sound_on.png",
+    "metadataKey": "icon_sound_on"
+  },
+  "icon_sound_off": {
+    "file": "assets/icon_sound_off.png",
+    "metadataKey": "icon_sound_off"
+  },
+  "icon_haptic_on": {
+    "file": "assets/icon_haptic_on.png",
+    "metadataKey": "icon_haptic_on"
+  },
+  "icon_haptic_off": {
+    "file": "assets/icon_haptic_off.png",
+    "metadataKey": "icon_haptic_off"
+  },
+  "fx_spark_01": {
+    "file": "assets/fx_spark_01.png",
+    "metadataKey": "fx_spark_01"
+  },
+  "fx_spark_02": {
+    "file": "assets/fx_spark_02.png",
+    "metadataKey": "fx_spark_02"
+  },
+  "fx_spark_03": {
+    "file": "assets/fx_spark_03.png",
+    "metadataKey": "fx_spark_03"
+  },
+  "fx_perfect": {
+    "file": "assets/fx_perfect.png",
+    "metadataKey": "fx_perfect"
+  }
+}

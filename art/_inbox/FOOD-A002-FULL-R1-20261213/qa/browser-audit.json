@@ -1,0 +1,222 @@
+{
+  "passed": true,
+  "designCompositionCases": [
+    {
+      "athlete": "gimbap",
+      "state": "idle"
+    },
+    {
+      "athlete": "gimbap",
+      "state": "aim"
+    },
+    {
+      "athlete": "gimbap",
+      "state": "release"
+    },
+    {
+      "athlete": "gimbap",
+      "state": "focus"
+    },
+    {
+      "athlete": "gimbap",
+      "state": "happy"
+    },
+    {
+      "athlete": "gimbap",
+      "state": "sad"
+    },
+    {
+      "athlete": "hotdog",
+      "state": "idle"
+    },
+    {
+      "athlete": "hotdog",
+      "state": "aim"
+    },
+    {
+      "athlete": "hotdog",
+      "state": "release"
+    },
+    {
+      "athlete": "hotdog",
+      "state": "focus"
+    },
+    {
+      "athlete": "hotdog",
+      "state": "happy"
+    },
+    {
+      "athlete": "hotdog",
+      "state": "sad"
+    },
+    {
+      "athlete": "macaron",
+      "state": "idle"
+    },
+    {
+      "athlete": "macaron",
+      "state": "aim"
+    },
+    {
+      "athlete": "macaron",
+      "state": "release"
+    },
+    {
+      "athlete": "macaron",
+      "state": "focus"
+    },
+    {
+      "athlete": "macaron",
+      "state": "happy"
+    },
+    {
+      "athlete": "macaron",
+      "state": "sad"
+    }
+  ],
+  "decodedAudio": [
+    {
+      "cue": "stretch",
+      "codec": "ogg",
+      "duration": 0.06709750566893424,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "stretch",
+      "codec": "mp3",
+      "duration": 0.07,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "launch",
+      "codec": "ogg",
+      "duration": 0.1785034013605442,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "launch",
+      "codec": "mp3",
+      "duration": 0.18,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "land",
+      "codec": "ogg",
+      "duration": 0.13786848072562358,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "land",
+      "codec": "mp3",
+      "duration": 0.14,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "perfect",
+      "codec": "ogg",
+      "duration": 0.25709750566893425,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "perfect",
+      "codec": "mp3",
+      "duration": 0.26,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "miss",
+      "codec": "ogg",
+      "duration": 0.21709750566893424,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "miss",
+      "codec": "mp3",
+      "duration": 0.22,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "obstacle",
+      "codec": "ogg",
+      "duration": 0.19709750566893425,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "obstacle",
+      "codec": "mp3",
+      "duration": 0.2,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "select",
+      "codec": "ogg",
+      "duration": 0.09709750566893424,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "select",
+      "codec": "mp3",
+      "duration": 0.1,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "finish",
+      "codec": "ogg",
+      "duration": 0.5570975056689342,
+      "channels": 2,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "finish",
+      "codec": "mp3",
+      "duration": 0.56,
+      "channels": 2,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "crowd_cheer",
+      "codec": "ogg",
+      "duration": 0.9170975056689342,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "crowd_cheer",
+      "codec": "mp3",
+      "duration": 0.92,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "crowd_boo",
+      "codec": "ogg",
+      "duration": 0.7170975056689343,
+      "channels": 1,
+      "sampleRate": 44100
+    },
+    {
+      "cue": "crowd_boo",
+      "codec": "mp3",
+      "duration": 0.72,
+      "channels": 1,
+      "sampleRate": 44100
+    }
+  ],
+  "pageErrors": [],
+  "narrowPageHorizontalOverflow": false,
+  "actualGameplayIntegration": false
+}
