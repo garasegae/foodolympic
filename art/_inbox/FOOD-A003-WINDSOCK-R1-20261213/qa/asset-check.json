@@ -1,0 +1,155 @@
+{
+  "passed": true,
+  "images": [
+    {
+      "id": "windsock_weak_right",
+      "framePx": [
+        384,
+        384
+      ],
+      "bitDepth": 8,
+      "alphaBorderMax": 0,
+      "bottomDeltaPx": -1,
+      "frameWorld": [
+        128,
+        128
+      ],
+      "pivotPx": [
+        96,
+        348
+      ]
+    },
+    {
+      "id": "windsock_weak_left",
+      "framePx": [
+        384,
+        384
+      ],
+      "bitDepth": 8,
+      "alphaBorderMax": 0,
+      "bottomDeltaPx": -1,
+      "frameWorld": [
+        128,
+        128
+      ],
+      "pivotPx": [
+        288,
+        348
+      ]
+    },
+    {
+      "id": "windsock_mid_right",
+      "framePx": [
+        384,
+        384
+      ],
+      "bitDepth": 8,
+      "alphaBorderMax": 0,
+      "bottomDeltaPx": -1,
+      "frameWorld": [
+        128,
+        128
+      ],
+      "pivotPx": [
+        96,
+        348
+      ]
+    },
+    {
+      "id": "windsock_mid_left",
+      "framePx": [
+        384,
+        384
+      ],
+      "bitDepth": 8,
+      "alphaBorderMax": 0,
+      "bottomDeltaPx": -1,
+      "frameWorld": [
+        128,
+        128
+      ],
+      "pivotPx": [
+        288,
+        348
+      ]
+    },
+    {
+      "id": "windsock_strong_right",
+      "framePx": [
+        384,
+        384
+      ],
+      "bitDepth": 8,
+      "alphaBorderMax": 0,
+      "bottomDeltaPx": 0,
+      "frameWorld": [
+        128,
+        128
+      ],
+      "pivotPx": [
+        96,
+        348
+      ]
+    },
+    {
+      "id": "windsock_strong_left",
+      "framePx": [
+        384,
+        384
+      ],
+      "bitDepth": 8,
+      "alphaBorderMax": 0,
+      "bottomDeltaPx": 0,
+      "frameWorld": [
+        128,
+        128
+      ],
+      "pivotPx": [
+        288,
+        348
+      ]
+    }
+  ],
+  "leftRightPixelExactMirrors": true,
+  "sourceCenterlineLandmarksManuallyAnnotated": {
+    "weak": [
+      [
+        351,
+        255
+      ],
+      [
+        512,
+        491
+      ]
+    ],
+    "mid": [
+      [
+        1012,
+        217
+      ],
+      [
+        1306,
+        351
+      ]
+    ],
+    "strong": [
+      [
+        1740,
+        217
+      ],
+      [
+        2080,
+        218
+      ]
+    ]
+  },
+  "anglesDeg": {
+    "weak": 55.7,
+    "mid": 24.5,
+    "strong": 0.17
+  },
+  "angleRule": "downward from horizontal; approximate cloth mouth center to tail center",
+  "commonPoleSourceHeightPx": 638,
+  "commonExportScale": 0.4702194357366771,
+  "commonPoleWorldHeight": 100
+}

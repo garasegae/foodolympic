@@ -8,7 +8,7 @@ import {
 } from '../engine/characters';
 import { PAL, plateColor } from './palette';
 import { medalFor, pointsToNextMedal, type MedalTier } from '../engine/medal';
-import { ART, AUDIO, AUDIO_MIX, COLOR, FONT, MOTION, TEX, originOf, plateScale, toInt } from './art';
+import { ART, AUDIO, AUDIO_MIX, COLOR, FONT, MOTION, TEX, WINDSOCK, originOf, plateScale, toInt } from './art';
 import { FeedbackBus, type AudioConfig } from './audio';
 import rawContent from '../content/sushi-toss.json';
 import rawChars from '../content/characters.json';
@@ -60,7 +60,8 @@ export class GameScene extends Phaser.Scene {
   private gfxBadge!: Phaser.GameObjects.Graphics;
   private gfxAim!: Phaser.GameObjects.Graphics;
 
-  private gfxWind!: Phaser.GameObjects.Graphics; // 바람 칩(크림 배경+방향 삼각형)
+  private gfxWind!: Phaser.GameObjects.Graphics; // 바람 라벨 크림 바탕(윈드삭 그림 옆)
+  private windImage!: Phaser.GameObjects.Image;  // 바람자루(윈드삭) 스프라이트
   private windLabel!: Phaser.GameObjects.Text;
 
   private hudPanel!: Phaser.GameObjects.NineSlice;
@@ -156,6 +157,7 @@ export class GameScene extends Phaser.Scene {
     for (const k of ['icon_pause', 'icon_back', 'icon_retry']) {
       this.load.svg(k, TEX[k], { width: 64, height: 64 });
     }
+    for (const k of Object.keys(WINDSOCK)) { if (TEX[k]) this.load.image(k, TEX[k]); } // 윈드삭 6컷
   }
 
   create() {
@@ -191,12 +193,13 @@ export class GameScene extends Phaser.Scene {
       .setDisplaySize(sw, sw)
       .setDepth(D.sushi);
 
-    // 바람 표시 — ×N 배지와 같은 언어(크림 칩+옥색 테두리)로 그린다. 방향=삼각형, 세기=라벨.
-    // HUD 패널(y 24~172) 아래에 칩을 띄워 배경 가랜드 위에 둥둥 뜨지 않게 컨테이너로 감싼다.
-    this.gfxWind = this.add.graphics().setDepth(D.wind);
+    // 바람 표시 — FOOD-A003 바람자루(윈드삭). 방향=자루 끝(초밥 밀리는 쪽), 세기=자루 각도(약 처짐/강 수평).
+    // 라벨은 그림 왼쪽아래 작은 크림 바탕 위 Jua 라이브텍스트(아트에 글자 없음).
+    this.windImage = this.add.image(0, 0, 'windsock_weak_right').setDepth(D.wind).setVisible(false);
+    this.gfxWind = this.add.graphics().setDepth(D.wind); // 라벨 바탕칩(그림 위)
     this.windLabel = this.add.text(0, 0, '바람', {
       fontFamily: FONT, fontSize: '24px', color: COLOR.text,
-    }).setOrigin(0, 0.5).setDepth(D.wind).setVisible(false);
+    }).setOrigin(0.5, 0.5).setDepth(D.hud).setVisible(false);
 
     this.buildHud();
 
@@ -470,7 +473,7 @@ export class GameScene extends Phaser.Scene {
     this.hudPanel.setVisible(v);
     for (const o of [this.hudTitle, this.hudRound, this.hudScore, this.hudBest, this.hudSushi]) o.setVisible(v);
     this.setPauseButtonVisible(v);
-    if (!v) { this.gfxWind.clear(); this.windLabel.setVisible(false); }
+    if (!v) { this.gfxWind.clear(); this.windImage.setVisible(false); this.windLabel.setVisible(false); }
     for (let i = 0; i < this.plateBack.length; i++) {
       this.plateBack[i].setVisible(v);
       this.plateFront[i].setVisible(v);
@@ -583,45 +586,39 @@ export class GameScene extends Phaser.Scene {
 
   }
 
-  // 바람 세기 표시(간이): 라운드당 1회. 크림 칩 안에 방향 삼각형 + 세기 라벨.
-  // 정식 아트(방향+세기) 도착 전 임시(FOOD-A003 발주).
+  // 바람 표시(FOOD-A003 윈드삭): 라운드당 1회. 바람자루 그림(방향=자루 끝, 세기=자루 각도) +
+  // 왼쪽아래 작은 크림 바탕 위 Jua 라이브 라벨. 정지 컷 — 트윈/타이머/RNG 없음. 엔진/판정 불변.
   private applyWindDisplay() {
     const g = this.gfxWind;
     g.clear();
-    const windOn = this.round.wind !== 0;
-    this.windLabel.setVisible(windOn);
-    if (!windOn) return;
+    const wind = this.round.wind;
     const tiers = this.content.render?.windDisplay?.tiers;
-    const abs = Math.abs(this.round.wind);
-    let tier = tiers && tiers.length ? tiers[tiers.length - 1] : undefined;
-    if (tiers) for (const t of tiers) { if (abs <= t.maxAbs) { tier = t; break; } }
-    this.windLabel.setText(tier ? tier.label : '바람');
-    const scale = tier ? tier.scale : 1;        // 세기에 따라 삼각형 크기도 커진다(보조 신호)
-    const left = this.round.wind < 0;           // 음수 = 좌향 바람
+    // 무풍 또는 티어 미정 → 그림·라벨·바탕 모두 숨김(직전 강풍 그림 잔존 방지)
+    if (wind === 0 || !tiers || tiers.length !== 3) {
+      this.windImage.setVisible(false);
+      this.windLabel.setVisible(false);
+      return;
+    }
+    // 세기 선택: host tiers를 그대로 읽음(밸런스 불변). 방향: 음수=left, 양수=right.
+    let idx = tiers.findIndex((t) => Math.abs(wind) <= t.maxAbs);
+    if (idx < 0) idx = 2;
+    const strength = (['weak', 'mid', 'strong'] as const)[idx];
+    const direction = wind < 0 ? 'left' : 'right';
+    const a = WINDSOCK[`windsock_${strength}_${direction}`];
 
-    // 칩 레이아웃(라벨 실제 폭으로 자동 피팅) — 우측 정렬(패널 우측 24px 여백과 맞춤)
-    const padX = 22, triW = 22 * scale, gap = 12, chipH = 54;
-    const labelW = this.windLabel.width;
-    const chipW = padX * 2 + triW + gap + labelW;
-    const chipX = this.content.world.width - 24 - chipW;
-    const chipY = 190;
-    const cy = chipY + chipH / 2;
+    // 바람자루 배치: 방향별 피벗 origin + 128world + 공통 밑동 앵커. tier.scale 미적용·flipX 금지(좌향은 이미 반전본).
+    this.windImage.setTexture(`windsock_${strength}_${direction}`).setFlipX(false)
+      .setOrigin(a.pivotPx[0] / a.framePx[0], a.pivotPx[1] / a.framePx[1])
+      .setDisplaySize(a.frameWorld[0], a.frameWorld[1])
+      .setPosition(a.anchorWorld[0], a.anchorWorld[1])
+      .setVisible(true);
 
+    // 라벨 + 작은 크림 바탕(그림 왼쪽아래, HUD 라운드/점수·중앙 접시 비가림)
     g.fillStyle(toInt(COLOR.cream), 1);
-    g.fillRoundedRect(chipX, chipY, chipW, chipH, 24);
-    g.lineStyle(3, toInt(COLOR.outline), 1);
-    g.strokeRoundedRect(chipX, chipY, chipW, chipH, 24);
-
-    // 방향 삼각형(채움, 테두리색)
-    const triCx = chipX + padX + triW / 2, hw = triW / 2, hh = 15 * scale;
-    g.fillStyle(toInt(COLOR.outline), 1);
-    g.beginPath();
-    if (left) { g.moveTo(triCx - hw, cy); g.lineTo(triCx + hw, cy - hh); g.lineTo(triCx + hw, cy + hh); }
-    else { g.moveTo(triCx + hw, cy); g.lineTo(triCx - hw, cy - hh); g.lineTo(triCx - hw, cy + hh); }
-    g.closePath();
-    g.fillPath();
-
-    this.windLabel.setPosition(triCx + hw + gap, cy);
+    g.fillRoundedRect(392, 250, 128, 32, 16);
+    g.lineStyle(2, toInt(COLOR.outline), 0.9);
+    g.strokeRoundedRect(392, 250, 128, 32, 16);
+    this.windLabel.setText(tiers[idx].label).setPosition(456, 266).setVisible(true);
   }
 
   private softShadow(x: number, y: number, w: number) {

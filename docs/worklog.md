@@ -232,3 +232,12 @@
 - **규약 확정:** 자루가 가리키는 쪽 = 바람 부는 쪽 = 발사체가 밀리는 방향(플레이어 직관 일치).
 - **반영:** `design/asset-brief-r3-wind.md` 1절을 윈드삭 컨셉으로 재작성(방향 규약·세기 3단=자루 각도·깃대 포함·루프 선택·납품/저작권). 마스터가 워홀 전달 예정.
 - **참고:** 위키 Windsock, PGA Tour 2K25 wind meter, Garmin 윈드삭(색 틴트). 현재 코드의 크림 칩+삼각형은 **아트 도착 전 임시** — 윈드삭 PNG로 교체 시 제거.
+
+## 2026-12-13 (21) — 워홀 FOOD-A003 바람자루(윈드삭) 통합
+- **무엇:** 마스터 "회신해". 워홀 PR #7(윈드삭 6컷) 게임 통합 후 회신. 임시 칩+삼각형 → 바람자루 그림.
+- **반입/등록:** `art/_inbox/FOOD-A003-WINDSOCK-R1-20261213/`(6PNG+assets/layout/helper/QA). `art.ts` eager glob `?url` + TEX 6키 + `WINDSOCK` 등록식(assets.json) 노출. preload 6키.
+- **배치(지침 준수):** 방향별 피벗 origin(우0.25,0.906/좌0.75,0.906) + 128world 고정 + 공통 밑동 앵커(596,284). `setFlipX(false)`·tier.scale 미적용·bbox 재맞춤 없음. 선택은 host tiers 그대로(270/330, 음수=좌). 라벨=그림 왼쪽아래 작은 크림바탕+Jua 라이브텍스트.
+- **정지 컷:** 트윈/타이머/RNG 없음, 라운드당 1회. ReduceMotion 동일.
+- **검증(실기 Playwright, 에러0):** wind0 숨김 / −240 weak_left / 300 mid_right / −360 strong_left. **밑동 (596,284) 전 방향·세기 동일**(origin만 전환). 메뉴 숨김, 작은화면(320×568) 안 잘림, ReduceMotion 동일. tsc0/vitest22(결정론 불변)/build OK.
+- **회신:** `docs/design/food-a003-windsock-response.md` + PR #7 코멘트(마스터 승인). 임시 `windDisplay.tiers.scale` 필드는 미사용 전환(데이터 잔존).
+- **다음:** #3과 함께 실기기 시인성 승인 대기. 웹 데모 갱신은 마스터 확인.

@@ -1,0 +1,306 @@
+{
+  "package": "FOOD-A003-WINDSOCK-R1-20261213",
+  "status": "DELIVERED_FOR_INTEGRATION_REVIEW",
+  "world": [
+    720,
+    1280
+  ],
+  "pixelScale": 3,
+  "items": {
+    "windsock_weak_right": {
+      "file": "assets/windsock_weak_right.png",
+      "framePx": [
+        384,
+        384
+      ],
+      "pivotPx": [
+        96,
+        348
+      ],
+      "frameWorld": [
+        128,
+        128
+      ],
+      "inkBoundsPx": [
+        49,
+        47,
+        234,
+        349
+      ],
+      "anchorWorld": [
+        596,
+        284
+      ],
+      "direction": "right",
+      "windSign": 1,
+      "strength": "weak",
+      "depth": 70,
+      "staticFrame": true,
+      "scaleByStrength": false,
+      "sha256": "54aa24aa4c6d32efe58f8a43ca1cdd349bc778c99da2c29e8845ea80dfc231ba",
+      "bytes": 74676,
+      "source": {
+        "file": "source/windsock-sheet.png",
+        "sourceRect": {
+          "left": 145,
+          "top": 39,
+          "width": 402,
+          "height": 651
+        },
+        "sourceFeet": [
+          249,
+          683
+        ],
+        "uniformScale": 0.4702194357366771,
+        "mirroredFrom": null
+      },
+      "directionRule": "Tail points toward projectile drift; choose explicit left/right texture; setFlipX(false)."
+    },
+    "windsock_weak_left": {
+      "file": "assets/windsock_weak_left.png",
+      "framePx": [
+        384,
+        384
+      ],
+      "pivotPx": [
+        288,
+        348
+      ],
+      "frameWorld": [
+        128,
+        128
+      ],
+      "inkBoundsPx": [
+        150,
+        47,
+        335,
+        349
+      ],
+      "anchorWorld": [
+        596,
+        284
+      ],
+      "direction": "left",
+      "windSign": -1,
+      "strength": "weak",
+      "depth": 70,
+      "staticFrame": true,
+      "scaleByStrength": false,
+      "sha256": "31e20d98a41c08816965d15f4ec4953d9f4b83541a94f34d9ebeec8e0184c758",
+      "bytes": 74854,
+      "source": {
+        "file": "source/windsock-sheet.png",
+        "sourceRect": {
+          "left": 145,
+          "top": 39,
+          "width": 402,
+          "height": 651
+        },
+        "sourceFeet": [
+          249,
+          683
+        ],
+        "uniformScale": 0.4702194357366771,
+        "mirroredFrom": "windsock_weak_right"
+      },
+      "directionRule": "Tail points toward projectile drift; choose explicit left/right texture; setFlipX(false)."
+    },
+    "windsock_mid_right": {
+      "file": "assets/windsock_mid_right.png",
+      "framePx": [
+        384,
+        384
+      ],
+      "pivotPx": [
+        96,
+        348
+      ],
+      "frameWorld": [
+        128,
+        128
+      ],
+      "inkBoundsPx": [
+        50,
+        47,
+        297,
+        349
+      ],
+      "anchorWorld": [
+        596,
+        284
+      ],
+      "direction": "right",
+      "windSign": 1,
+      "strength": "mid",
+      "depth": 70,
+      "staticFrame": true,
+      "scaleByStrength": false,
+      "sha256": "7c6c576911a47320ec15bd16db3b608e3377dd32211333d540b15215b5a7f9e8",
+      "bytes": 78724,
+      "source": {
+        "file": "source/windsock-sheet.png",
+        "sourceRect": {
+          "left": 806,
+          "top": 39,
+          "width": 536,
+          "height": 651
+        },
+        "sourceFeet": [
+          909,
+          683
+        ],
+        "uniformScale": 0.4702194357366771,
+        "mirroredFrom": null
+      },
+      "directionRule": "Tail points toward projectile drift; choose explicit left/right texture; setFlipX(false)."
+    },
+    "windsock_mid_left": {
+      "file": "assets/windsock_mid_left.png",
+      "framePx": [
+        384,
+        384
+      ],
+      "pivotPx": [
+        288,
+        348
+      ],
+      "frameWorld": [
+        128,
+        128
+      ],
+      "inkBoundsPx": [
+        87,
+        47,
+        334,
+        349
+      ],
+      "anchorWorld": [
+        596,
+        284
+      ],
+      "direction": "left",
+      "windSign": -1,
+      "strength": "mid",
+      "depth": 70,
+      "staticFrame": true,
+      "scaleByStrength": false,
+      "sha256": "4a4676dc47da509e2ca674543700bfd096f809c27cf8c85a9600283e840a2785",
+      "bytes": 78726,
+      "source": {
+        "file": "source/windsock-sheet.png",
+        "sourceRect": {
+          "left": 806,
+          "top": 39,
+          "width": 536,
+          "height": 651
+        },
+        "sourceFeet": [
+          909,
+          683
+        ],
+        "uniformScale": 0.4702194357366771,
+        "mirroredFrom": "windsock_mid_right"
+      },
+      "directionRule": "Tail points toward projectile drift; choose explicit left/right texture; setFlipX(false)."
+    },
+    "windsock_strong_right": {
+      "file": "assets/windsock_strong_right.png",
+      "framePx": [
+        384,
+        384
+      ],
+      "pivotPx": [
+        96,
+        348
+      ],
+      "frameWorld": [
+        128,
+        128
+      ],
+      "inkBoundsPx": [
+        49,
+        47,
+        348,
+        349
+      ],
+      "anchorWorld": [
+        596,
+        284
+      ],
+      "direction": "right",
+      "windSign": 1,
+      "strength": "strong",
+      "depth": 70,
+      "staticFrame": true,
+      "scaleByStrength": false,
+      "sha256": "1280c0874f4413c015b5dc42cab61996b5c57d49010cb4149f15a24003aeee94",
+      "bytes": 81769,
+      "source": {
+        "file": "source/windsock-sheet.png",
+        "sourceRect": {
+          "left": 1464,
+          "top": 39,
+          "width": 644,
+          "height": 651
+        },
+        "sourceFeet": [
+          1567.5,
+          683
+        ],
+        "uniformScale": 0.4702194357366771,
+        "mirroredFrom": null
+      },
+      "directionRule": "Tail points toward projectile drift; choose explicit left/right texture; setFlipX(false)."
+    },
+    "windsock_strong_left": {
+      "file": "assets/windsock_strong_left.png",
+      "framePx": [
+        384,
+        384
+      ],
+      "pivotPx": [
+        288,
+        348
+      ],
+      "frameWorld": [
+        128,
+        128
+      ],
+      "inkBoundsPx": [
+        36,
+        47,
+        335,
+        349
+      ],
+      "anchorWorld": [
+        596,
+        284
+      ],
+      "direction": "left",
+      "windSign": -1,
+      "strength": "strong",
+      "depth": 70,
+      "staticFrame": true,
+      "scaleByStrength": false,
+      "sha256": "e684e995fcd6b645682811dc3d57742e6294f4fbe4fea248ad9fd721cdd16feb",
+      "bytes": 81693,
+      "source": {
+        "file": "source/windsock-sheet.png",
+        "sourceRect": {
+          "left": 1464,
+          "top": 39,
+          "width": 644,
+          "height": 651
+        },
+        "sourceFeet": [
+          1567.5,
+          683
+        ],
+        "uniformScale": 0.4702194357366771,
+        "mirroredFrom": "windsock_strong_right"
+      },
+      "directionRule": "Tail points toward projectile drift; choose explicit left/right texture; setFlipX(false)."
+    }
+  },
+  "renderRule": "Whole untrimmed frame128world at common mast-base anchor596,284. No tier.scale multiplication; direction variants have different pivots. Never bbox-fit each strength."
+}

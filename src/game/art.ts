@@ -4,6 +4,7 @@ import spec from '../../art/_inbox/FOOD-A001-20261212/assets.json';
 import tokens from '../../art/_inbox/FOOD-A001-20261212/tokens.json';
 // FOOD-A002 전체 제작본: 3선수 포즈/표정 + 메달3종 + 장애물 + 관중 + FX + 토글 + SFX. 등록식 SSOT.
 import specA2 from '../../art/_inbox/FOOD-A002-FULL-R1-20261213/assets.json';
+import specA3 from '../../art/_inbox/FOOD-A003-WINDSOCK-R1-20261213/assets.json';
 import audioSpec from '../../art/_inbox/FOOD-A002-FULL-R1-20261213/audio.json';
 import motionSpec from '../../art/_inbox/FOOD-A002-FULL-R1-20261213/motion.json';
 // Vite 동적 누락 방지: 폴더 전체를 glob로 명시 묶음(INTEGRATION.md 권고). 런타임은 PNG 사용.
@@ -15,6 +16,15 @@ const A2_AUD = import.meta.glob(
   '../../art/_inbox/FOOD-A002-FULL-R1-20261213/audio/*.{ogg,mp3}',
   { eager: true, query: '?url', import: 'default' },
 ) as Record<string, string>;
+// FOOD-A003 바람자루(윈드삭): 약/보통/강 × 좌/우 6PNG. 등록식 SSOT=assets.json.
+const A3_IMG = import.meta.glob(
+  '../../art/_inbox/FOOD-A003-WINDSOCK-R1-20261213/assets/*.png',
+  { eager: true, query: '?url', import: 'default' },
+) as Record<string, string>;
+const a3img = (name: string): string => {
+  for (const [p, u] of Object.entries(A3_IMG)) if (p.endsWith('/' + name)) return u;
+  throw new Error('A003 이미지 누락: ' + name);
+};
 const a2img = (name: string): string => {
   for (const [p, u] of Object.entries(A2_IMG)) if (p.endsWith('/' + name)) return u;
   throw new Error('A002 이미지 누락: ' + name);
@@ -197,6 +207,13 @@ export const TEX: Record<string, string> = {
   icon_sound_off: a2img('icon_sound_off.png'),
   icon_haptic_on: a2img('icon_haptic_on.png'),
   icon_haptic_off: a2img('icon_haptic_off.png'),
+  // ---- FOOD-A003 바람자루(윈드삭) 6컷 — 키=id ----
+  windsock_weak_right: a3img('windsock_weak_right.png'),
+  windsock_weak_left: a3img('windsock_weak_left.png'),
+  windsock_mid_right: a3img('windsock_mid_right.png'),
+  windsock_mid_left: a3img('windsock_mid_left.png'),
+  windsock_strong_right: a3img('windsock_strong_right.png'),
+  windsock_strong_left: a3img('windsock_strong_left.png'),
 };
 
 // 오디오 소스(큐 id → 코덱별 URL). audio.json(SSOT)에서 생성. FeedbackBus가 해금 시 디코드.
@@ -214,6 +231,18 @@ export const AUDIO_MIX = ((audioSpec as { mixing?: Record<string, unknown> }).mi
 
 // 모션/타이밍 SSOT(마스크 폴리곤·반응 시간·리듀스모션 등). motion.json 그대로 노출.
 export const MOTION = motionSpec as unknown as MotionSpec;
+
+// FOOD-A003 윈드삭 등록식(SSOT=assets.json): 방향별 피벗/프레임/월드크기/공통 밑동 앵커/뎁스.
+export interface WindsockItem {
+  framePx: [number, number];
+  pivotPx: [number, number];
+  frameWorld: [number, number];
+  anchorWorld: [number, number];
+  depth: number;
+  direction: 'left' | 'right';
+  strength: 'weak' | 'mid' | 'strong';
+}
+export const WINDSOCK = (specA3 as unknown as { items: Record<string, WindsockItem> }).items;
 
 // '#rrggbb' → 0xRRGGBB
 export const toInt = (s: string): number => parseInt(s.replace('#', ''), 16);
