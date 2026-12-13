@@ -241,3 +241,13 @@
 - **검증(실기 Playwright, 에러0):** wind0 숨김 / −240 weak_left / 300 mid_right / −360 strong_left. **밑동 (596,284) 전 방향·세기 동일**(origin만 전환). 메뉴 숨김, 작은화면(320×568) 안 잘림, ReduceMotion 동일. tsc0/vitest22(결정론 불변)/build OK.
 - **회신:** `docs/design/food-a003-windsock-response.md` + PR #7 코멘트(마스터 승인). 임시 `windDisplay.tiers.scale` 필드는 미사용 전환(데이터 잔존).
 - **다음:** #3과 함께 실기기 시인성 승인 대기. 웹 데모 갱신은 마스터 확인.
+
+## 2026-12-13 (22) — 바람자루 시인성/흔들림 + 예고선 반투명 선
+- **무엇:** 마스터 지적 세 가지. ① 바람자루가 배경에 묻혀 잘 안 보임 ② 흔들려야 자연스러움 ③ 예고선을 점선 말고 '살짝 투명한 선'으로.
+- **① 그림자(배경 분리):** `windShadow` — 같은 윈드삭 텍스처를 밑동 피벗 기준 겹치고 +5/+6 오프셋, `tint 0x1a1a1a`·alpha 0.22, depth `D.wind-1`. 밝은 축제 배경에서 실루엣이 떠 보임.
+- **② 미세 흔들림(렌더 전용):** `windSway` 트윈 — 밑동 피벗 기준 rotation ±0.04rad(~2.3°) 사인 왕복(1500ms yoyo, repeat -1). 세기는 그림 각도로 이미 표현하므로 흔들림은 연출용. **Reduce Motion 시 미생성(정적)**. 엔진/판정 불변(렌더만).
+- **③ 예고선 점선→반투명 선:** `drawAimPreview` 점(fillCircle) 루프 제거 → `strokePath` 2겹(외곽 9px outline α0.3 + 코어 4.5px cream/coral α0.62). 약파워는 코어 코랄 경고. 착지 마커는 유지(전체 궤적 복원 상태).
+- **정리:** `render.aimPreview`(stepEvery) 설정이 선 렌더로 전환되며 미사용 → 스키마(`types.ts`)·`content/sushi-toss.json`에서 제거(고아 방지).
+- **공통 숨김:** `hideWindsock()` 신설 — 무풍/연출중/메뉴복귀에서 그림+그림자+라벨 숨김 & 트윈 정지·회전 0 초기화.
+- **검증(실기 Playwright, 에러0):** R3(−240)=weak_left·R5(360)=strong_right 그림+그림자 표시, sway 재생(rotation 애니메이션 확인), 예고선이 연속 반투명 선으로 필드 위 아크 렌더. tsc0 / vitest22(결정론 불변) / build OK.
+- **다음:** 웹 데모 갱신(C-급, 마스터 확인). #3과 함께 실기기 시인성 승인 대기.

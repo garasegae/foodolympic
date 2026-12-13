@@ -41,7 +41,6 @@
       "farScale": 0.5
     },
     "landedFitRatio": 0.72,
-    "aimPreview": { "lengthWorld": 230, "stepEvery": 3 },
     "windDisplay": {
       "tiers": [
         { "maxAbs": 270, "label": "약한 바람", "scale": 0.8 },

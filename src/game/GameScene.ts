@@ -61,8 +61,10 @@ export class GameScene extends Phaser.Scene {
   private gfxAim!: Phaser.GameObjects.Graphics;
 
   private gfxWind!: Phaser.GameObjects.Graphics; // 바람 라벨 크림 바탕(윈드삭 그림 옆)
+  private windShadow!: Phaser.GameObjects.Image; // 바람자루 그림자(배경 분리)
   private windImage!: Phaser.GameObjects.Image;  // 바람자루(윈드삭) 스프라이트
   private windLabel!: Phaser.GameObjects.Text;
+  private windSway?: Phaser.Tweens.Tween;        // 바람자루 미세 흔들림(렌더 전용)
 
   private hudPanel!: Phaser.GameObjects.NineSlice;
   private hudRound!: Phaser.GameObjects.Text;
@@ -195,6 +197,8 @@ export class GameScene extends Phaser.Scene {
 
     // 바람 표시 — FOOD-A003 바람자루(윈드삭). 방향=자루 끝(초밥 밀리는 쪽), 세기=자루 각도(약 처짐/강 수평).
     // 라벨은 그림 왼쪽아래 작은 크림 바탕 위 Jua 라이브텍스트(아트에 글자 없음).
+    this.windShadow = this.add.image(0, 0, 'windsock_weak_right')
+      .setDepth(D.wind - 1).setTint(0x1a1a1a).setAlpha(0.22).setVisible(false); // 그림자: 배경과 분리
     this.windImage = this.add.image(0, 0, 'windsock_weak_right').setDepth(D.wind).setVisible(false);
     this.gfxWind = this.add.graphics().setDepth(D.wind); // 라벨 바탕칩(그림 위)
     this.windLabel = this.add.text(0, 0, '바람', {
@@ -473,7 +477,7 @@ export class GameScene extends Phaser.Scene {
     this.hudPanel.setVisible(v);
     for (const o of [this.hudTitle, this.hudRound, this.hudScore, this.hudBest, this.hudSushi]) o.setVisible(v);
     this.setPauseButtonVisible(v);
-    if (!v) { this.gfxWind.clear(); this.windImage.setVisible(false); this.windLabel.setVisible(false); }
+    if (!v) { this.gfxWind.clear(); this.hideWindsock(); }
     for (let i = 0; i < this.plateBack.length; i++) {
       this.plateBack[i].setVisible(v);
       this.plateFront[i].setVisible(v);
@@ -593,10 +597,9 @@ export class GameScene extends Phaser.Scene {
     g.clear();
     const wind = this.round.wind;
     const tiers = this.content.render?.windDisplay?.tiers;
-    // 무풍 또는 티어 미정 → 그림·라벨·바탕 모두 숨김(직전 강풍 그림 잔존 방지)
+    // 무풍 또는 티어 미정 → 그림·라벨·바탕·그림자 모두 숨김(직전 강풍 그림 잔존 방지)
     if (wind === 0 || !tiers || tiers.length !== 3) {
-      this.windImage.setVisible(false);
-      this.windLabel.setVisible(false);
+      this.hideWindsock();
       return;
     }
     // 세기 선택: host tiers를 그대로 읽음(밸런스 불변). 방향: 음수=left, 양수=right.
@@ -607,11 +610,32 @@ export class GameScene extends Phaser.Scene {
     const a = WINDSOCK[`windsock_${strength}_${direction}`];
 
     // 바람자루 배치: 방향별 피벗 origin + 128world + 공통 밑동 앵커. tier.scale 미적용·flipX 금지(좌향은 이미 반전본).
-    this.windImage.setTexture(`windsock_${strength}_${direction}`).setFlipX(false)
-      .setOrigin(a.pivotPx[0] / a.framePx[0], a.pivotPx[1] / a.framePx[1])
+    const id = `windsock_${strength}_${direction}`;
+    const ox = a.pivotPx[0] / a.framePx[0];
+    const oy = a.pivotPx[1] / a.framePx[1];
+    // 그림자: 같은 그림을 밑동 피벗 기준 겹치고 살짝 오프셋 → 밝은 배경에서 실루엣 분리
+    this.windShadow.setTexture(id).setFlipX(false)
+      .setOrigin(ox, oy)
+      .setDisplaySize(a.frameWorld[0], a.frameWorld[1])
+      .setPosition(a.anchorWorld[0] + 5, a.anchorWorld[1] + 6)
+      .setVisible(true);
+    this.windImage.setTexture(id).setFlipX(false)
+      .setOrigin(ox, oy)
       .setDisplaySize(a.frameWorld[0], a.frameWorld[1])
       .setPosition(a.anchorWorld[0], a.anchorWorld[1])
       .setVisible(true);
+
+    // 미세 흔들림: 밑동 피벗 기준 ±~2.3° 사인 왕복(렌더 전용, 세기는 그림 각도로 이미 표현). Reduce Motion 제외.
+    this.windSway?.stop();
+    this.windShadow.setRotation(0);
+    this.windImage.setRotation(0);
+    if (!this.reduceMotion) {
+      this.windSway = this.tweens.add({
+        targets: [this.windImage, this.windShadow],
+        rotation: { from: -0.04, to: 0.04 },
+        duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.InOut',
+      });
+    }
 
     // 라벨 + 작은 크림 바탕(그림 왼쪽아래, HUD 라운드/점수·중앙 접시 비가림)
     g.fillStyle(toInt(COLOR.cream), 1);
@@ -619,6 +643,15 @@ export class GameScene extends Phaser.Scene {
     g.lineStyle(2, toInt(COLOR.outline), 0.9);
     g.strokeRoundedRect(392, 250, 128, 32, 16);
     this.windLabel.setText(tiers[idx].label).setPosition(456, 266).setVisible(true);
+  }
+
+  // 바람자루 전체 숨김 + 흔들림 정지/회전 초기화(무풍·연출 중·메뉴 복귀 공통)
+  private hideWindsock() {
+    this.windSway?.stop();
+    this.windSway = undefined;
+    this.windShadow.setRotation(0).setVisible(false);
+    this.windImage.setRotation(0).setVisible(false);
+    this.windLabel.setVisible(false);
   }
 
   private softShadow(x: number, y: number, w: number) {
@@ -802,28 +835,32 @@ export class GameScene extends Phaser.Scene {
     g.clear();
     if (velocity.x === 0 && velocity.y === 0) return;
     const res = simulateThrow(this.content, this.round, velocity, t0, this.mods);
-    // 발사 '방향'만 짧게: 궤적 앞부분을 누적 길이 cap까지만 그린다(착지 위치 비노출 → 조준 난이도 유지).
-    // 초록 필드에 묻히지 않게 어두운 외곽선 + 밝은 크림 코어(고대비). 약한 파워는 코랄로 경고.
-    const cfg = this.content.render?.aimPreview;
-    const lengthWorld = cfg?.lengthWorld ?? 230;
-    const stepEvery = cfg?.stepEvery ?? 3;
+    // 궤적선: 착지까지 전체를 '살짝 투명한 선'으로(점선 아님). 어두운 외곽선 + 밝은 코어 2겹(고대비).
+    // 약한 파워는 코어를 코랄로 경고.
     const outline = toInt(COLOR.outline);
     const core = power01 > 0.2 ? toInt(COLOR.cream) : toInt(COLOR.coral);
     const pts = res.points;
-    let acc = 0;
-    for (let i = stepEvery; i < pts.length; i += stepEvery) {
-      const prev = pts[i - stepEvery];
-      const pt = pts[i];
-      acc += Math.hypot(pt.x - prev.x, pt.y - prev.y);
-      if (acc > lengthWorld) break;
-      const frac = acc / lengthWorld;        // 0(발사대) → 1(가이드 끝)
-      const a = 0.9 * (1 - frac * 0.72);     // 끝으로 갈수록 옅게(혜성 꼬리처럼 사라짐)
-      const r = 6.2 * (1 - frac * 0.48);     // 끝으로 갈수록 작게
-      g.fillStyle(outline, Math.min(1, a + 0.12));
-      g.fillCircle(pt.x, pt.y, r + 2.4);
-      g.fillStyle(core, a);
-      g.fillCircle(pt.x, pt.y, r);
+    if (pts.length >= 2) {
+      const stroke = (w: number, col: number, alpha: number) => {
+        g.lineStyle(w, col, alpha);
+        g.beginPath();
+        g.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+        g.strokePath();
+      };
+      stroke(9, outline, 0.3);  // 외곽(어두움, 반투명)
+      stroke(4.5, core, 0.62);  // 코어(밝음, 반투명)
     }
+    // 예측 착지 마커: 명중=옥색 / 퍼펙트=노랑 / 빗나감=코랄. 크림 링으로 배경과 분리.
+    const lp = res.landing.point;
+    const hit = res.landing.kind === 'hit';
+    const mkCol = hit ? (res.landing.perfect ? toInt(COLOR.yellow) : toInt(COLOR.jade)) : toInt(COLOR.coral);
+    g.lineStyle(5, toInt(COLOR.cream), 0.95);
+    g.strokeCircle(lp.x, lp.y, 17);
+    g.lineStyle(3, mkCol, 1);
+    g.strokeCircle(lp.x, lp.y, 17);
+    g.fillStyle(mkCol, 0.9);
+    g.fillCircle(lp.x, lp.y, 5);
   }
 
   private commitThrow(velocity: Vec2) {

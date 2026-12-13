@@ -48,12 +48,7 @@ export const ContentSchema = z.object({
     }).optional(),
     // 착지 시 초밥을 '접시폭 × 이 비율'에 맞게 줄여 접시에 담기게(작게만, 키우지 않음).
     landedFitRatio: z.number().positive().optional(),
-    // 조준 예고선: 발사 '방향'만 짧게 보여준다(착지 위치 비노출 → 난이도 유지).
-    aimPreview: z.object({
-      lengthWorld: z.number().positive(),  // 가이드 길이(월드 px). 궤적 앞부분만.
-      stepEvery: z.number().int().positive(), // 샘플 간격(촘촘함)
-    }).optional(),
-    // 바람 세기 표시(간이): |wind| 구간별 라벨·아이콘 배율. 정식 아트 도착 전 임시.
+    // 바람 세기 표시: |wind| 구간별 라벨. 윈드삭(FOOD-A003) 세기 그림 선택에도 사용.
     windDisplay: z.object({
       tiers: z.array(z.object({
         maxAbs: z.number().positive(), // 이 값 이하면 이 등급
