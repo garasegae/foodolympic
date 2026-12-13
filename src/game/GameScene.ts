@@ -559,6 +559,22 @@ export class GameScene extends Phaser.Scene {
     this.hudBest.setText(`BEST ${this.best}`);
     this.hudSushi.setText(this.selected ? `남은 초밥 ${this.sushiLeftInRound}개` : '');
     this.hudTitle.setVisible(this.phase !== 'select');
+    // 패널 밖·서로 겹침 방지: 내용/점수/모드가 길어도 폭 예산 안에 들도록 자동 축소.
+    // 상단줄 x72~560(제목 좌 / 점수 우), 하단줄 x72~560(라운드 좌 / BEST 우), 우측 일시정지 x608~.
+    this.fitText(this.hudTitle, 240, 36);
+    this.fitText(this.hudScore, 200, 34);
+    this.fitText(this.hudRound, 320, 26);
+    this.fitText(this.hudBest, 150, 24);
+  }
+
+  // 텍스트가 maxWidth(월드px)를 넘으면 기준 폰트에서 1px씩 줄여 맞춘다(최소 16px). 렌더 전용.
+  private fitText(obj: Phaser.GameObjects.Text, maxWidth: number, basePx: number): void {
+    let size = basePx;
+    obj.setFontSize(size);
+    while (obj.width > maxWidth && size > 16) {
+      size -= 1;
+      obj.setFontSize(size);
+    }
   }
 
   // ---- 입력 ----
