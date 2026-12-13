@@ -50,6 +50,8 @@ export const ContentSchema = z.object({
     landedFitRatio: z.number().positive().optional(),
     // 바람 세기 표시: |wind| 구간별 라벨. 윈드삭(FOOD-A003) 세기 그림 선택에도 사용.
     windDisplay: z.object({
+      // 깃대 밑동 월드 좌표 [x,y](배치 SSOT). 없으면 에셋 기본 앵커 사용. 라벨 칩은 이 기준 상대 배치.
+      anchor: z.array(z.number()).length(2).optional(),
       tiers: z.array(z.object({
         maxAbs: z.number().positive(), // 이 값 이하면 이 등급
         label: z.string(),             // 세기 라벨(약/보통/강 등)

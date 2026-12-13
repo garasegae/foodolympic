@@ -42,6 +42,7 @@
     },
     "landedFitRatio": 0.72,
     "windDisplay": {
+      "anchor": [608, 800],
       "tiers": [
         { "maxAbs": 270, "label": "약한 바람", "scale": 0.8 },
         { "maxAbs": 330, "label": "바람", "scale": 1.05 },

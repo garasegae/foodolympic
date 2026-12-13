@@ -609,20 +609,24 @@ export class GameScene extends Phaser.Scene {
     const direction = wind < 0 ? 'left' : 'right';
     const a = WINDSOCK[`windsock_${strength}_${direction}`];
 
-    // 바람자루 배치: 방향별 피벗 origin + 128world + 공통 밑동 앵커. tier.scale 미적용·flipX 금지(좌향은 이미 반전본).
+    // 바람자루 배치: 방향별 피벗 origin + 128world + 밑동 앵커. 앵커는 content SSOT 우선(없으면 에셋 기본).
+    // tier.scale 미적용·flipX 금지(좌향은 이미 반전본).
     const id = `windsock_${strength}_${direction}`;
     const ox = a.pivotPx[0] / a.framePx[0];
     const oy = a.pivotPx[1] / a.framePx[1];
+    const cfgAnchor = this.content.render?.windDisplay?.anchor;
+    const ax = cfgAnchor ? cfgAnchor[0] : a.anchorWorld[0];
+    const ay = cfgAnchor ? cfgAnchor[1] : a.anchorWorld[1];
     // 그림자: 같은 그림을 밑동 피벗 기준 겹치고 살짝 오프셋 → 밝은 배경에서 실루엣 분리
     this.windShadow.setTexture(id).setFlipX(false)
       .setOrigin(ox, oy)
       .setDisplaySize(a.frameWorld[0], a.frameWorld[1])
-      .setPosition(a.anchorWorld[0] + 5, a.anchorWorld[1] + 6)
+      .setPosition(ax + 5, ay + 6)
       .setVisible(true);
     this.windImage.setTexture(id).setFlipX(false)
       .setOrigin(ox, oy)
       .setDisplaySize(a.frameWorld[0], a.frameWorld[1])
-      .setPosition(a.anchorWorld[0], a.anchorWorld[1])
+      .setPosition(ax, ay)
       .setVisible(true);
 
     // 미세 흔들림: 밑동 피벗 기준 ±~2.3° 사인 왕복(렌더 전용, 세기는 그림 각도로 이미 표현). Reduce Motion 제외.
@@ -637,12 +641,19 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
-    // 라벨 + 작은 크림 바탕(그림 왼쪽아래, HUD 라운드/점수·중앙 접시 비가림)
+    // 라벨 + 작은 크림 바탕(깃대 밑동 바로 아래, 화면 안쪽으로 클램프). ×N 배지와 동일 언어.
+    this.windLabel.setText(tiers[idx].label);
+    const chipW = Math.ceil(this.windLabel.width) + 28;
+    const chipH = 32;
+    let cx = ax;
+    const cy = ay + 30 + chipH / 2;
+    const half = chipW / 2;
+    cx = Math.max(24 + half, Math.min(this.content.world.width - 24 - half, cx)); // 화면 밖/겹침 방지
     g.fillStyle(toInt(COLOR.cream), 1);
-    g.fillRoundedRect(392, 250, 128, 32, 16);
+    g.fillRoundedRect(cx - half, cy - chipH / 2, chipW, chipH, 16);
     g.lineStyle(2, toInt(COLOR.outline), 0.9);
-    g.strokeRoundedRect(392, 250, 128, 32, 16);
-    this.windLabel.setText(tiers[idx].label).setPosition(456, 266).setVisible(true);
+    g.strokeRoundedRect(cx - half, cy - chipH / 2, chipW, chipH, 16);
+    this.windLabel.setPosition(cx, cy).setVisible(true);
   }
 
   // 바람자루 전체 숨김 + 흔들림 정지/회전 초기화(무풍·연출 중·메뉴 복귀 공통)
