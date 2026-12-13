@@ -167,3 +167,23 @@
   - 종료화면 **금메달 이미지** 렌더 확인(별·옥색 리본).
   - 임시 씬 노출(`window.__game`)은 검증 후 제거(`src/`에 잔존 0).
 - **다음:** 마스터 확인 후 푸시 + 아티팩트 게시(외부 액션). **워홀 회신**(이슈 #3 유지): 포즈 발위치·최대/좌우 조준 고무줄 접속·착지 접시3종·메달 가독성·발사음 의견. 전체 A002(핫도그/마카롱 동작·장애물·은/동·관중·토글아이콘·나머지 SFX)는 계속 대기.
+
+## 2026-12-13 (15) — 워홀 FOOD-A002 전체본(A–H) 통합
+- **무엇:** 마스터 지시("전체 진행해"). 워홀 PR #6(FOOD-A002 전체본) 게임 통합. 저위험→고위험 순(A→H), 전부 **렌더 전용·엔진/결정론 불변**.
+- **반입:** `art/_inbox/FOOD-A002-FULL-R1-20261213/`(런타임 PNG 46·OGG/MP3 10큐·assets/motion/audio.json·INTEGRATION·HANDOFF). 대용량 리뷰 미디어/WAV 마스터/source 시트는 선례대로 제외. `art.ts`에서 glob 등록(ART 병합·TEX ~35키·AUDIO 10큐·`AUDIO_MIX`), `motion.json`→`MOTION` SSOT 노출(타이밍·마스크 폴리곤).
+- **A 3선수 던지기 포즈:** `setAthletePose`가 이미 범용 → preload에 핫도그/마카롱 aim/release 추가로 완료. idle/aim/release 3선수 전부 전환.
+- **B 금/은/동 메달:** 종료화면 `drawMedalBadge`를 `medal_${tier}` 이미지로 일반화(3x를 128world). 원화 미보유 시 도형 폴백.
+- **C 장애물 스프라이트:** 임시 갈색 원 → 캐릭터 원화(obstacle_01/02). 라운드별 풀 재구성, 변형은 **초기 좌표+인덱스로 결정(엔진 RNG 불소비)**. 바디지름=2·o.r로 스케일, **충돌 반지름 o.r 불변**. 접촉 그림자 추가.
+- **D 토글 아이콘:** 소리/햅틱 칩에 `icon_{sound,haptic}_{on,off}` 아이콘. 켬/끔은 **대각선(색 의존 금지)**, 라벨 유지, **히트 타깃=zone(≥44px, 아이콘 아님)**. 아이콘 미보유 시 텍스트 폴백.
+- **E 표정 시스템:** `setAthletePose`에 happy/sad/focus(전신 교체) 추가. 명중→happy(800ms)/빗나감·장애물→sad(650ms)→idle. **generation token(`athleteGen`)으로 전환마다 이전 idle복귀 예약 무효화**(스테일 타이머 방지). focus는 미사용(aim이 이미 포함, 납품 지침 준수).
+- **F 관중+clean배경+난간:** `bg_clean` 베이스 + 좌우 관중(앵커 116/604,356, depth2, idle/cheer/boo) + **난간 전경(clean 복제를 railClipPolygons GeometryMask로 잘라 depth3)** → 관중이 난간 뒤로. 명중→cheer/빗나감→boo, returnIdleMs 900, maxActiveReaction 1(토큰 보호), 라운드 전환 리셋. 원화 미보유 시 **구 배경+관중없음 폴백**(혼합 금지).
+- **G FX:** **PERFECT 워드마크**(fx_perfect, scaleKeyframes 0.78→1.06→1, fadeStart360, durationMs520, **동시 1개**, 안전영역 클램프) + **spark 3종 풀**(count8·spread68·420ms, 별 도형 대체). 콤보는 기존 Jua 숫자 유지(신규 점수 비래스터).
+- **H 오디오 10큐:** audio.json SSOT에서 전 큐 OGG/MP3 자동 디코드. crowd_cheer/boo를 `fireCrowd`로 재생(**재트리거 쿨다운 450ms·동시 1개**, masterGain 0.9 = AUDIO_MIX). 퍼펙트는 perfect+cheer, 일반 land 중첩 지양.
+- **Reduce Motion:** `prefers-reduced-motion` 감지 → 관중 정적·PERFECT 바운스 없이 150ms 페이드·spark ≤3 정적·선수 상태교체만. 엔진 불변.
+- **검증:** tsc 0 / vitest **22**(결정론 불변 — 엔진 무수정) / build OK(46 A002 에셋 번들) / 실기(Playwright, 콘솔 에러 0):
+  - 3선수 idle/aim/release/happy/sad 전신 교체 키 확인. 관중 2측 생성. 장애물 라운드(3·5)에 스프라이트 2개.
+  - 실발사 퍼펙트 → 선수 happy + 관중 양측 cheer + **PERFECT 워드마크** 렌더 확인(육안).
+  - 금/은/동 메달 이미지 종료화면 렌더. 장애물 캐릭터(가지·토마토) 렌더. Reduce Motion 정적 렌더.
+  - 임시 씬 노출(`window.__game`)은 검증 후 제거(`src/`에 잔존 0).
+- **데인 것:** `tweens.add`에 `alpha:0, delay:360`을 주자 지연 중 오브젝트가 **렌더 안 됨**(alpha=1·visible=true인데도). scale 트윈/정적 이미지는 정상. → `delayedCall`로 지연 없는 페이드 시작으로 우회. `lessons-learned` 기록.
+- **다음:** 커밋·푸시 → 아티팩트 갱신 → 워홀 PR #6 회신(`design/food-a002-full-response.md`). 이슈 #3은 **마스터 실플레이 승인 전까지 열림 유지**.

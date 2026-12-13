@@ -20,6 +20,12 @@ export interface AudioConfig {
   haptics?: Record<string, number | number[]>;
 }
 
+// 믹싱 파라미터(SSOT: audio.json). 마스터 게인·관중 재트리거 쿨다운.
+export interface MixConfig {
+  masterGain?: number;
+  crowdRetriggerCooldownMs?: number;
+}
+
 const SOUND_KEY = 'foodolympic.sound.v1';
 const HAPTICS_KEY = 'foodolympic.haptics.v1';
 
@@ -40,13 +46,18 @@ export class FeedbackBus {
   private readonly sampleSources: SampleSources;
   private readonly samples: Record<string, AudioBuffer> = {};
   private samplesRequested = false;
+  private readonly masterGain: number;
+  private readonly crowdCooldownS: number;
+  private lastCrowdS = -1; // 마지막 관중 큐 재생 시각(초). 재트리거 쿨다운용.
 
-  constructor(cfg?: AudioConfig, sampleSources?: SampleSources) {
+  constructor(cfg?: AudioConfig, sampleSources?: SampleSources, mix?: MixConfig) {
     this.cues = cfg?.cues ?? {};
     this.patterns = cfg?.haptics ?? {};
     this.sampleSources = sampleSources ?? {};
     this.soundOn = readPref(SOUND_KEY);
     this.hapticsOn = readPref(HAPTICS_KEY);
+    this.masterGain = mix?.masterGain ?? 0.9;
+    this.crowdCooldownS = (mix?.crowdRetriggerCooldownMs ?? 450) / 1000;
   }
 
   // 사용자 제스처 시점에 호출(브라우저 오디오 정책). 여러 번 호출해도 안전.
@@ -57,7 +68,7 @@ export class FeedbackBus {
     try {
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.9;
+      this.master.gain.value = this.masterGain;
       this.master.connect(this.ctx.destination);
       void this.loadSamples();
     } catch { this.ctx = undefined; }
@@ -88,6 +99,15 @@ export class FeedbackBus {
   fire(name: string): void {
     this.playCue(name);
     this.vibrate(name);
+  }
+
+  // 관중 큐(cheer/boo): 동시 1개 + 재트리거 쿨다운(연타 시 중첩/과점유 방지). 햅틱 없음.
+  fireCrowd(name: string): void {
+    if (!this.soundOn) return;
+    const now = this.ctx?.currentTime ?? 0;
+    if (this.ctx && this.lastCrowdS >= 0 && now - this.lastCrowdS < this.crowdCooldownS) return;
+    this.lastCrowdS = now;
+    this.playCue(name);
   }
 
   private playCue(name: string): void {

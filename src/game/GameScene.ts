@@ -8,7 +8,7 @@ import {
 } from '../engine/characters';
 import { PAL, plateColor } from './palette';
 import { medalFor, pointsToNextMedal, type MedalTier } from '../engine/medal';
-import { ART, AUDIO, COLOR, FONT, TEX, originOf, plateScale, toInt } from './art';
+import { ART, AUDIO, AUDIO_MIX, COLOR, FONT, MOTION, TEX, originOf, plateScale, toInt } from './art';
 import { FeedbackBus, type AudioConfig } from './audio';
 import rawContent from '../content/sushi-toss.json';
 import rawChars from '../content/characters.json';
@@ -19,6 +19,8 @@ const DAILY_KEY = 'foodolympic.daily.v1'; // 날짜별 최고기록 { "YYYYMMDD"
 
 type Phase = 'select' | 'aiming' | 'flying' | 'resolved' | 'paused' | 'done';
 type Mode = 'normal' | 'daily';
+// 선수 전신 교체 상태(포즈+표정). 전부 whole-body 교체, 기존 얼굴 위 오버레이 금지.
+type AthletePose = 'idle' | 'aim' | 'release' | 'focus' | 'happy' | 'sad';
 
 // depth 순서(납품 가이드 기준): 배경0 · 그림자10 · 접시20 · 발사대25 · 고무줄26
 // 선수30 · 장애물35 · 초밥40 · 접시앞테두리42 · 조준45 · 배지60 · 바람70 · HUD90/100
@@ -37,7 +39,7 @@ export class GameScene extends Phaser.Scene {
 
   private sushiImg!: Phaser.GameObjects.Image;
   private athleteImg?: Phaser.GameObjects.Image;
-  private athletePose: 'idle' | 'aim' | 'release' = 'idle';
+  private athleteGen = 0; // 포즈 전환 토큰 — idle 복귀 예약의 스테일 방지(전환마다 ++)
 
   private plateBack: Phaser.GameObjects.Image[] = [];
   private plateFront: Phaser.GameObjects.Image[] = [];
@@ -46,7 +48,15 @@ export class GameScene extends Phaser.Scene {
 
   private gfxShadow!: Phaser.GameObjects.Graphics;
   private gfxBand!: Phaser.GameObjects.Graphics;
-  private gfxDynamic!: Phaser.GameObjects.Graphics; // 장애물(임시 도형)
+  private gfxDynamic!: Phaser.GameObjects.Graphics; // 장애물 폴백(원화 미보유 시 도형)
+  private obstacleImgs: Phaser.GameObjects.Image[] = []; // 장애물 스프라이트 풀(라운드별 재구성)
+
+  // 관중 레이어(clean 배경 + 좌우 관중 + 난간 전경 마스크). 원화 미보유 시 미생성(폴백).
+  private crowdSides: { img: Phaser.GameObjects.Image; anchor: Vec2; side: 'left' | 'right' }[] = [];
+  private crowdGen = 0; // 관중 반응 토큰(스테일 복귀 방지)
+  private crowdReturnTimer?: Phaser.Time.TimerEvent;
+  private reduceMotion = false; // prefers-reduced-motion: 관중/FX 정적 처리
+  private perfectFx?: Phaser.GameObjects.Image; // PERFECT 워드마크(동시 1개)
   private gfxBadge!: Phaser.GameObjects.Graphics;
   private gfxAim!: Phaser.GameObjects.Graphics;
 
@@ -109,7 +119,7 @@ export class GameScene extends Phaser.Scene {
     this.chars = validateCharacters(rawChars);
     this.best = this.readBest();
     this.seed = (Date.now() & 0xffffffff) >>> 0; // 세션 시드(렌더 입력 — 엔진 밖)
-    this.fb = new FeedbackBus(this.content.audio as AudioConfig | undefined, AUDIO);
+    this.fb = new FeedbackBus(this.content.audio as AudioConfig | undefined, AUDIO, AUDIO_MIX);
   }
 
   preload() {
@@ -125,7 +135,19 @@ export class GameScene extends Phaser.Scene {
         if (TEX[key]) this.load.image(key, TEX[key]);
       }
     }
-    if (TEX.medal_gold) this.load.image('medal_gold', TEX.medal_gold);
+    // ---- FOOD-A002 전체본 PNG(보유분만 로드) ----
+    const a2keys: string[] = [
+      'medal_gold', 'medal_silver', 'medal_bronze',
+      'obstacle_01', 'obstacle_02', 'bg_clean',
+      'crowd_left_idle', 'crowd_left_cheer', 'crowd_left_boo',
+      'crowd_right_idle', 'crowd_right_cheer', 'crowd_right_boo',
+      'fx_perfect', 'fx_spark_01', 'fx_spark_02', 'fx_spark_03',
+      'icon_sound_on', 'icon_sound_off', 'icon_haptic_on', 'icon_haptic_off',
+    ];
+    for (const c of this.chars.roster) {
+      for (const f of ['focus', 'happy', 'sad']) a2keys.push(`char_${c.id}_face_${f}`);
+    }
+    for (const k of a2keys) { if (TEX[k]) this.load.image(k, TEX[k]); }
     for (const m of [1, 2, 3]) {
       const a = ART[`plate_x${m}`];
       this.load.image(`plate_x${m}`, TEX[`plate_x${m}`]);
@@ -138,9 +160,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
-    const { width, height } = this.content.world;
+    const { width } = this.content.world;
 
-    this.add.image(0, 0, 'bg').setOrigin(0, 0).setDisplaySize(width, height).setDepth(D.bg);
+    this.buildBackground();
 
     this.gfxShadow = this.add.graphics().setDepth(D.shadow);
     this.gfxBand = this.add.graphics().setDepth(D.band);
@@ -188,6 +210,91 @@ export class GameScene extends Phaser.Scene {
     this.showCharacterSelect();
   }
 
+  // 배경 레이어 구성. 관중 원화 보유 시 clean 배경+관중+난간 전경, 미보유 시 기존 배경(관중 없음).
+  // 절대 '기존 배경 + 신규 관중 얼굴' 혼합 금지(oldBackgroundFallback 규칙).
+  private buildBackground() {
+    const { width, height } = this.content.world;
+    this.reduceMotion = typeof window !== 'undefined' && !!window.matchMedia
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const hasCrowd = this.textures.exists('bg_clean')
+      && this.textures.exists('crowd_left_idle') && this.textures.exists('crowd_right_idle');
+    if (!hasCrowd) {
+      this.add.image(0, 0, 'bg').setOrigin(0, 0).setDisplaySize(width, height).setDepth(D.bg);
+      return;
+    }
+    // clean 배경(관중 레이어 베이스)
+    this.add.image(0, 0, 'bg_clean').setOrigin(0, 0).setDisplaySize(width, height).setDepth(D.bg);
+    // 좌우 관중(선수/접시 뒤, depth2)
+    for (const side of ['left', 'right'] as const) {
+      const [ax, ay] = MOTION.crowd.sides[side].anchorWorld;
+      const img = this.add.image(0, 0, `crowd_${side}_idle`).setDepth(MOTION.crowd.depth);
+      this.placeArt(img, `crowd_${side}_idle`, ax, ay);
+      this.crowdSides.push({ img, anchor: { x: ax, y: ay }, side });
+    }
+    // 난간 전경: 같은 clean 배경 복제를 railClipPolygons(월드 폴리곤)로 잘라 관중 위(depth3) → 관중이 난간 뒤로.
+    const rail = this.add.image(0, 0, 'bg_clean').setOrigin(0, 0)
+      .setDisplaySize(width, height).setDepth(MOTION.crowd.railForegroundDepth);
+    const gm = this.make.graphics({}, false);
+    gm.fillStyle(0xffffff, 1);
+    for (const poly of MOTION.crowd.railClipPolygons) {
+      gm.beginPath();
+      gm.moveTo(poly[0][0], poly[0][1]);
+      for (let i = 1; i < poly.length; i++) gm.lineTo(poly[i][0], poly[i][1]);
+      gm.closePath();
+      gm.fillPath();
+    }
+    rail.setMask(gm.createGeometryMask());
+    this.crowdIdle(); // idle 텍스처 + 바브(리듀스모션이면 정지)
+  }
+
+  // 관중 idle 복귀: 반응 트윈/타이머 종료, 정확한 등록 앵커 복원, idle 텍스처 + 미세 바브.
+  private crowdIdle() {
+    if (this.crowdReturnTimer) { this.crowdReturnTimer.remove(); this.crowdReturnTimer = undefined; }
+    for (const c of this.crowdSides) {
+      this.tweens.killTweensOf(c.img);
+      c.img.setPosition(c.anchor.x, c.anchor.y);
+      c.img.setTexture(`crowd_${c.side}_idle`);
+      if (!this.reduceMotion) {
+        this.tweens.add({
+          targets: c.img, y: c.anchor.y - MOTION.crowd.idleMotion.translateYWorld,
+          duration: MOTION.crowd.idleMotion.periodMs / 2, yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
+        });
+      }
+    }
+  }
+
+  // 관중 반응: 명중/퍼펙트→cheer, 빗나감/장애물→boo. returnIdleMs 뒤 idle 복귀(최대 1반응·토큰 보호).
+  private crowdReact(kind: 'cheer' | 'boo') {
+    this.fb.fireCrowd(`crowd_${kind}`); // 관중 함성(쿨다운·동시1). 관중 레이어 미보유여도 음향은 재생.
+    if (this.crowdSides.length === 0) return;
+    this.crowdGen++;
+    const gen = this.crowdGen;
+    if (this.crowdReturnTimer) { this.crowdReturnTimer.remove(); this.crowdReturnTimer = undefined; }
+    for (const c of this.crowdSides) {
+      this.tweens.killTweensOf(c.img);
+      c.img.setPosition(c.anchor.x, c.anchor.y); // 교체 전 등록 앵커 복원
+      c.img.setTexture(`crowd_${c.side}_${kind}`);
+      if (!this.reduceMotion) {
+        if (kind === 'cheer') {
+          this.tweens.add({
+            targets: c.img, y: c.anchor.y - MOTION.crowd.cheerMotion.translateYWorld,
+            duration: MOTION.crowd.cheerMotion.durationMs, yoyo: true,
+            repeat: MOTION.crowd.cheerMotion.repeat, ease: 'Sine.easeInOut',
+          });
+        } else {
+          this.tweens.add({
+            targets: c.img, x: c.anchor.x + MOTION.crowd.booMotion.translateXWorld,
+            duration: MOTION.crowd.booMotion.durationMs, yoyo: true,
+            repeat: MOTION.crowd.booMotion.repeat, ease: 'Sine.easeInOut',
+          });
+        }
+      }
+    }
+    this.crowdReturnTimer = this.time.delayedCall(MOTION.crowd.returnIdleMs, () => {
+      if (this.crowdGen === gen) this.crowdIdle();
+    });
+  }
+
   // 아트 등록: origin = pivot/frame, 표시크기 = frameWorld(균등 스케일).
   private placeArt(img: Phaser.GameObjects.Image, key: string, x: number, y: number,
     frameWorld?: [number, number]): Phaser.GameObjects.Image {
@@ -222,8 +329,8 @@ export class GameScene extends Phaser.Scene {
     this.selectObjects = [title];
 
     // 설정 토글(소리/진동) — 임시 텍스트 칩. 전용 아이콘은 워홀 2차 발주 대상.
-    this.addToggleChip(width - 116, 72, '소리', () => this.fb.isSoundOn(), () => this.fb.toggleSound());
-    this.addToggleChip(width - 116 - 176, 72, '진동', () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics());
+    this.addToggleChip(width - 116, 72, '소리', 'icon_sound', () => this.fb.isSoundOn(), () => this.fb.toggleSound());
+    this.addToggleChip(width - 116 - 176, 72, '진동', 'icon_haptic', () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics());
 
     // 모드 전환(일반 / 오늘의 도전). 오늘의 도전은 날짜 시드 고정 + 당일 최고기록.
     this.addModeChip();
@@ -278,23 +385,35 @@ export class GameScene extends Phaser.Scene {
   }
 
   // 설정 칩(소리/진동). ON=진하게, OFF=흐리게. bucket으로 수명 관리.
-  private addToggleChip(cx: number, cy: number, name: string, stateOn: () => boolean, toggle: () => void,
+  // 토글 칩. iconBase(sound/haptic) 아이콘 보유 시 아이콘으로 상태 표시(켬/끔=대각선, 색 의존 금지).
+  // 아이콘은 히트 타깃이 아니다 — zone(≥44px)이 입력을 받고, 라벨은 접근성 유지로 항상 표시.
+  private addToggleChip(cx: number, cy: number, name: string, iconBase: string,
+    stateOn: () => boolean, toggle: () => void,
     bucket: Phaser.GameObjects.GameObject[] = this.selectObjects, depthBase: number = D.hudPanel) {
     const w = 160, h = 58;
     const bg = this.add.nineslice(cx, cy, 'panel', undefined, w, h, 48, 48, 48, 48).setDepth(depthBase);
-    const txt = this.add.text(cx, cy, '', { fontFamily: FONT, fontSize: '25px', color: COLOR.text })
-      .setOrigin(0.5).setDepth(depthBase + 1);
+    const hasIcon = !!TEX[`${iconBase}_on`] && this.textures.exists(`${iconBase}_on`);
+    const iv = MOTION.toggles.worldIconViewport; // [48,48]
+    const icon = hasIcon
+      ? this.add.image(cx - 46, cy, `${iconBase}_on`).setDisplaySize(iv[0] * 0.9, iv[1] * 0.9).setDepth(depthBase + 1)
+      : undefined;
+    const txt = this.add.text(icon ? cx - 16 : cx, cy, '', { fontFamily: FONT, fontSize: '25px', color: COLOR.text })
+      .setOrigin(icon ? 0 : 0.5, 0.5).setDepth(depthBase + 1);
     const paint = () => {
       const on = stateOn();
-      txt.setText(`${name} ${on ? '켬' : '끔'}`);
+      // 아이콘이 상태(켬/끔)를 전달하므로 라벨은 이름만. 아이콘이 없으면 텍스트로 상태 표기(폴백).
+      txt.setText(icon ? name : `${name} ${on ? '켬' : '끔'}`);
       txt.setColor(on ? COLOR.text : COLOR.outline);
-      bg.setAlpha(on ? 1 : 0.55);
+      if (icon) icon.setTexture(`${iconBase}_${on ? 'on' : 'off'}`);
+      bg.setAlpha(on ? 1 : 0.7);
     };
     paint();
-    const zone = this.add.zone(cx, cy, w, h).setInteractive();
+    const zone = this.add.zone(cx, cy, w, h).setInteractive(); // 히트 타깃(≥44 CSS px)
     zone.setData('ui', true);
     zone.on('pointerdown', () => { this.fb.unlock(); toggle(); paint(); });
-    bucket.push(bg, txt, zone);
+    bucket.push(bg, zone);
+    if (icon) bucket.push(icon);
+    bucket.push(txt);
   }
 
   // 모드 전환 칩(일반 ↔ 오늘의 도전). 오늘의 도전이면 당일 최고기록을 함께 표시.
@@ -372,10 +491,27 @@ export class GameScene extends Phaser.Scene {
     this.currentRound = index;
     this.round = generateRound(this.content, this.seed, index);
     this.sushiLeftInRound = this.content.rounds.sushiPerRound;
+    this.rebuildObstacles();
+    this.crowdIdle(); // 라운드 전환 시 관중 반응 리셋
     this.placeSushiAtLauncher();
     this.phase = 'aiming';
     this.refreshHud();
     if (index === 0) this.maybeShowOnboard();
+  }
+
+  // 장애물 스프라이트 풀을 라운드 장애물 수에 맞춘다. 변형(01/02)은 위치로 결정(엔진 RNG 불소비).
+  private rebuildObstacles() {
+    const have = this.textures.exists('obstacle_01');
+    for (const img of this.obstacleImgs) img.destroy();
+    this.obstacleImgs = [];
+    if (!have) return; // 원화 미보유 → drawDynamic 폴백 도형 사용
+    this.round.obstacles.forEach((o, i) => {
+      // 결정론적 변형 선택: 초기 좌표+인덱스 기반(렌더 전용, 엔진 난수 미사용).
+      const variant = (Math.round(o.x + o.y) + i) % 2 === 0 ? 'obstacle_01' : 'obstacle_02';
+      const img = this.add.image(0, 0, variant).setDepth(D.obstacle);
+      img.setData('variant', variant);
+      this.obstacleImgs[i] = img;
+    });
   }
 
   // 매 프레임: 접시(이동)·장애물·바람·그림자·고무줄·배지
@@ -416,14 +552,24 @@ export class GameScene extends Phaser.Scene {
       this.softShadow(sx, this.seatedSushi.y, this.seatedSushi.w);
     }
 
-    // 장애물(임시 도형 — 후속 발주 대상)
-    for (const o of this.round.obstacles) {
+    // 장애물: 원화 스프라이트(바디센터 피벗=obstaclePos, 충돌 반지름 o.r 불변). 미보유 시 도형 폴백.
+    this.round.obstacles.forEach((o, i) => {
       const p = obstaclePos(o, t);
-      this.gfxDynamic.fillStyle(PAL.obstacle, 1);
-      this.gfxDynamic.fillCircle(p.x, p.y, o.r);
-      this.gfxDynamic.lineStyle(3, PAL.obstacleRim, 0.9);
-      this.gfxDynamic.strokeCircle(p.x, p.y, o.r);
-    }
+      const img = this.obstacleImgs[i];
+      if (img) {
+        const key = (img.getData('variant') as string) ?? 'obstacle_01';
+        const a = ART[key];
+        const body = a.visibleDiameterWorld ?? 56; // 바디 지름(월드)
+        const s = (2 * o.r) / body; // 엔진 반지름에 맞춰 바디 지름 = 2·o.r
+        this.placeArt(img, key, p.x, p.y, [a.frameWorld[0] * s, a.frameWorld[1] * s]);
+        this.softShadow(p.x, p.y + o.r * 0.8, o.r * 1.6);
+      } else {
+        this.gfxDynamic.fillStyle(PAL.obstacle, 1);
+        this.gfxDynamic.fillCircle(p.x, p.y, o.r);
+        this.gfxDynamic.lineStyle(3, PAL.obstacleRim, 0.9);
+        this.gfxDynamic.strokeCircle(p.x, p.y, o.r);
+      }
+    });
 
     // 고무줄(발사대 컵 → 초밥)
     if (this.phase === 'aiming' && this.athleteImg) {
@@ -467,23 +613,34 @@ export class GameScene extends Phaser.Scene {
     return this.content.render?.athleteWorld ?? ART.char_gimbap_idle.frameWorld[0];
   }
 
-  // 선수 포즈 교체(렌더 전용 — 엔진/결정론 무관). 포즈 미보유 선수는 idle 유지.
-  // 발 피벗·등록 배율·feet(260,1195)·frame override는 idle과 동일(납품 assets.json 기준).
-  private setAthletePose(pose: 'idle' | 'aim' | 'release'): void {
+  // 포즈/표정별 (텍스처 키, ART 키) 해석. 포즈=throw_*, 표정=face_*, idle=기본.
+  private poseKeys(id: string, pose: AthletePose): { tex: string; art: string } {
+    if (pose === 'idle') return { tex: `char_${id}`, art: `char_${id}_idle` };
+    if (pose === 'aim' || pose === 'release') return { tex: `char_${id}_${pose}`, art: `char_${id}_throw_${pose}` };
+    return { tex: `char_${id}_face_${pose}`, art: `char_${id}_face_${pose}` }; // focus/happy/sad
+  }
+
+  // 선수 전신 교체(렌더 전용 — 엔진/결정론 무관). 미보유 상태는 idle 폴백.
+  // 발 피벗·등록 배율·feet(260,1195)·frame override는 전 상태 동일(납품 assets.json 기준).
+  // 전환마다 athleteGen++ → 이전 전환이 예약한 idle 복귀 콜백을 무효화(스테일 타이머 방지).
+  private setAthletePose(pose: AthletePose): void {
     if (!this.athleteImg || !this.selected) return;
+    this.athleteGen++;
     const id = this.selected.id;
     let use = pose;
-    if (pose !== 'idle') {
-      const texKey = `char_${id}_${pose}`;
-      const artKey = `char_${id}_throw_${pose}`;
-      if (!this.textures.exists(texKey) || !ART[artKey]) use = 'idle';
-    }
-    this.athletePose = use;
-    const texKey = use === 'idle' ? `char_${id}` : `char_${id}_${use}`;
-    const artKey = use === 'idle' ? `char_${id}_idle` : `char_${id}_throw_${use}`;
+    let k = this.poseKeys(id, use);
+    if (use !== 'idle' && (!this.textures.exists(k.tex) || !ART[k.art])) { use = 'idle'; k = this.poseKeys(id, 'idle'); }
     const aw = this.athleteWorld();
-    this.athleteImg.setTexture(texKey);
-    this.placeArt(this.athleteImg, artKey, 260, 1195, [aw, aw]);
+    this.athleteImg.setTexture(k.tex);
+    this.placeArt(this.athleteImg, k.art, 260, 1195, [aw, aw]);
+  }
+
+  // 착지 반응 표정: 명중→happy(800ms)/빗나감→sad(650ms) 뒤 idle 복귀. Reduce Motion도 상태 교체만(동일).
+  private reactAthlete(expr: 'happy' | 'sad'): void {
+    this.setAthletePose(expr); // gen++ (release→idle 예약을 무효화)
+    const gen = this.athleteGen;
+    const ms = expr === 'happy' ? MOTION.athlete.happyMs : MOTION.athlete.sadMs;
+    this.time.delayedCall(ms, () => { if (this.athleteGen === gen) this.setAthletePose('idle'); });
   }
 
   private sushiBaseScale(): number {
@@ -646,9 +803,10 @@ export class GameScene extends Phaser.Scene {
     this.flightAccum = 0;
     this.trailAccum = 0;
     this.phase = 'flying';
-    // 발사 후속 포즈 → 약150ms 뒤 대기 복귀(연출 제안, 엔진 tick 불변). Reduce Motion에서도 상태 교체만.
+    // 발사 후속 포즈(release) → releaseMs 뒤 대기 복귀(연출 제안, 엔진 tick 불변). Reduce Motion도 상태 교체만.
     this.setAthletePose('release');
-    this.time.delayedCall(150, () => { if (this.athletePose === 'release') this.setAthletePose('idle'); });
+    const relGen = this.athleteGen;
+    this.time.delayedCall(MOTION.athlete.releaseMs, () => { if (this.athleteGen === relGen) this.setAthletePose('idle'); });
     // 비행 중에는 매 프레임 원근 scale을 적용하므로 발사 스쿼시 트윈은 생략(충돌 방지). 카메라 흔들림만.
     this.cameras.main.shake(70, 0.0035);
     this.fb.fire('launch');
@@ -777,14 +935,20 @@ export class GameScene extends Phaser.Scene {
       const mult = res.landing.multiplier ?? 1;
       this.cameras.main.shake(130, 0.003 + 0.0016 * mult);
       this.spawnBurst(lp.x, lp.y, plateColor(mult), 12);
-      if (res.landing.perfect) { this.spawnSparkle(lp.x, lp.y); this.fb.fire('perfect'); }
+      if (res.landing.perfect) { this.spawnPerfectFx(lp.x, lp.y); this.spawnSparkle(lp.x, lp.y); this.fb.fire('perfect'); }
       else this.fb.fire('land');
+      this.reactAthlete('happy');
+      this.crowdReact('cheer');
     } else if (res.landing.reason === 'obstacle') {
       this.cameras.main.shake(150, 0.006);
       this.spawnBurst(lp.x, lp.y, PAL.obstacleRim, 8);
       this.fb.fire('obstacle');
+      this.reactAthlete('sad');
+      this.crowdReact('boo');
     } else {
       this.fb.fire('miss');
+      this.reactAthlete('sad');
+      this.crowdReact('boo');
     }
   }
 
@@ -806,15 +970,75 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  // 스파크: 납품 fx_spark 3종(원화) 흩뿌림. 미보유 시 별 도형 폴백. Reduce Motion=정적 ≤3개.
   private spawnSparkle(x: number, y: number) {
-    for (let i = 0; i < 6; i++) {
-      const a = (Math.PI * 2 * i) / 6;
-      const s = this.add.star(x, y, 4, 4, 11, 0xffe08a).setDepth(D.popup);
-      this.tweens.add({
-        targets: s, x: x + Math.cos(a) * 46, y: y + Math.sin(a) * 46,
-        alpha: 0, angle: 140, duration: 460, ease: 'Cubic.easeOut', onComplete: () => s.destroy(),
-      });
+    if (!this.textures.exists('fx_spark_01')) {
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI * 2 * i) / 6;
+        const s = this.add.star(x, y, 4, 4, 11, 0xffe08a).setDepth(D.popup);
+        this.tweens.add({
+          targets: s, x: x + Math.cos(a) * 46, y: y + Math.sin(a) * 46,
+          alpha: 0, angle: 140, duration: 460, ease: 'Cubic.easeOut', onComplete: () => s.destroy(),
+        });
+      }
+      return;
     }
+    const sp = MOTION.spark;
+    const n = this.reduceMotion ? Math.min(3, sp.count) : sp.count;
+    for (let i = 0; i < n; i++) {
+      const key = sp.ids[i % sp.ids.length];
+      const img = this.add.image(x, y, key).setDepth(D.popup);
+      this.placeArt(img, key, x, y);
+      const a = (Math.PI * 2 * i) / n + (this.reduceMotion ? 0 : Math.random() * 0.5);
+      if (this.reduceMotion) {
+        img.setPosition(x + Math.cos(a) * sp.spreadWorld * 0.4, y + Math.sin(a) * sp.spreadWorld * 0.4);
+        this.tweens.add({ targets: img, alpha: 0, duration: 180, onComplete: () => img.destroy() });
+      } else {
+        const dist = sp.spreadWorld * (0.5 + Math.random() * 0.5);
+        this.tweens.add({
+          targets: img, x: x + Math.cos(a) * dist, y: y + Math.sin(a) * dist,
+          alpha: 0, scale: img.scaleX * 0.3, angle: 120, duration: sp.durationMs,
+          ease: 'Cubic.easeOut', onComplete: () => img.destroy(),
+        });
+      }
+    }
+  }
+
+  // PERFECT 워드마크 FX(동시 1개). 앵커=착지점+화면쪽 Y, 월드 안전영역 클램프. 동적 점수 비래스터.
+  private spawnPerfectFx(x: number, y: number) {
+    if (!this.textures.exists('fx_perfect')) return;
+    const m = MOTION.perfect;
+    const a = ART.fx_perfect;
+    if (this.perfectFx) { this.tweens.killTweensOf(this.perfectFx); this.perfectFx.destroy(); this.perfectFx = undefined; }
+    // 안전영역 [200,210,520,1040] 안으로 클램프(HUD 예산 고려), 착지점 위로 띄움.
+    const fxX = Math.min(520, Math.max(200, x));
+    const fxY = Math.min(1040, Math.max(210, y - 120));
+    const fx = this.add.image(fxX, fxY, 'fx_perfect')
+      .setDisplaySize(a.frameWorld[0], a.frameWorld[1]).setDepth(D.popup);
+    this.perfectFx = fx;
+    const clear = () => { if (this.perfectFx === fx) this.perfectFx = undefined; fx.destroy(); };
+    const base = fx.scaleX; // frameWorld 기준 스케일(=최종 1.0 기준)
+    if (this.reduceMotion) {
+      // 바운스 없음: 정적 엠블럼 + 150ms 페이드
+      this.time.delayedCall(150, () => this.tweens.add({ targets: fx, alpha: 0, duration: 150, onComplete: clear }));
+      return;
+    }
+    // 팝 인: scaleKeyframes [[0,0.78],[100,1.06],[180,1]] → base 배수
+    const kf = m.scaleKeyframes;
+    fx.setScale(base * kf[0][1]);
+    this.tweens.add({
+      targets: fx, scaleX: base * kf[1][1], scaleY: base * kf[1][1],
+      duration: kf[1][0] - kf[0][0], ease: 'Back.easeOut',
+      onComplete: () => this.tweens.add({
+        targets: fx, scaleX: base * kf[2][1], scaleY: base * kf[2][1],
+        duration: kf[2][0] - kf[1][0], ease: 'Quad.easeInOut',
+      }),
+    });
+    // 주의: alpha 트윈에 delay 옵션을 주면(지연 중) 오브젝트가 렌더되지 않는 Phaser 이슈가 있어,
+    // delayedCall로 fadeStart 시점에 지연 없는 페이드를 시작한다.
+    this.time.delayedCall(m.fadeStartMs, () => this.tweens.add({
+      targets: fx, alpha: 0, duration: Math.max(60, m.durationMs - m.fadeStartMs), onComplete: clear,
+    }));
   }
 
   // ---- 온보딩(첫 조작 안내) ----
@@ -880,8 +1104,8 @@ export class GameScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '28px', color: COLOR.outline,
     }).setOrigin(0.5).setDepth(D.done + 1);
     this.pauseObjects.push(sub);
-    this.addToggleChip(cx - 92, height / 2 + 240, '소리', () => this.fb.isSoundOn(), () => this.fb.toggleSound(), this.pauseObjects, D.done + 1);
-    this.addToggleChip(cx + 92, height / 2 + 240, '진동', () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics(), this.pauseObjects, D.done + 1);
+    this.addToggleChip(cx - 92, height / 2 + 240, '소리', 'icon_sound', () => this.fb.isSoundOn(), () => this.fb.toggleSound(), this.pauseObjects, D.done + 1);
+    this.addToggleChip(cx + 92, height / 2 + 240, '진동', 'icon_haptic', () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics(), this.pauseObjects, D.done + 1);
   }
 
   // 일시정지 메뉴 버튼(크림 패널 + 아이콘 + 라벨). resume은 아이콘 대신 재생 삼각형(도형).
@@ -998,9 +1222,10 @@ export class GameScene extends Phaser.Scene {
       this.doneObjects.push(t);
       return;
     }
-    // 금메달: 납품 원화(별·옥색 포인트·리본 포함)로 표시. 은/동은 원화 입고 전까지 임시 도형.
-    if (tier === 'gold' && this.textures.exists('medal_gold')) {
-      const medal = this.add.image(x, y, 'medal_gold').setDisplaySize(128, 128).setDepth(D.done);
+    // 메달 원화(금·은·동, 별·포인트·리본 포함)로 표시. 원화 미보유 시 임시 도형 폴백.
+    const medalKey = `medal_${tier}`;
+    if (this.textures.exists(medalKey)) {
+      const medal = this.add.image(x, y, medalKey).setDisplaySize(128, 128).setDepth(D.done);
       const name = this.add.text(x, y + 92, this.medalName(tier), {
         fontFamily: FONT, fontSize: '32px', color: COLOR.cream,
       }).setOrigin(0.5).setDepth(D.done);

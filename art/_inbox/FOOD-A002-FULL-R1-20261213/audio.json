@@ -1,0 +1,125 @@
+{
+  "cues": [
+    {
+      "id": "stretch",
+      "fileBase": "sfx_stretch",
+      "durationSec": 0.07,
+      "sampleRate": 44100,
+      "channels": 1,
+      "peakDbFS": -5.0,
+      "rmsDbFS": -11.82906303840667,
+      "recommendedSampleGain": 0.5,
+      "source": "Original local synthesis; no third-party audio. Crowd is deliberately synthetic food-character formant voices, not recorded people."
+    },
+    {
+      "id": "launch",
+      "fileBase": "sfx_launch",
+      "durationSec": 0.18,
+      "sampleRate": 44100,
+      "channels": 1,
+      "recommendedSampleGain": 0.65,
+      "source": "Byte-identical approved A002 sample reused"
+    },
+    {
+      "id": "land",
+      "fileBase": "sfx_land",
+      "durationSec": 0.14,
+      "sampleRate": 44100,
+      "channels": 1,
+      "peakDbFS": -5.0,
+      "rmsDbFS": -21.06283901271954,
+      "recommendedSampleGain": 0.5,
+      "source": "Original local synthesis; no third-party audio. Crowd is deliberately synthetic food-character formant voices, not recorded people."
+    },
+    {
+      "id": "perfect",
+      "fileBase": "sfx_perfect",
+      "durationSec": 0.26,
+      "sampleRate": 44100,
+      "channels": 1,
+      "peakDbFS": -5.0,
+      "rmsDbFS": -16.45046301627329,
+      "recommendedSampleGain": 0.5,
+      "source": "Original local synthesis; no third-party audio. Crowd is deliberately synthetic food-character formant voices, not recorded people."
+    },
+    {
+      "id": "miss",
+      "fileBase": "sfx_miss",
+      "durationSec": 0.22,
+      "sampleRate": 44100,
+      "channels": 1,
+      "peakDbFS": -5.0,
+      "rmsDbFS": -16.95948636032913,
+      "recommendedSampleGain": 0.5,
+      "source": "Original local synthesis; no third-party audio. Crowd is deliberately synthetic food-character formant voices, not recorded people."
+    },
+    {
+      "id": "obstacle",
+      "fileBase": "sfx_obstacle",
+      "durationSec": 0.2,
+      "sampleRate": 44100,
+      "channels": 1,
+      "peakDbFS": -5.0,
+      "rmsDbFS": -20.753921432724223,
+      "recommendedSampleGain": 0.5,
+      "source": "Original local synthesis; no third-party audio. Crowd is deliberately synthetic food-character formant voices, not recorded people."
+    },
+    {
+      "id": "select",
+      "fileBase": "sfx_select",
+      "durationSec": 0.1,
+      "sampleRate": 44100,
+      "channels": 1,
+      "peakDbFS": -5.0,
+      "rmsDbFS": -21.48690373377431,
+      "recommendedSampleGain": 0.5,
+      "source": "Original local synthesis; no third-party audio. Crowd is deliberately synthetic food-character formant voices, not recorded people."
+    },
+    {
+      "id": "finish",
+      "fileBase": "sfx_finish",
+      "durationSec": 0.56,
+      "sampleRate": 44100,
+      "channels": 2,
+      "peakDbFS": -5.0,
+      "rmsDbFS": -17.088961578497134,
+      "recommendedSampleGain": 0.5,
+      "source": "Original local synthesis; no third-party audio. Crowd is deliberately synthetic food-character formant voices, not recorded people."
+    },
+    {
+      "id": "crowd_cheer",
+      "fileBase": "crowd_cheer",
+      "durationSec": 0.92,
+      "sampleRate": 44100,
+      "channels": 1,
+      "peakDbFS": -5.0,
+      "rmsDbFS": -19.405092040220214,
+      "recommendedSampleGain": 0.3,
+      "source": "Original local synthesis; no third-party audio. Crowd is deliberately synthetic food-character formant voices, not recorded people."
+    },
+    {
+      "id": "crowd_boo",
+      "fileBase": "crowd_boo",
+      "durationSec": 0.72,
+      "sampleRate": 44100,
+      "channels": 1,
+      "peakDbFS": -5.0,
+      "rmsDbFS": -20.331925830500982,
+      "recommendedSampleGain": 0.3,
+      "source": "Original local synthesis; no third-party audio. Crowd is deliberately synthetic food-character formant voices, not recorded people."
+    }
+  ],
+  "runtimeFormats": [
+    "ogg",
+    "mp3"
+  ],
+  "masters": "WAV source only; not additional runtime cues",
+  "loop": false,
+  "subjectivePhoneListening": "Pending owner listening; no subjective approval claimed",
+  "mixing": {
+    "masterGain": 0.9,
+    "crowdMaxConcurrent": 1,
+    "crowdRetriggerCooldownMs": 450,
+    "avoidDoubleHit": "perfect uses perfect+crowd_cheer; do not stack ordinary land at full gain"
+  }
+}

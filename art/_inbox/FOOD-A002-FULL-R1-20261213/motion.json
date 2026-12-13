@@ -1,0 +1,187 @@
+{
+  "version": "FOOD-A002-FULL-R1-20261213",
+  "designWorld": [
+    720,
+    1280
+  ],
+  "athlete": {
+    "feetWorld": [
+      260,
+      1195
+    ],
+    "pivotPx": [
+      256,
+      480
+    ],
+    "frameSource": "content.render.athleteWorld",
+    "releaseMs": 150,
+    "happyMs": 800,
+    "sadMs": 650,
+    "faceMode": "whole-body replace, never overlay over old baked eyes",
+    "priority": [
+      "release",
+      "aim",
+      "landing reaction",
+      "idle"
+    ],
+    "focusUsage": "optional ready/pressed state before aim; aim already contains focus; do not replace aiming arms with idle face_focus body",
+    "resetOn": [
+      "cancel",
+      "next reload",
+      "round change",
+      "character select",
+      "scene shutdown"
+    ],
+    "staleTimerRule": "Cancel previous timers/tweens on each state transition, and use generation token before returning to idle",
+    "bandRoute": "both launcher cups -> sushi center; athlete is expressive follow-through, not a rigid grip; do not insert gripAnchor into band path"
+  },
+  "crowd": {
+    "base": "bg_festival_day_clean",
+    "oldBackgroundFallback": "old background + no crowd overlay; never old background + new crowd faces",
+    "sides": {
+      "left": {
+        "anchorWorld": [
+          116,
+          356
+        ]
+      },
+      "right": {
+        "anchorWorld": [
+          604,
+          356
+        ]
+      }
+    },
+    "depth": 2,
+    "railForegroundDepth": 3,
+    "railForegroundSource": "same clean background texture duplicate clipped with two world polygons",
+    "railClipPolygons": [
+      [
+        [
+          0,
+          374
+        ],
+        [
+          236,
+          305
+        ],
+        [
+          236,
+          420
+        ],
+        [
+          0,
+          420
+        ]
+      ],
+      [
+        [
+          484,
+          305
+        ],
+        [
+          720,
+          374
+        ],
+        [
+          720,
+          420
+        ],
+        [
+          484,
+          420
+        ]
+      ]
+    ],
+    "events": {
+      "normal hit": "cheer",
+      "perfect": "cheer",
+      "miss": "boo",
+      "obstacle": "boo"
+    },
+    "returnIdleMs": 900,
+    "idleMotion": {
+      "translateYWorld": 1,
+      "periodMs": 1800
+    },
+    "cheerMotion": {
+      "translateYWorld": 3,
+      "repeat": 2,
+      "durationMs": 180
+    },
+    "booMotion": {
+      "translateXWorld": 1.5,
+      "repeat": 2,
+      "durationMs": 160
+    },
+    "maxActiveReaction": 1,
+    "restartRule": "Kill old tweens, cancel return timer, restore exact registered anchor before swapping state; stop/reset on scene shutdown or round transition"
+  },
+  "perfect": {
+    "id": "fx_perfect",
+    "frameWorld": [
+      360,
+      120
+    ],
+    "durationMs": 520,
+    "anchorRule": "landing.point plus screen-facing Y offset; clamp inside world [200,210,520,1040] with safe HUD budget; never rasterize dynamic score",
+    "scaleKeyframes": [
+      [
+        0,
+        0.78
+      ],
+      [
+        100,
+        1.06
+      ],
+      [
+        180,
+        1
+      ]
+    ],
+    "fadeStartMs": 360,
+    "maxConcurrent": 1
+  },
+  "spark": {
+    "ids": [
+      "fx_spark_01",
+      "fx_spark_02",
+      "fx_spark_03"
+    ],
+    "frameWorld": [
+      28,
+      28
+    ],
+    "count": 8,
+    "durationMs": 420,
+    "spreadWorld": 68,
+    "reusePool": true
+  },
+  "combo": {
+    "uses": "same perfect emblem + live existing Jua combo numeral",
+    "newScoreRule": false
+  },
+  "reduceMotion": {
+    "athlete": "state swap only",
+    "crowd": "static sprite state, no translation",
+    "perfect": "no bounce, static emblem with150ms opacity fade",
+    "spark": "at most3 static sparks, no outward flight",
+    "engine": "unchanged"
+  },
+  "toggles": {
+    "worldIconViewport": [
+      48,
+      48
+    ],
+    "svgViewBox": [
+      0,
+      0,
+      32,
+      32
+    ],
+    "touchCssPxMinimum": 44,
+    "label": "keep accessible sound/haptic state label; icon is not the hit target",
+    "onOffDifference": "explicit diagonal slash, not color alone"
+  },
+  "physics": "No engine, seeded RNG, obstacle motion, collision radius, score, wallet or save changes"
+}
