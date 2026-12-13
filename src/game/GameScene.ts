@@ -769,29 +769,28 @@ export class GameScene extends Phaser.Scene {
     g.clear();
     if (velocity.x === 0 && velocity.y === 0) return;
     const res = simulateThrow(this.content, this.round, velocity, t0, this.mods);
-    // 궤적 점: 초록 필드에 묻히지 않도록 어두운 외곽선 + 밝은 크림 코어(고대비).
-    // 약한 파워는 코어를 코랄로 경고. alpha는 먼 쪽(착지부)도 읽히게 0.55 이상 유지.
+    // 발사 '방향'만 짧게: 궤적 앞부분을 누적 길이 cap까지만 그린다(착지 위치 비노출 → 조준 난이도 유지).
+    // 초록 필드에 묻히지 않게 어두운 외곽선 + 밝은 크림 코어(고대비). 약한 파워는 코랄로 경고.
+    const cfg = this.content.render?.aimPreview;
+    const lengthWorld = cfg?.lengthWorld ?? 230;
+    const stepEvery = cfg?.stepEvery ?? 3;
     const outline = toInt(COLOR.outline);
     const core = power01 > 0.2 ? toInt(COLOR.cream) : toInt(COLOR.coral);
-    const n = res.points.length;
-    for (let i = 0; i < n; i += 5) {
-      const pt = res.points[i];
-      const a = 0.55 + 0.4 * (1 - i / n); // 발사대 쪽 진하고 착지 쪽도 또렷
-      g.fillStyle(outline, Math.min(1, a + 0.1));
-      g.fillCircle(pt.x, pt.y, 7);
+    const pts = res.points;
+    let acc = 0;
+    for (let i = stepEvery; i < pts.length; i += stepEvery) {
+      const prev = pts[i - stepEvery];
+      const pt = pts[i];
+      acc += Math.hypot(pt.x - prev.x, pt.y - prev.y);
+      if (acc > lengthWorld) break;
+      const frac = acc / lengthWorld;        // 0(발사대) → 1(가이드 끝)
+      const a = 0.9 * (1 - frac * 0.72);     // 끝으로 갈수록 옅게(혜성 꼬리처럼 사라짐)
+      const r = 6.2 * (1 - frac * 0.48);     // 끝으로 갈수록 작게
+      g.fillStyle(outline, Math.min(1, a + 0.12));
+      g.fillCircle(pt.x, pt.y, r + 2.4);
       g.fillStyle(core, a);
-      g.fillCircle(pt.x, pt.y, 4.2);
+      g.fillCircle(pt.x, pt.y, r);
     }
-    // 예측 착지 마커: 명중=옥색 / 퍼펙트=노랑 / 빗나감=코랄. 크림 링으로 배경과 분리.
-    const lp = res.landing.point;
-    const hit = res.landing.kind === 'hit';
-    const mkCol = hit ? (res.landing.perfect ? toInt(COLOR.yellow) : toInt(COLOR.jade)) : toInt(COLOR.coral);
-    g.lineStyle(5, toInt(COLOR.cream), 0.95);
-    g.strokeCircle(lp.x, lp.y, 17);
-    g.lineStyle(3, mkCol, 1);
-    g.strokeCircle(lp.x, lp.y, 17);
-    g.fillStyle(mkCol, 0.9);
-    g.fillCircle(lp.x, lp.y, 5);
   }
 
   private commitThrow(velocity: Vec2) {

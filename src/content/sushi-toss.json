@@ -40,7 +40,8 @@
       "farY": 360,
       "farScale": 0.5
     },
-    "landedFitRatio": 0.72
+    "landedFitRatio": 0.72,
+    "aimPreview": { "lengthWorld": 230, "stepEvery": 3 }
   },
   "audio": {
     "cues": {

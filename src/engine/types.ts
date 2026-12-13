@@ -48,6 +48,11 @@ export const ContentSchema = z.object({
     }).optional(),
     // 착지 시 초밥을 '접시폭 × 이 비율'에 맞게 줄여 접시에 담기게(작게만, 키우지 않음).
     landedFitRatio: z.number().positive().optional(),
+    // 조준 예고선: 발사 '방향'만 짧게 보여준다(착지 위치 비노출 → 난이도 유지).
+    aimPreview: z.object({
+      lengthWorld: z.number().positive(),  // 가이드 길이(월드 px). 궤적 앞부분만.
+      stepEvery: z.number().int().positive(), // 샘플 간격(촘촘함)
+    }).optional(),
   }).optional(),
   // 피드백(사운드/햅틱) — 렌더 전용. 값은 여기(SSOT). 없으면 무음/무진동.
   audio: z.object({
