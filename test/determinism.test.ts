@@ -40,14 +40,16 @@ describe('라운드 생성 결정론', () => {
     expect(r0.plates.every((p) => !p.motion)).toBe(true);
     expect(r0.obstacles.length).toBe(0);
   });
-  it('tier 4는 바람≠0·이동접시·장애물 존재', () => {
+  it('tier 4는 바람≠0·이동접시 (장애물은 현재 비활성)', () => {
     expect(r4.wind).not.toBe(0);
     expect(r4.plates.some((p) => !!p.motion)).toBe(true);
-    expect(r4.obstacles.length).toBeGreaterThan(0);
+    expect(r4.obstacles.length).toBe(0); // 장애물 요소 비활성(난이도는 바람·이동으로)
   });
   it('이동 위치 함수도 결정론 (같은 t → 같은 값)', () => {
     expect(plateCenterX(r4.plates[0], 1.23)).toBe(plateCenterX(r4.plates[0], 1.23));
-    expect(obstaclePos(r4.obstacles[0], 2.0)).toEqual(obstaclePos(r4.obstacles[0], 2.0));
+    // 장애물 위치 함수 결정론(엔진 로직은 유지 — 합성 장애물로 검증)
+    const ob = { x: 300, y: 600, r: 28, motion: { amp: 100, freq: 0.3, phase: 1.1 } };
+    expect(obstaclePos(ob, 2.0)).toEqual(obstaclePos(ob, 2.0));
   });
 });
 
@@ -116,11 +118,13 @@ describe('캐릭터 스탯', () => {
   });
   it('안정성 높은 캐릭터는 바람에 덜 밀린다', () => {
     const v = { x: 0, y: -1900 };
-    const windy = generateRound(content, SEED, 4); // 바람 있는 라운드
+    // 정적 접시 + 강풍 합성 라운드 — 착지 지점 차이에 흔들리지 않게 비행 중 공통 인덱스에서 비교.
+    const windy = { ...r0, wind: 600 };
     const low = simulateThrow(content, windy, v, 0, resolveMods(chars, byId('hotdog')));  // stability .25
     const high = simulateThrow(content, windy, v, 0, resolveMods(chars, byId('gimbap'))); // stability .5
-    const driftLow = Math.abs(low.points[low.points.length - 1].x - content.launch.x);
-    const driftHigh = Math.abs(high.points[high.points.length - 1].x - content.launch.x);
+    const i = Math.min(low.points.length, high.points.length) - 1; // 두 비행이 공유하는 마지막 틱
+    const driftLow = Math.abs(low.points[i].x - content.launch.x);
+    const driftHigh = Math.abs(high.points[i].x - content.launch.x);
     expect(driftLow).toBeGreaterThan(driftHigh);
   });
   it('캐릭터 보정 포함해도 결정론 (run1==run2)', () => {

@@ -194,19 +194,19 @@
         "obstacles": 0
       },
       {
-        "wind": 0,
-        "moving": true,
-        "obstacles": 2
-      },
-      {
-        "wind": 340,
+        "wind": 240,
         "moving": false,
         "obstacles": 0
       },
       {
-        "wind": 340,
+        "wind": 300,
         "moving": true,
-        "obstacles": 2
+        "obstacles": 0
+      },
+      {
+        "wind": 360,
+        "moving": true,
+        "obstacles": 0
       }
     ],
     "motion": {
