@@ -20,6 +20,7 @@
 | 코어 루프·깊이 | `product/core-loop.md` |
 | MVP 스코프·로드맵 | `roadmap.md` |
 | 수익모델·윤리선 | `product/bm.md` |
+| 게임센터/Play 리더보드·업적 | `product/game-services.md` |
 
 | 승인 아트 적용·피벗·토큰·납품 범위 | [design/design-rules.md](design/design-rules.md) → [FOOD-A001 전달서](../art/_inbox/FOOD-A001-20261212/HANDOFF.md) |
 | 아트 통합 결과·워홀 회신 | [design/food-a001-response.md](design/food-a001-response.md) |
