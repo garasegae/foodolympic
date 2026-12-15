@@ -31,6 +31,8 @@
 | 디자인·SFX 발주(햄버거) | [design/asset-brief-b001-burger.md](design/asset-brief-b001-burger.md) — FOOD-B001: 재료 9-slice·베이스·낙하/붕괴 FX·워드마크·SFX 6큐·허브 썸네일·캐릭터 등장(Q1~Q3) |
 | 디자인·SFX 발주(음료 따르기) | [design/asset-brief-c001-pour.md](design/asset-brief-c001-pour.md) — FOOD-C001: 유리잔(back/front)·음료·물줄기·넘침 FX·SFX 7큐·허브 썸네일(Q1~Q5) · **발주중/납품대기** |
 | 디자인·SFX 발주(리듬 떡메) | [design/asset-brief-d001-rhythm.md](design/asset-brief-d001-rhythm.md) — FOOD-D001: 노트(떡)·레인·히트링·떡메·타격 FX·SFX 5큐+BGM·허브 썸네일(Q1~Q6) · **발주중/납품대기** |
+| 디자인·SFX 발주(재료 썰기) | [design/asset-brief-e001-slice.md](design/asset-brief-e001-slice.md) — FOOD-E001: 재료·도마·칼 궤적·썰림 FX·SFX 5큐·허브 썸네일(Q1~Q5) · **발주중/납품대기** |
+| 발주 현황 한곳(무엇 발주/납품/다음) | [design/order-queue.md](design/order-queue.md) — 발주 큐·예정 목록 |
 | 햄버거 아트·SFX 적용 | [design/food-b001-burger-response.md](design/food-b001-burger-response.md) |
 | A003 윈드삭 통합 결과·워홀 회신 | [design/food-a003-windsock-response.md](design/food-a003-windsock-response.md) |
 | 2차 던지기·금메달·발사음 샘플 적용 / 착지 보정 정정 | [FOOD-A002 샘플 전달서](../art/_inbox/FOOD-A002-SAMPLE-R1-20261212/HANDOFF.md) |

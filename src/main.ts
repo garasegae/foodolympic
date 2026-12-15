@@ -4,6 +4,7 @@ import { GameScene } from './game/GameScene';
 import { BurgerScene } from './game/BurgerScene';
 import { PourScene } from './game/PourScene';
 import { RhythmScene } from './game/RhythmScene';
+import { SliceScene } from './game/SliceScene';
 import { validateContent } from './engine/sim';
 import { MENU_COLOR } from './game/palette';
 import { TEX, loadJua } from './game/art';
@@ -26,5 +27,5 @@ new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [EventHubScene, GameScene, BurgerScene, PourScene, RhythmScene],
+  scene: [EventHubScene, GameScene, BurgerScene, PourScene, RhythmScene, SliceScene],
 });

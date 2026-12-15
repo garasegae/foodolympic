@@ -1,0 +1,18 @@
+{
+  "world": { "width": 720, "height": 1280 },
+  "windows": { "perfectPos": 0.04, "perfectAngle": 0.12 },
+  "scoring": { "base": 40, "accuracyBonus": 120, "angleBonus": 60, "perfectBonus": 90, "comboStep": 20, "comboMax": 160 },
+  "statMods": { "perfectPosSpan": 0.04, "graceSpan": 0.05, "scoreMultSpan": 0.3 },
+  "medals": { "gold": 7600, "silver": 5500, "bronze": 3400 },
+  "rounds": {
+    "count": 5,
+    "cutsPerRound": 5,
+    "tiers": [
+      { "posTol": 0.14, "angleMax": 0.55, "targetMin": 0.42, "targetMax": 0.58 },
+      { "posTol": 0.12, "angleMax": 0.5, "targetMin": 0.35, "targetMax": 0.65 },
+      { "posTol": 0.1, "angleMax": 0.45, "targetMin": 0.3, "targetMax": 0.7 },
+      { "posTol": 0.085, "angleMax": 0.4, "targetMin": 0.28, "targetMax": 0.72 },
+      { "posTol": 0.07, "angleMax": 0.36, "targetMin": 0.25, "targetMax": 0.75 }
+    ]
+  }
+}

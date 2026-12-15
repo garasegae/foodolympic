@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { MENU_COLOR, POUR_PROTO, RHYTHM_PROTO } from './palette';
+import { MENU_COLOR, POUR_PROTO, RHYTHM_PROTO, SLICE_PROTO } from './palette';
 import { FONT, TEX, toInt } from './art';
 import { burgerFeedback, burgerTexture } from './burgerArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
@@ -13,6 +13,7 @@ const EVENTS = [
   { texture: 'hub_thumb_burger', name: HUB.burgerName, desc: HUB.burgerDesc, color: MENU_COLOR.brass, data: { event: 'burger' }, thumb: 'none' },
   { texture: '', name: HUB.pourName, desc: HUB.pourDesc, color: POUR_PROTO.glassBody, data: { event: 'pour' }, thumb: 'glass' },
   { texture: '', name: HUB.rhythmName, desc: HUB.rhythmDesc, color: RHYTHM_PROTO.accent, data: { event: 'rhythm' }, thumb: 'pound' },
+  { texture: '', name: HUB.sliceName, desc: HUB.sliceDesc, color: SLICE_PROTO.item, data: { event: 'slice' }, thumb: 'slice' },
 ] as const;
 
 export class EventHubScene extends Phaser.Scene {
@@ -60,6 +61,8 @@ export class EventHubScene extends Phaser.Scene {
       thumb.setScale(Math.min(r * 1.86 / thumb.width, r * 1.73 / thumb.height));
     } else if (card.thumb === 'pound') {
       this.drawPoundThumb(thumbX, y, r); // 리듬 임시 썸네일(아트 발주 전)
+    } else if (card.thumb === 'slice') {
+      this.drawSliceThumb(thumbX, y, r); // 썰기 임시 썸네일(아트 발주 전)
     } else {
       this.drawGlassThumb(thumbX, y, r); // 음료 임시 썸네일(아트 발주 전)
     }
@@ -110,5 +113,21 @@ export class EventHubScene extends Phaser.Scene {
     g.lineStyle(10, toInt(RHYTHM_PROTO.laneEdge), 1).lineBetween(cx + r * 0.15, cy - r * 0.5, cx + r * 0.6, cy + r * 0.05);
     // 박자 링(타격 임팩트)
     g.lineStyle(5, toInt(RHYTHM_PROTO.perfect), 0.9).strokeCircle(cx - r * 0.3, cy + r * 0.35, r * 0.28);
+  }
+
+  /** 썰기 종목 임시 썸네일(아트 발주 전 — 재료+목표선+칼날). */
+  private drawSliceThumb(cx: number, cy: number, r: number) {
+    const g = this.add.graphics().setDepth(6);
+    // 재료(가로 블록)
+    g.fillStyle(toInt(SLICE_PROTO.item), 0.95).fillRoundedRect(cx - r * 0.7, cy + r * 0.02, r * 1.4, r * 0.5, 9);
+    g.lineStyle(4, toInt(SLICE_PROTO.itemEdge), 0.95).strokeRoundedRect(cx - r * 0.7, cy + r * 0.02, r * 1.4, r * 0.5, 9);
+    // 목표 컷선(점선)
+    g.lineStyle(4, toInt(SLICE_PROTO.target), 0.95);
+    for (let yy = cy - r * 0.12; yy < cy + r * 0.64; yy += r * 0.16) {
+      g.lineBetween(cx - r * 0.05, yy, cx - r * 0.05, yy + r * 0.08);
+    }
+    // 칼날(내려치는 각)
+    g.lineStyle(9, toInt(SLICE_PROTO.blade), 1).lineBetween(cx - r * 0.35, cy - r * 0.62, cx + r * 0.1, cy - r * 0.12);
+    g.lineStyle(10, toInt(SLICE_PROTO.itemEdge), 1).lineBetween(cx + r * 0.1, cy - r * 0.12, cx + r * 0.22, cy - r * 0.02);
   }
 }

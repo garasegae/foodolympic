@@ -41,7 +41,7 @@ export class GameScene extends Phaser.Scene {
   private content!: Content;
   private chars!: CharactersConfig;
   private selected?: Character;
-  private selectionEvent: 'sushi' | 'burger' | 'pour' | 'rhythm' = 'sushi';
+  private selectionEvent: 'sushi' | 'burger' | 'pour' | 'rhythm' | 'slice' = 'sushi';
   private featuredId?: string;
   private mods: CharacterMods = NEUTRAL_MODS;
   private selectObjects: Phaser.GameObjects.GameObject[] = [];
@@ -129,7 +129,7 @@ export class GameScene extends Phaser.Scene {
 
   constructor() { super('game'); }
 
-  init(data: { event?: 'burger' | 'pour' | 'rhythm' } = {}) {
+  init(data: { event?: 'burger' | 'pour' | 'rhythm' | 'slice' } = {}) {
     this.selectionEvent = data.event ?? 'sushi';
     this.content = validateContent(rawContent);
     this.chars = validateCharacters(rawChars);
@@ -528,6 +528,10 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.selectionEvent === 'rhythm') {
       this.scene.start('rhythm', { athleteId: c.id });
+      return;
+    }
+    if (this.selectionEvent === 'slice') {
+      this.scene.start('slice', { athleteId: c.id });
       return;
     }
     this.selected = c;

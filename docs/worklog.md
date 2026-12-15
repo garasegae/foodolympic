@@ -383,3 +383,18 @@
 - **문제(정직 보고):** 발주 흐름 = **발주서를 레포에 올리고 `docs/README.md` 트리거 표에 등록 = 공식 발주**(워홀이 읽어 `art/_inbox/FOOD-XXX/`로 납품). 그런데 FOOD-C001·D001 발주서는 커밋·푸시만 하고 **README 미등록 = 고아 상태**라 공식 발주로 안 걸려 있었음. B001까지만 등재. → 재발방지는 lessons-learned.
 - **조치:** `docs/README.md` 발주 블록에 **FOOD-C001(음료)·FOOD-D001(리듬) 행 추가**(발주중/납품대기 표기). `STATUS.md`의 "마스터 전달 예정"(오기) → "레포 등록·발주중, 워홀 납품 대기"로 정정.
 - **결과:** 두 종목 발주가 트리거 표에서 공식 노출됨. 워홀 납품 경로 `art/_inbox/FOOD-C001/`·`art/_inbox/FOOD-D001/` 대기. 코드·엔진·에셋 무변경(문서만).
+
+## (34) 종목 5 "재료 썰기" 코어 구현(임시 도형) + 발주(D-018) + 발주 큐 정리 — 2026-12-15
+- **마스터 지시:** "다음 종목 만들고 디자인 요청해" → 종목 5 **썰기/스와이프** 확정(AskUserQuestion). 이어 "워홀 회신 오는 동안 진행하고 추가 발주할 것도 정리해".
+- **왜 이 종목:** 다섯 종목의 **코어 축 완전 분리**. 초밥=조준/궤적, 햄버거=균형/전복, 음료=단일 멈춤, 리듬=박자 시퀀스, 썰기=**스와이프(위치+각도 2차원)**. 서로 다른 손 감각.
+- **한 문장 컨셉:** 도마 위 가로 재료의 **목표 컷선을 세로로 가로질러 스와이프** → 위치가 가깝고 칼질이 똑바를수록 고득점, 연속 퍼펙트로 콤보.
+- **코어 루프(라운드, 5재료):** 재료+목표선 등장 → 스와이프 썰기 → 위치/각도 판정(퍼펙트/깔끔/실패) → 좌우 조각 분리 연출 → 다음 재료. 뒤 라운드일수록 허용폭↓, 5라운드.
+- **엔진 `src/engine/slice.ts`(결정론):** `resolveSlice(content,round,cutIndex,{cutPos,angleErr},combo,mods)` — 주입된 cutPos(위치 분수)·angleErr(수직 대비 각)의 순수 판정(posOff>posTol+grace 또는 angleOff>angleMax=실패; 둘 다 퍼펙트 창 이내=퍼펙트; 아니면 위치·각 정확도 비례 득점). `makeSliceRound`(시드로 목표선 고정), `simulateRound`(재료 독립), `sliceModsFromStats`(정밀→위치 퍼펙트창/안정→위치 허용/파워→점수배수; 각도창은 순수 실력). **Date.now 無, 렌더 불변 — 스와이프 측정은 씬이 기하로 계산해 주입.**
+- **content `src/content/slice-cut.json`(SSOT):** windows(perfectPos 0.04/perfectAngle 0.12rad), scoring(base40·위치120·각60·퍼펙트90·콤보), statMods, medals 금7600/은5500/동3400, rounds 5×5 + tier별 posTol(0.14→0.07)·angleMax(0.55→0.36)·목표범위. 하드코딩 색/수치 없음.
+- **씬 `src/game/SliceScene.ts`(임시 도형):** 도마+가로 재료 사각+목표 컷선(점선+삼각마커). pointerdown/move/up 스와이프 → 중심선 교차 x=위치, atan2(|dx|,|dy|)=각 오차를 계산해 `sliceNow(cutPos,angleErr)` 주입(SWIPE_BAND로 HUD/허브 회피, 짧은 제스처 무시). 성공=실제 cutPos에서 좌/우 조각 분리 트윈, 실패=붉은 흔들림. HUD(라운드/점수/콤보/진행)·선수(idle+표정)·칼 궤적·판정 플래시·결과(메달)·베스트(`foodolympic.slice.best.v1` 신규 키). 임시 색 `palette.SLICE_PROTO` 토큰. 테스트용 `sliceNow` 공개.
+- **와이어링:** `menu.json`에 `slice` 카피 + `hub.sliceName/sliceDesc`. `EventHubScene` **5번째 카드** + 임시 썰기 썸네일 `drawSliceThumb`(N카드 자동 분배가 5카드 그대로 수용). `GameScene` `selectionEvent` 유니온+`init`+`pickCharacter`에 `'slice'` 분기. `main.ts`에 `SliceScene` 등록.
+- **밸런스:** 전-퍼펙트 중립 천장 8750(콤보 라운드 리셋). 금컷 7600 < 천장 → 테스트에 천장 가드 포함.
+- **게이트:** tsc0 / vitest **115**(초밥·햄버거·음료·리듬 90 + 썰기 **25**) / build(`--base=./`) OK. **실기(Playwright):** 허브 **5카드**(초밥/햄버거/음료/리듬/재료 썰기)·선택화면 경유 무오류·라운드 시작(도마+재료+목표선) 렌더·25컷 **5라운드 완주**·**금메달 도달**(macaron 8,350)·결과 화면·콘솔 에러 **0**. (훅 제거·클린 리빌드·검색 메타 재삽입 완료.)
+- **발주서 `design/asset-brief-e001-slice.md`(FOOD-E001):** 재료(종류)·도마·목표선·칼 궤적·썰림 FX·허브 썸네일·SFX 5큐. Q1~Q5. **README 트리거 표 등재·발주중.**
+- **추가 발주 정리:** `design/order-queue.md` 신설(발주 현황 한곳 + 예정 목록). README 등재. 예정: ①허브 실제 썸네일 3종(C/D/E 묶음) ②종목 전용 선수 포즈/도구 ③스토어 에셋 ④메타 UI ⑤BM(확정 후).
+- **남은 것:** 워홀 C001·D001·E001 납품 · 봇시뮬 메달컷 정밀보정(아트 통합 시) · 웹 아티팩트 갱신(이번 커밋에 반영).
