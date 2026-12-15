@@ -267,3 +267,16 @@
   - **설계:** 추상화 `platform/gameServices`(웹=no-op) + 플래그 `GAME_SERVICES_ENABLED`(기본 OFF) + 제출은 엔진 밖 side-effect(결정론 불변) + 보드/업적 id·조건 `content` SSOT. 메달→업적 매핑.
   - **구현 시점:** 첫 Capacitor 네이티브 빌드 단계(웹 검증 불가 死코드 방지). 플랫폼 정의·실기기 검증은 마스터 권한(App Store Connect/Play Console, TestFlight). **지금은 기획만, 코드 미착수.**
   - **문서:** `product/game-services.md` 신설, `decisions.md` D-011 + D-003 보정, `roadmap.md`(리더보드 복원·v1.0 반영), `README.md` 링크.
+
+## 2026-12-15 (25) — 워홀 PR #8 병합: 선수선택·HUD·결과·모바일 터치 개선
+- **무엇:** 워홀(Chungduk LEe)이 작업 브랜치 위에 코드 직접 수정(PR #8, 3커밋). 마스터 지시로 적대적 검증 후 병합·게시.
+- **분기점:** 제 최신 HEAD(`ac531ac`) 위 선형 3커밋 → ff 병합(바람자루 등 기존 작업 전부 보존). 최종 `492f740`.
+- **내용(전부 렌더 전용):**
+  - **선수 선택 재설계:** 히어로형(featured 선수 대형 + 포디움 + 스탯바 + 설명) + 하단 3카드 라인업 + 큰 "경기 시작". 일반/오늘의도전 탭.
+  - **경기 HUD:** 라운드/점수/남은초밥 3분할 + 핍(진행/잔탄) + 컨텍스트 칩(선수·모드). `drawHudPips`.
+  - **결과 화면:** 메달 + 점수(천단위 `toLocaleString`) + 최고/오늘최고 기록 타일 + **"같은 선수로 다시"/"선수 선택" 버튼**(기존 "탭하여 재시작" 대체). `retryResult`.
+  - **모바일:** `MIN_TOUCH_WORLD=126`(짧은 뷰포트 44px 보장), 레터박스를 블러 축제 배경으로 채움(body::before) + safe-area 인셋, 일시정지/결과 시 딤(`game-overlay`).
+  - **reduceMotion** 가드 확장(카메라 셰이크·팝업 페이드).
+- **SSOT:** 신규 `content/menu.json`(모든 UI 텍스트), `palette.MENU_COLOR`(색 토큰). 하드코딩 문자열·raw hex 제거.
+- **검증(적대적):** 절대 금지선 無위반 — 서버0·엔진/결정론 불변(Date.now는 앱레이어 시드뿐, Math.random은 스파크 FX뿐, sim 미접촉)·세이브 키 불변(버전 상승 불요)·이모지 UI 아이콘 無. tsc0/vitest22/build OK. 실기(Playwright, 440×956): 선택→featured변경→시작→바람라운드(윈드삭 위치 보존)→결과(금, 5,200)→재도전(같은 선수 round0) 전부 정상, **콘솔 에러 0**.
+- **게시:** 마스터 "지금 상태로 올려" 지시로 아티팩트 갱신.
