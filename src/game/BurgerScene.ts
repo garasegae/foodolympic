@@ -16,8 +16,10 @@ import rawBurger from '../content/burger-stack.json';
 import menu from '../content/menu.json';
 
 const BEST_KEY = 'foodolympic.burger.best.v1';
-const SLIDER_Y = 268;
-const D = { background: 0, guide: 5, base: 10, layer: 20, active: 30, scrap: 35, fx: 60, hud: 100, done: 200 };
+const SLIDER_Y = 328;
+const PLATE_LIFT = 94;
+const LAYER_OVERLAP = 8;
+const D = { guide: 5, base: 10, layer: 20, active: 30, scrap: 35, fx: 60, hud: 100, done: 200 };
 const COPY = menu.burger;
 type Phase = 'playing' | 'resolving' | 'rounddone' | 'done';
 type Pose = 'idle' | 'happy' | 'sad';
@@ -44,6 +46,7 @@ export class BurgerScene extends Phaser.Scene {
   private guide!: Phaser.GameObjects.Graphics;
   private roundText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
+  private progress!: Phaser.GameObjects.Graphics;
   private hintText!: Phaser.GameObjects.Text;
   private hintPanel!: Phaser.GameObjects.Graphics;
   private perfectBadge?: Phaser.GameObjects.Image;
@@ -82,19 +85,46 @@ export class BurgerScene extends Phaser.Scene {
 
   create() {
     const { width, height } = this.content.world;
-    this.add.image(width / 2, height / 2, 'bg_clean').setDisplaySize(width, height).setDepth(D.background);
+    const background = this.textures.get('bg_clean').getSourceImage();
+    document.body.classList.remove('game-overlay');
+    if (background instanceof HTMLImageElement) {
+      // Reuse the fully loaded texture element so the full-bleed image is visible on the first frame.
+      background.alt = '';
+      background.classList.add('burger-court-image');
+      document.body.prepend(background);
+      document.body.classList.add('burger-court');
+    } else {
+      this.add.image(width / 2, height / 2, 'bg_clean').setDisplaySize(width, height);
+    }
     this.guide = this.add.graphics().setDepth(D.guide);
     this.buildBase();
     this.athlete = this.add.image(0, 0, `char_${this.athleteId}`).setDepth(D.base + 1);
     this.setAthlete('idle');
     this.buildHud();
     this.input.on('pointerdown', this.handleDrop, this);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.off('pointerdown', this.handleDrop, this));
+    const surface = this.game.canvas.parentElement;
+    const dropOutsideCanvas = (event: PointerEvent) => {
+      if (event.target === surface && event.isPrimary && event.button === 0) this.tryDrop();
+    };
+    surface?.addEventListener('pointerdown', dropOutsideCanvas);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.input.off('pointerdown', this.handleDrop, this);
+      surface?.removeEventListener('pointerdown', dropOutsideCanvas);
+      if (background instanceof HTMLImageElement) {
+        background.remove();
+        background.classList.remove('burger-court-image');
+      }
+      document.body.classList.remove('burger-court', 'game-overlay');
+    });
     this.startRound(0);
   }
 
   private handleDrop(_pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) {
-    if (this.phase !== 'playing' || over.length) return;
+    if (!over.length) this.tryDrop();
+  }
+
+  private tryDrop() {
+    if (this.phase !== 'playing') return;
     burgerFeedback.unlock();
     this.dropNow();
   }
@@ -108,9 +138,15 @@ export class BurgerScene extends Phaser.Scene {
     }
   }
 
+  private get plateY(): number {
+    return this.content.base.topY - PLATE_LIFT;
+  }
+
   private buildBase() {
-    const { cx, topY, halfWidth } = this.content.base;
+    const { cx, halfWidth } = this.content.base;
+    const topY = this.plateY;
     const [plateW, plateH] = BURGER_ASSETS.burger_plate.frameWorld;
+    this.add.ellipse(cx, topY + 81, plateW * 0.96, 56, toInt(MENU_COLOR.shadow), 0.22).setDepth(D.base - 1);
     this.add.image(cx, topY + 49, 'burger_plate').setDisplaySize(plateW, plateH).setDepth(D.base);
     this.add.image(cx, topY, 'burger_base').setOrigin(0.5, 0)
       .setDisplaySize(halfWidth * 2, BURGER_ASSETS.burger_base.frameWorld[1]).setDepth(D.base + 1);
@@ -118,19 +154,29 @@ export class BurgerScene extends Phaser.Scene {
 
   private buildHud() {
     const x = this.content.world.width / 2;
-    this.panel(x, 76, 656, 100, D.hud);
-    this.label(55, 76, COPY.title, 44, D.hud + 1).setOrigin(0, 0.5);
-    this.action(556, 76, 220, 100, COPY.hub, D.hud + 2, false, () => this.scene.start('hub'));
-    this.panel(x, 176, 656, 77, D.hud);
-    this.roundText = this.label(57, 176, '', 34, D.hud + 1).setOrigin(0, 0.5);
-    this.scoreText = this.label(658, 176, '', 38, D.hud + 1).setOrigin(1, 0.5);
-    this.hintText = this.label(x, 355, COPY.drop, 33, D.fx + 1);
-    this.hintPanel = this.panel(x, 355, this.hintText.width + 46, 64, D.fx);
+    this.panel(242, 79, 420, 100, D.hud);
+    this.label(56, 79, COPY.title, 44, D.hud + 1).setOrigin(0, 0.5);
+    this.action(588, 79, 200, 100, COPY.hub, D.hud, true, () => this.scene.start('hub'));
+    this.panel(x, 198, 656, 106, D.hud);
+    this.roundText = this.label(57, 175, '', 35, D.hud + 1).setOrigin(0, 0.5);
+    this.scoreText = this.label(661, 175, '', 39, D.hud + 1).setOrigin(1, 0.5);
+    this.label(57, 222, COPY.layers, 28, D.hud + 1, MENU_COLOR.secondary).setOrigin(0, 0.5);
+    this.progress = this.add.graphics().setDepth(D.hud + 1);
+    this.hintText = this.label(x, this.plateY + 162, COPY.drop, 34, D.fx + 1);
+    this.hintPanel = this.panel(x, this.plateY + 162, this.hintText.width + 48, 66, D.fx);
   }
 
   private refreshHud() {
     this.roundText.setText(`${COPY.round} ${this.roundIndex + 1}/${this.content.rounds.count}`);
     this.scoreText.setText(`${COPY.score} ${this.totalScore.toLocaleString('ko-KR')}`);
+    const count = this.round.layers;
+    const step = Math.min(55, 470 / count);
+    this.progress.clear();
+    for (let i = 0; i < count; i++) {
+      const filled = i < this.stack.length;
+      this.progress.fillStyle(toInt(filled ? MENU_COLOR.primary : MENU_COLOR.inactive))
+        .fillRoundedRect(168 + i * step, 214, step - Math.min(7, step * 0.25), 17, 6);
+    }
   }
 
   private startRound(index: number) {
@@ -165,14 +211,23 @@ export class BurgerScene extends Phaser.Scene {
     const x = this.sliderPosition();
     this.active.x = x;
     this.guide.clear();
-    const y = this.content.base.topY - this.stack.length * this.content.layerHeight;
+    const y = this.plateY - this.stack.length * this.content.layerHeight;
     const topLayer = this.stack.at(-1);
     const cx = topLayer?.cx ?? this.content.base.cx;
     const halfWidth = topLayer?.halfW ?? this.content.base.halfWidth;
-    this.guide.lineStyle(3, toInt(MENU_COLOR.primaryEdge), 0.35);
-    this.guide.lineBetween(x, SLIDER_Y + this.content.layerHeight / 2, x, y);
-    this.guide.lineStyle(4, toInt(MENU_COLOR.white), 0.8);
-    this.guide.lineBetween(cx - halfWidth, y, cx + halfWidth, y);
+    this.guide.lineStyle(3, toInt(MENU_COLOR.primaryEdge), 0.32);
+    for (let lineY = SLIDER_Y + this.content.layerHeight / 2 + 9; lineY < y - 6; lineY += 32) {
+      this.guide.lineBetween(x, lineY, x, Math.min(y - 6, lineY + 11));
+    }
+    const left = cx - halfWidth;
+    const right = cx + halfWidth;
+    this.guide.lineStyle(4, toInt(MENU_COLOR.primaryEdge), 0.7);
+    this.guide.beginPath();
+    this.guide.moveTo(left, y - 3);
+    this.guide.lineTo(left, y - 14);
+    this.guide.lineTo(right, y - 14);
+    this.guide.lineTo(right, y - 3);
+    this.guide.strokePath();
   }
 
   private dropNow() {
@@ -183,8 +238,8 @@ export class BurgerScene extends Phaser.Scene {
     this.hintText.setVisible(false);
     this.hintPanel.setVisible(false);
     this.guide.clear();
-    const { layerHeight, base } = this.content;
-    const y = base.topY - (this.stack.length + 0.5) * layerHeight;
+    const { layerHeight } = this.content;
+    const y = this.plateY - (this.stack.length + 0.5) * layerHeight;
     const dropX = falling.x;
     const res = resolveDrop(this.content, this.round, this.stack, dropX, this.combo);
     const placedLayer = res.placed;
@@ -196,7 +251,7 @@ export class BurgerScene extends Phaser.Scene {
       const width = placedLayer.halfW * 2;
       const x = placedLayer.cx;
       falling.setX(x).setDepth(D.layer + this.stack.length / 10);
-      falling.resizeLayer(width, layerHeight);
+      falling.resizeLayer(width, layerHeight + LAYER_OVERLAP);
       this.placed.push(falling);
       this.stack.push(placedLayer);
       this.totalScore += res.score;
@@ -212,7 +267,7 @@ export class BurgerScene extends Phaser.Scene {
       }
       this.floatScore(res.score, x, y);
       if (this.stack.length === this.content.rounds.layersPerRound) {
-        this.time.delayedCall(290, () => this.completeBurger(placedLayer, y - layerHeight / 2));
+        this.time.delayedCall(290, () => this.completeBurger(placedLayer, y - layerHeight / 2 + 2));
       } else {
         this.phase = 'playing';
         this.spawnActive();
@@ -258,7 +313,7 @@ export class BurgerScene extends Phaser.Scene {
       this.placed.slice().reverse().forEach((layer, index) => {
         this.fall(layer, index % 2 ? -1 : 1, 22 * index, 390);
       });
-      this.burst(cx, this.content.base.topY - 35, 165, false);
+      this.burst(cx, this.plateY - 35, 165, false);
     } else {
       falling.destroy();
     }
@@ -351,7 +406,7 @@ export class BurgerScene extends Phaser.Scene {
     if (!art) return;
     this.athlete.setTexture(useReaction ? reaction : `char_${id}`)
       .setOrigin(art.pivotPx[0] / art.framePx[0], art.pivotPx[1] / art.framePx[1])
-      .setDisplaySize(158, 158).setPosition(104, 1220);
+      .setDisplaySize(158, 158).setPosition(105, this.plateY + 107);
   }
 
   private reactAthlete(pose: 'happy' | 'sad') {
@@ -387,8 +442,8 @@ export class BurgerScene extends Phaser.Scene {
     const { width, height } = this.content.world;
     const x = width / 2;
     const medal = burgerMedal(this.content, this.totalScore);
-    this.add.rectangle(x, height / 2, width, height, toInt(MENU_COLOR.overlay), 0.72)
-      .setDepth(D.done).setInteractive();
+    document.body.classList.add('game-overlay');
+    this.add.zone(x, height / 2, width, height).setDepth(D.done).setInteractive();
     this.panel(x, 640, 628, 883, D.done + 1);
     this.label(x, 289, COPY.resultTitle, 60, D.done + 2);
     if (medal !== 'none') {

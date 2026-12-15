@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <title>푸드 올림픽 — 초밥 던지기 (프로토타입)</title>
+    <title>푸드 올림픽</title>
     <style>
       :root {
         --festival-sky: #64bdeb;
@@ -35,6 +35,15 @@
         background: var(--festival-image, none) center / cover no-repeat;
         filter: blur(14px);
         transform: scale(1.1);
+      }
+      body.burger-court::before { visibility: hidden; }
+      .burger-court-image {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        pointer-events: none;
       }
       body.game-overlay::after {
         background: var(--festival-overlay);
