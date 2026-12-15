@@ -36,14 +36,18 @@
         filter: blur(14px);
         transform: scale(1.1);
       }
-      body.burger-court::before { visibility: hidden; }
-      .burger-court-image {
+      body.festival-court::before { visibility: hidden; }
+      .festival-court-image {
         position: fixed;
         inset: 0;
         width: 100%;
         height: 100%;
         object-fit: cover;
         pointer-events: none;
+      }
+      body.festival-court-shaded::after {
+        background: var(--festival-overlay);
+        opacity: 0.48;
       }
       body.game-overlay::after {
         background: var(--festival-overlay);
