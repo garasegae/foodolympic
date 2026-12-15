@@ -26,6 +26,7 @@
 | 대회 메타 엔진·콘텐츠 | `src/engine/tournament.ts` + `content/tournament.json`·`rivals.json` (SSOT) · 흐름 `src/game/tournamentFlow.ts` · 씬 `TournamentScene`/`TournamentResultScene` |
 | 손맛(콤보 크레셴도·올퍼펙트 피날레) | `src/game/juice.ts` + `content/juice.json`(SSOT) · `FeedbackBus.firePitched` |
 | 오늘의 대회 날짜 시드·스트릭·성적표 카드 | `src/game/daily.ts`(시드·스트릭 세이브) · `src/game/scorecard.ts`(PNG 공유, 서버 0) |
+| 선수 선택 화면(5종목 공통)·일시정지 | `GameScene.showCharacterSelect`(단일 레이아웃, 모드 토글=초밥 전용) · 공용 `src/game/pause.ts`(PauseOverlay 씬 + `installPauseButton`) — D-020 |
 
 | 승인 아트 적용·피벗·토큰·납품 범위 | [design/design-rules.md](design/design-rules.md) → [FOOD-A001 전달서](../art/_inbox/FOOD-A001-20261212/HANDOFF.md) |
 | 아트 통합 결과·워홀 회신 | [design/food-a001-response.md](design/food-a001-response.md) |

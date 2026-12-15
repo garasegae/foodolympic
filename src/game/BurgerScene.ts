@@ -20,6 +20,7 @@ import { ART, FONT, MOTION, TEX, toInt } from './art';
 import { BURGER_ASSETS, INGREDIENTS, burgerFeedback, burgerTexture } from './burgerArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
 import { bindMenuPress } from './menuPress';
+import { installPauseButton } from './pause';
 import rawBurger from '../content/burger-stack.json';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
@@ -104,6 +105,7 @@ export class BurgerScene extends Phaser.Scene {
       if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     }
     if (!this.textures.exists(`char_${id}`)) this.load.image(`char_${id}`, TEX[`char_${id}`]);
+    if (!this.textures.exists('icon_pause')) this.load.svg('icon_pause', TEX.icon_pause, { width: 64, height: 64 });
   }
 
   create() {
@@ -165,13 +167,16 @@ export class BurgerScene extends Phaser.Scene {
     const x = this.content.world.width / 2;
     const titlePanel = this.panel(242, 79, 420, 100, D.hud);
     const title = this.label(56, 79, COPY.title, 44, D.hud + 1).setOrigin(0, 0.5);
-    const hub = this.action(588, 79, 200, 100, COPY.hub, D.hud, true, () => this.scene.start('hub'));
+    const pause = installPauseButton(this, {
+      event: 'burger', fb: burgerFeedback,
+      athleteId: () => this.athleteId, canPause: () => this.phase === 'playing',
+    });
     const matchPanel = this.panel(x, 198, 656, 106, D.hud);
     this.roundText = this.label(57, 175, '', 35, D.hud + 1).setOrigin(0, 0.5);
     this.scoreText = this.label(661, 175, '', 39, D.hud + 1).setOrigin(1, 0.5);
     const layers = this.label(57, 222, COPY.layers, 28, D.hud + 1, MENU_COLOR.secondary).setOrigin(0, 0.5);
     this.progress = this.add.graphics().setDepth(D.hud + 1);
-    this.hud = this.add.container(0, 0, [titlePanel, title, ...hub, matchPanel, this.roundText, this.scoreText, layers, this.progress])
+    this.hud = this.add.container(0, 0, [titlePanel, title, ...pause, matchPanel, this.roundText, this.scoreText, layers, this.progress])
       .setDepth(D.hud);
     this.hintText = this.label(x, this.plateY + 162, COPY.drop, 34, D.fx + 1);
     this.hintPanel = this.panel(x, this.plateY + 162, this.hintText.width + 48, 66, D.fx);

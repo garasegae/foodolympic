@@ -12,7 +12,6 @@ import { ART, AUDIO, AUDIO_MIX, COLOR, FONT, MOTION, TEX, WINDSOCK, originOf, pl
 import { FeedbackBus, type AudioConfig } from './audio';
 import { burgerFeedback } from './burgerArt';
 import { pourFeedback, rhythmFeedback, sliceFeedback } from './festivalEventArt';
-import { mountFestivalBackdrop } from './festivalBackdrop';
 import { bindMenuPress } from './menuPress';
 import rawContent from '../content/sushi-toss.json';
 import rawChars from '../content/characters.json';
@@ -138,6 +137,7 @@ export class GameScene extends Phaser.Scene {
 
   init(data: { event?: 'sushi' | 'burger' | 'pour' | 'rhythm' | 'slice'; seed?: number; tournament?: TournamentCtx } = {}) {
     this.selectionEvent = data.event ?? 'sushi';
+    if (this.selectionEvent !== 'sushi') this.mode = 'normal'; // 오늘의 도전은 sushi 전용.
     this.tournament = data.tournament;
     this.content = validateContent(rawContent);
     this.chars = validateCharacters(rawChars);
@@ -159,7 +159,6 @@ export class GameScene extends Phaser.Scene {
     for (const key of selectionKeys) {
       if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     }
-    if (this.selectionEvent === 'burger') return;
     if (!this.textures.exists('bg')) this.load.image('bg', TEX.bg);
     this.load.image('launcher', TEX.launcher);
     if (!this.textures.exists('sushi')) this.load.image('sushi', TEX.sushi);
@@ -193,11 +192,6 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
-    if (this.selectionEvent === 'burger') {
-      mountFestivalBackdrop(this, 'bg_clean');
-      this.showCharacterSelect();
-      return;
-    }
     this.buildBackground();
 
     this.gfxShadow = this.add.graphics().setDepth(D.shadow);
@@ -360,14 +354,12 @@ export class GameScene extends Phaser.Scene {
   // ---- 캐릭터 선택 ----
   private showCharacterSelect() {
     this.phase = 'select';
-    const burger = this.selectionEvent === 'burger';
-    if (!burger) {
-      this.setBackdropDim(false);
-      this.clearOnboard();
-      this.sushiImg.setVisible(false);
-      this.athleteImg?.setVisible(false);
-      this.setPlayVisuals(false);
-    }
+    // 5종목 공통: 경기장 코트는 숨기고(렌더만), 동일 레이아웃의 선수 선택 메뉴를 올린다.
+    this.setBackdropDim(false);
+    this.clearOnboard();
+    this.sushiImg.setVisible(false);
+    this.athleteImg?.setVisible(false);
+    this.setPlayVisuals(false);
 
     for (const object of this.selectObjects) object.destroy();
     this.selectObjects = [];
@@ -377,15 +369,18 @@ export class GameScene extends Phaser.Scene {
     const active = Math.max(0, roster.findIndex((character) => character.id === this.featuredId));
     const featured = roster[active];
     const center = this.content.world.width / 2;
+    // 종목 선택 모드는 sushi만(날짜 시드 '오늘의 도전' 구현 종목). 나머지는 자유 플레이 단일.
+    const hasDaily = this.selectionEvent === 'sushi';
+    const eventName = (menu.hub as Record<string, string>)[`${this.selectionEvent}Name`] ?? '';
 
-    const headerY = burger ? 104 : 95;
-    items.push(this.menuPlate(360, headerY, 656, burger ? 152 : 128, D.hudPanel));
-    items.push(this.menuText(58, burger ? 81 : headerY, copy.title, 49).setOrigin(0, 0.5));
-    if (burger) items.push(this.menuText(60, 132, menu.burger.title, 32, D.hud, MENU_COLOR.secondary).setOrigin(0, 0.5));
-    this.addToggleChip(burger ? 482 : 500, headerY, copy.haptics, 'icon_haptic', () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics(), items, D.hudPanel + 1);
-    this.addToggleChip(burger ? 612 : 630, headerY, copy.sound, 'icon_sound', () => this.fb.isSoundOn(), () => this.fb.toggleSound(), items, D.hudPanel + 1);
+    // 헤더: 제목 + 종목명 서브타이틀 + 소리/진동 토글(전 종목 동일).
+    items.push(this.menuPlate(360, 104, 656, 152, D.hudPanel));
+    items.push(this.menuText(58, 81, copy.title, 49).setOrigin(0, 0.5));
+    items.push(this.menuText(60, 132, eventName, 32, D.hud, MENU_COLOR.secondary).setOrigin(0, 0.5));
+    this.addToggleChip(500, 104, copy.haptics, 'icon_haptic', () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics(), items, D.hudPanel + 1);
+    this.addToggleChip(630, 104, copy.sound, 'icon_sound', () => this.fb.isSoundOn(), () => this.fb.toggleSound(), items, D.hudPanel + 1);
 
-    const modes: Mode[] = burger ? [] : ['normal', 'daily'];
+    const modes: Mode[] = hasDaily ? ['normal', 'daily'] : [];
     modes.forEach((mode, index) => {
       this.addMenuAction(items, 194 + index * 332, 229, 324, 110, copy[mode], () => {
         if (mode === this.mode) return;
@@ -395,24 +390,23 @@ export class GameScene extends Phaser.Scene {
       }, D.hudPanel, this.mode === mode);
     });
 
-    const portraitLift = burger ? 64 : 0;
-    items.push(this.menuPlate(center, burger ? 447 : 565, 656, burger ? 464 : 534, D.hudPanel));
+    items.push(this.menuPlate(center, 565, 656, 534, D.hudPanel));
     const podium = this.add.graphics().setDepth(D.hudPanel + 1);
     podium.fillStyle(toInt(MENU_COLOR.courtTint));
-    podium.fillEllipse(center, 472 - portraitLift, 382, 305);
+    podium.fillEllipse(center, 472, 382, 305);
     podium.fillStyle(toInt(MENU_COLOR.inactive));
-    podium.fillEllipse(center, 588 - portraitLift, 294, 49);
+    podium.fillEllipse(center, 588, 294, 49);
     podium.fillStyle(toInt(MENU_COLOR.brass));
-    podium.fillEllipse(center, 582 - portraitLift, 294, 41);
+    podium.fillEllipse(center, 582, 294, 41);
     podium.fillStyle(toInt(MENU_COLOR.paper));
-    podium.fillEllipse(center, 577 - portraitLift, 274, 32);
-    items.push(podium, this.lineupPortrait(featured, center, 571 - portraitLift, 264));
-    items.push(this.menuText(center, burger ? 606 : 643, featured.name, 55));
+    podium.fillEllipse(center, 577, 274, 32);
+    items.push(podium, this.lineupPortrait(featured, center, 571, 264));
+    items.push(this.menuText(center, 643, featured.name, 55));
     const description = featured.tagline ?? featured.kind;
-    if (!burger) items.push(this.menuText(center, 700, description, 30, D.hud, MENU_COLOR.secondary));
+    items.push(this.menuText(center, 700, description, 30, D.hud, MENU_COLOR.secondary));
 
     const stats = [featured.stats.power, featured.stats.precision, featured.stats.stability];
-    if (!burger) stats.forEach((value, index) => {
+    stats.forEach((value, index) => {
       const x = 158 + index * 202;
       const color = [COLOR.power, COLOR.precision, COLOR.stability][index];
       const track = this.add.graphics().setDepth(D.hud);
@@ -427,13 +421,13 @@ export class GameScene extends Phaser.Scene {
 
     const first = Phaser.Math.Clamp(active - 1, 0, Math.max(0, roster.length - 3));
     const visible = roster.slice(first, first + 3);
-    const lineupY = burger ? 835 : 935;
+    const lineupY = 935;
     visible.forEach((character, index) => {
       const x = center + (index - (visible.length - 1) / 2) * 222;
       const current = character === featured;
       items.push(this.menuPlate(x, lineupY, 208, 166, D.hudPanel, current));
-      items.push(this.lineupPortrait(character, x, lineupY + (burger ? 27 : 18), 90));
-      items.push(this.menuText(x, lineupY + (burger ? 57 : 53), character.name, 31, D.hud, current ? MENU_COLOR.white : MENU_COLOR.ink));
+      items.push(this.lineupPortrait(character, x, lineupY + 18, 90));
+      items.push(this.menuText(x, lineupY + 53, character.name, 31, D.hud, current ? MENU_COLOR.white : MENU_COLOR.ink));
       items.push(this.menuZone(x, lineupY, 208, 166, D.hud, () => {
         if (character === featured) return;
         this.featuredId = character.id;
@@ -442,15 +436,10 @@ export class GameScene extends Phaser.Scene {
       }));
     });
     const openHub = () => { this.fb.fire('select'); this.scene.start('hub'); };
-    if (burger) {
-      this.addMenuAction(items, 154, 1050, 244, 126, menu.hub.title, openHub, D.hudPanel);
-      this.addMenuAction(items, 491, 1050, 394, 126, copy.start, () => this.pickCharacter(featured), D.hudPanel, true);
-    } else {
-      this.addMenuAction(items, center, 1125, 656, 116, copy.start, () => this.pickCharacter(featured), D.hudPanel, true);
-      items.push(this.menuText(130, 1228, `‹ ${menu.hub.title}`, 30, D.hud, MENU_COLOR.secondary));
-      items.push(this.menuZone(130, 1228, 220, 90, D.hud, openHub));
-    }
-    if (!burger && this.mode === 'daily') {
+    this.addMenuAction(items, center, 1125, 656, 116, copy.start, () => this.pickCharacter(featured), D.hudPanel, true);
+    items.push(this.menuText(130, 1228, `‹ ${menu.hub.title}`, 30, D.hud, MENU_COLOR.secondary));
+    items.push(this.menuZone(130, 1228, 220, 90, D.hud, openHub));
+    if (hasDaily && this.mode === 'daily') {
       const best = this.readDailyBest(this.todayKey());
       items.push(this.menuText(center, 1228, `${menu.result.dailyBest}  ${this.formatScore(best)}`, 31));
     }

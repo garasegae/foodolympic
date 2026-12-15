@@ -20,6 +20,7 @@ import { burgerFeedback } from './burgerArt';
 import { applyFestivalPivot, loadFestivalArt, rhythmArt, rhythmFeedback } from './festivalEventArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
 import { bindMenuPress } from './menuPress';
+import { installPauseButton } from './pause';
 import rawRhythm from '../content/rhythm-pound.json';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
@@ -103,6 +104,7 @@ export class RhythmScene extends Phaser.Scene {
       if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     }
     if (!this.textures.exists(`char_${id}`)) this.load.image(`char_${id}`, TEX[`char_${id}`]);
+    if (!this.textures.exists('icon_pause')) this.load.svg('icon_pause', TEX.icon_pause, { width: 64, height: 64 });
     loadFestivalArt(this, ['rhythm_lane', 'rhythm_hitring', 'rhythm_mallet', 'rhythm_note', 'rhythm_fx_pound', 'hub_thumb_rhythm']);
   }
 
@@ -122,6 +124,7 @@ export class RhythmScene extends Phaser.Scene {
     this.input.on('pointerdown', this.onDown, this);
     const surface = this.game.canvas.parentElement;
     const outDown = (e: PointerEvent) => {
+      if (!this.scene.isActive()) return; // 일시정지 중엔 raw DOM 입력 무시.
       if (e.target === surface && e.isPrimary && e.button === 0) this.tapNow();
     };
     surface?.addEventListener('pointerdown', outDown);
@@ -161,13 +164,16 @@ export class RhythmScene extends Phaser.Scene {
     const x = this.content.world.width / 2;
     const titlePanel = this.panel(360, 79, 656, 100, D.hud);
     const title = this.label(56, 79, COPY.title, 44, D.hud + 1).setOrigin(0, 0.5);
-    const hub = this.action(566, 79, 194, 72, COPY.hub, D.hud, true, () => this.scene.start('hub'));
+    const pause = installPauseButton(this, {
+      event: 'rhythm', fb: rhythmFeedback,
+      athleteId: () => this.athleteId, canPause: () => this.phase === 'playing',
+    });
     const matchPanel = this.panel(x, 198, 656, 106, D.hud);
     this.roundText = this.label(57, 175, '', 35, D.hud + 1).setOrigin(0, 0.5);
     this.scoreText = this.label(661, 175, '', 39, D.hud + 1).setOrigin(1, 0.5);
     this.comboText = this.label(57, 222, '', 28, D.hud + 1, MENU_COLOR.secondary).setOrigin(0, 0.5);
     this.progress = this.add.graphics().setDepth(D.hud + 1);
-    this.hud = this.add.container(0, 0, [titlePanel, title, ...hub, matchPanel,
+    this.hud = this.add.container(0, 0, [titlePanel, title, ...pause, matchPanel,
       this.roundText, this.scoreText, this.comboText, this.progress]).setDepth(D.hud);
     this.hintText = this.label(x, 1128, COPY.tap, 34, D.fx + 1);
     this.hintPanel = this.panel(x, 1128, this.hintText.width + 48, 66, D.fx);
