@@ -1,18 +1,19 @@
 import Phaser from 'phaser';
-import { MENU_COLOR, POUR_PROTO, RHYTHM_PROTO } from './palette';
+import { MENU_COLOR } from './palette';
 import { FONT, TEX, toInt } from './art';
 import { burgerFeedback, burgerTexture } from './burgerArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
+import { loadFestivalArt } from './festivalEventArt';
 import { bindMenuPress } from './menuPress';
 import menu from '../content/menu.json';
 
 const HUB = menu.hub;
 
 const EVENTS = [
-  { texture: 'sushi', name: HUB.sushiName, desc: HUB.sushiDesc, color: MENU_COLOR.courtTint, data: {}, thumb: 'none' },
-  { texture: 'hub_thumb_burger', name: HUB.burgerName, desc: HUB.burgerDesc, color: MENU_COLOR.brass, data: { event: 'burger' }, thumb: 'none' },
-  { texture: '', name: HUB.pourName, desc: HUB.pourDesc, color: POUR_PROTO.glassBody, data: { event: 'pour' }, thumb: 'glass' },
-  { texture: '', name: HUB.rhythmName, desc: HUB.rhythmDesc, color: RHYTHM_PROTO.accent, data: { event: 'rhythm' }, thumb: 'pound' },
+  { texture: 'sushi', name: HUB.sushiName, desc: HUB.sushiDesc, color: MENU_COLOR.courtTint, data: {} },
+  { texture: 'hub_thumb_burger', name: HUB.burgerName, desc: HUB.burgerDesc, color: MENU_COLOR.brass, data: { event: 'burger' } },
+  { texture: 'hub_thumb_pour', name: HUB.pourName, desc: HUB.pourDesc, color: MENU_COLOR.courtTint, data: { event: 'pour' } },
+  { texture: 'hub_thumb_rhythm', name: HUB.rhythmName, desc: HUB.rhythmDesc, color: MENU_COLOR.brass, data: { event: 'rhythm' } },
 ] as const;
 
 export class EventHubScene extends Phaser.Scene {
@@ -24,6 +25,7 @@ export class EventHubScene extends Phaser.Scene {
     if (!this.textures.exists('bg')) this.load.image('bg', TEX.bg);
     if (!this.textures.exists('sushi')) this.load.image('sushi', TEX.sushi);
     if (!this.textures.exists('hub_thumb_burger')) this.load.image('hub_thumb_burger', burgerTexture('hub_thumb_burger'));
+    loadFestivalArt(this, ['hub_thumb_pour', 'hub_thumb_rhythm']);
     if (!this.textures.exists('icon_back')) this.load.svg('icon_back', TEX.icon_back, { width: 56, height: 56 });
   }
 
@@ -55,14 +57,8 @@ export class EventHubScene extends Phaser.Scene {
     const thumbX = left + 120;
     g.fillStyle(toInt(card.color)).fillCircle(thumbX, y, r);
     g.lineStyle(3, toInt(MENU_COLOR.white)).strokeCircle(thumbX, y, r);
-    if (card.texture && this.textures.exists(card.texture)) {
-      const thumb = this.add.image(thumbX, y, card.texture).setDepth(6);
-      thumb.setScale(Math.min(r * 1.86 / thumb.width, r * 1.73 / thumb.height));
-    } else if (card.thumb === 'pound') {
-      this.drawPoundThumb(thumbX, y, r); // 리듬 임시 썸네일(아트 발주 전)
-    } else {
-      this.drawGlassThumb(thumbX, y, r); // 음료 임시 썸네일(아트 발주 전)
-    }
+    const thumb = this.add.image(thumbX, y, card.texture).setDepth(6);
+    thumb.setScale(Math.min(r * 1.86 / thumb.width, r * 1.73 / thumb.height));
 
     const textX = left + 229;
     const nameSize = Math.round(h * 0.19);
@@ -86,29 +82,4 @@ export class EventHubScene extends Phaser.Scene {
     });
   }
 
-  /** 음료 종목 임시 썸네일(아트 발주 전 — 유리잔+음료 도형). */
-  private drawGlassThumb(cx: number, cy: number, r: number) {
-    const g = this.add.graphics().setDepth(6);
-    const w = r * 1.15;
-    const h = r * 1.44;
-    const left = cx - w / 2;
-    const top = cy - h / 2;
-    g.fillStyle(toInt(POUR_PROTO.liquid), 0.95).fillRoundedRect(left + 6, top + h * 0.42, w - 12, h * 0.58 - 6, 10);
-    g.fillStyle(toInt(POUR_PROTO.foam), 0.95).fillRoundedRect(left + 6, top + h * 0.42 - 4, w - 12, 12, 6);
-    g.lineStyle(6, toInt(POUR_PROTO.glassEdge), 0.95).strokeRoundedRect(left, top, w, h, 16);
-    g.lineStyle(5, toInt(POUR_PROTO.target), 0.9).lineBetween(left - 8, top + h * 0.36, left + w + 8, top + h * 0.36);
-  }
-
-  /** 리듬 종목 임시 썸네일(아트 발주 전 — 떡메+박자 링). */
-  private drawPoundThumb(cx: number, cy: number, r: number) {
-    const g = this.add.graphics().setDepth(6);
-    // 떡(둥근 블록)
-    g.fillStyle(toInt(RHYTHM_PROTO.note), 0.95).fillRoundedRect(cx - r * 0.55, cy + r * 0.1, r * 1.1, r * 0.5, 8);
-    g.lineStyle(4, toInt(RHYTHM_PROTO.noteEdge), 0.95).strokeRoundedRect(cx - r * 0.55, cy + r * 0.1, r * 1.1, r * 0.5, 8);
-    // 떡메(머리+자루) — 내려치는 각도
-    g.fillStyle(toInt(RHYTHM_PROTO.laneEdge), 1).fillRoundedRect(cx - r * 0.1, cy - r * 0.75, r * 0.55, r * 0.34, 7);
-    g.lineStyle(10, toInt(RHYTHM_PROTO.laneEdge), 1).lineBetween(cx + r * 0.15, cy - r * 0.5, cx + r * 0.6, cy + r * 0.05);
-    // 박자 링(타격 임팩트)
-    g.lineStyle(5, toInt(RHYTHM_PROTO.perfect), 0.9).strokeCircle(cx - r * 0.3, cy + r * 0.35, r * 0.28);
-  }
 }

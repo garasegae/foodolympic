@@ -64,6 +64,7 @@
     "medal": { "gold": "금메달", "silver": "은메달", "bronze": "동메달", "none": "메달 없음" }
   },
   "pour": {
+    "target": "목표선",
     "title": "음료 따르기",
     "round": "라운드",
     "score": "점수",

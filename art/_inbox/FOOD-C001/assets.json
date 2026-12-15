@@ -1,0 +1,204 @@
+{
+  "items": {
+    "pour_glass_back": {
+      "file": "assets/pour_glass_back.png",
+      "framePx": [
+        360,
+        640
+      ],
+      "pivotPx": [
+        180.0,
+        320.0
+      ]
+    },
+    "pour_glass_front": {
+      "file": "assets/pour_glass_front.png",
+      "framePx": [
+        360,
+        640
+      ],
+      "pivotPx": [
+        180.0,
+        320.0
+      ]
+    },
+    "pour_tap": {
+      "file": "assets/pour_tap.png",
+      "framePx": [
+        260,
+        286
+      ],
+      "pivotPx": [
+        131,
+        275
+      ]
+    },
+    "hub_thumb_pour": {
+      "file": "assets/hub_thumb_pour.png",
+      "framePx": [
+        158,
+        245
+      ],
+      "pivotPx": [
+        79.0,
+        122.5
+      ]
+    },
+    "pour_surface_citrus": {
+      "file": "assets/pour_surface_citrus.png",
+      "framePx": [
+        420,
+        84
+      ],
+      "pivotPx": [
+        210.0,
+        42.0
+      ]
+    },
+    "pour_spill_citrus": {
+      "file": "assets/pour_spill_citrus.png",
+      "framePx": [
+        430,
+        397
+      ],
+      "pivotPx": [
+        215.0,
+        198.5
+      ]
+    },
+    "pour_stream_citrus": {
+      "file": "assets/pour_stream_citrus.png",
+      "framePx": [
+        70,
+        370
+      ],
+      "pivotPx": [
+        35.0,
+        185.0
+      ]
+    },
+    "pour_body_citrus": {
+      "file": "assets/pour_body_citrus.png",
+      "framePx": [
+        224,
+        288
+      ],
+      "pivotPx": [
+        112.0,
+        144.0
+      ]
+    },
+    "pour_surface_berry": {
+      "file": "assets/pour_surface_berry.png",
+      "framePx": [
+        420,
+        84
+      ],
+      "pivotPx": [
+        210.0,
+        42.0
+      ]
+    },
+    "pour_spill_berry": {
+      "file": "assets/pour_spill_berry.png",
+      "framePx": [
+        430,
+        397
+      ],
+      "pivotPx": [
+        215.0,
+        198.5
+      ]
+    },
+    "pour_stream_berry": {
+      "file": "assets/pour_stream_berry.png",
+      "framePx": [
+        70,
+        370
+      ],
+      "pivotPx": [
+        35.0,
+        185.0
+      ]
+    },
+    "pour_body_berry": {
+      "file": "assets/pour_body_berry.png",
+      "framePx": [
+        224,
+        288
+      ],
+      "pivotPx": [
+        112.0,
+        144.0
+      ]
+    },
+    "pour_surface_lime": {
+      "file": "assets/pour_surface_lime.png",
+      "framePx": [
+        420,
+        84
+      ],
+      "pivotPx": [
+        210.0,
+        42.0
+      ]
+    },
+    "pour_spill_lime": {
+      "file": "assets/pour_spill_lime.png",
+      "framePx": [
+        430,
+        397
+      ],
+      "pivotPx": [
+        215.0,
+        198.5
+      ]
+    },
+    "pour_stream_lime": {
+      "file": "assets/pour_stream_lime.png",
+      "framePx": [
+        70,
+        370
+      ],
+      "pivotPx": [
+        35.0,
+        185.0
+      ]
+    },
+    "pour_body_lime": {
+      "file": "assets/pour_body_lime.png",
+      "framePx": [
+        224,
+        288
+      ],
+      "pivotPx": [
+        112.0,
+        144.0
+      ]
+    }
+  },
+  "geometry": {
+    "glassWorld": {
+      "x": 206,
+      "y": 419,
+      "width": 308,
+      "height": 578
+    },
+    "fillRectPx": {
+      "left": 26,
+      "top": 47,
+      "width": 308,
+      "height": 535
+    },
+    "surfaceCenterOffsetWorld": -2,
+    "nozzleWorld": [
+      360,
+      400
+    ],
+    "flavors": [
+      "citrus",
+      "berry",
+      "lime"
+    ]
+  }
+}
