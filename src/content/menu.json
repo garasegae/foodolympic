@@ -15,6 +15,14 @@
       "macaron": "퍼펙트를 노리는 정밀 투구"
     }
   },
+  "play": {
+    "round": "라운드",
+    "score": "점수",
+    "remaining": "남은 초밥",
+    "miss": "빗나감",
+    "obstacle": "장애물 충돌",
+    "onboard": "아래로 당겼다 놓아 던져요"
+  },
   "pause": {
     "title": "일시정지",
     "resume": "이어하기",

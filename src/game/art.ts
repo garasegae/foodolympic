@@ -7,6 +7,7 @@ import specA2 from '../../art/_inbox/FOOD-A002-FULL-R1-20261213/assets.json';
 import specA3 from '../../art/_inbox/FOOD-A003-WINDSOCK-R1-20261213/assets.json';
 import audioSpec from '../../art/_inbox/FOOD-A002-FULL-R1-20261213/audio.json';
 import motionSpec from '../../art/_inbox/FOOD-A002-FULL-R1-20261213/motion.json';
+import { MENU_COLOR } from './palette';
 // Vite 동적 누락 방지: 폴더 전체를 glob로 명시 묶음(INTEGRATION.md 권고). 런타임은 PNG 사용.
 const A2_IMG = import.meta.glob(
   '../../art/_inbox/FOOD-A002-FULL-R1-20261213/assets/*.png',
@@ -160,7 +161,7 @@ export const TEX: Record<string, string> = {
   plate_x2_mask: svgUrl(rawMaskP2),
   plate_x3_mask: svgUrl(rawMaskP3),
   wind: svgUrl(rawWind),
-  icon_pause: svgUrl(rawPause),
+  icon_pause: svgUrl(rawPause.replace(/color="[^"]+"/, `color="${MENU_COLOR.white}"`)),
   icon_back: svgUrl(rawBack),
   icon_retry: svgUrl(rawRetry),
   // ---- FOOD-A002 전체본(런타임 PNG) ----
