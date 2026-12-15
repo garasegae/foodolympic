@@ -31,6 +31,13 @@ export const BurgerContentSchema = z.object({
     comboStep: z.number().nonnegative(),
     comboMax: z.number().nonnegative(),
   }),
+  statMods: z
+    .object({
+      perfectEpsSpan: z.number().nonnegative(),
+      graceSpan: z.number().nonnegative(),
+      scoreMultSpan: z.number().nonnegative(),
+    })
+    .optional(),
   medals: z
     .object({ gold: z.number(), silver: z.number(), bronze: z.number() })
     .optional(),
@@ -88,6 +95,31 @@ export const NEUTRAL_BURGER_MODS: BurgerMods = {
   grace: 0,
   scoreMult: 1,
 };
+
+/** 선수 능력치(0..1, 0.5=중립)의 트레이드오프 출처. */
+export interface AthleteStats {
+  power: number;
+  precision: number;
+  stability: number;
+}
+
+/**
+ * 선수 스탯 → 햄버거 보정값(순수).
+ * 0.5 기준(=보정 없음)에서 위아래로 트레이드오프(초밥 resolveMods와 동일 철학).
+ *  - 정밀 precision → 퍼펙트 창(perfectEps) ±
+ *  - 안정 stability → 가장자리 관용(grace) ±
+ *  - 파워 power      → 점수 배수(scoreMult) ±
+ * statMods가 없으면 중립.
+ */
+export function burgerModsFromStats(stats: AthleteStats, content: BurgerContent): BurgerMods {
+  const m = content.statMods;
+  if (!m) return NEUTRAL_BURGER_MODS;
+  return {
+    perfectEps: (stats.precision - 0.5) * m.perfectEpsSpan,
+    grace: (stats.stability - 0.5) * m.graceSpan,
+    scoreMult: 1 + (stats.power - 0.5) * m.scoreMultSpan,
+  };
+}
 
 const GOLDEN = 2654435761;
 

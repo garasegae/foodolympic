@@ -8,6 +8,7 @@ import {
   simulateRound,
   burgerMedal,
   burgerPointsToNext,
+  burgerModsFromStats,
   NEUTRAL_BURGER_MODS,
   type BurgerContent,
   type StackLayer,
@@ -209,6 +210,30 @@ describe('캐릭터 보정(BurgerMods)', () => {
     const a = resolveDrop(content, round, [], x, 0, NEUTRAL_BURGER_MODS);
     const b = resolveDrop(content, round, [], x, 0, { perfectEps: 0, grace: 0, scoreMult: 2 });
     expect(b.score).toBe(Math.round(a.score * 2));
+  });
+});
+
+describe('선수 스탯 보정(burgerModsFromStats)', () => {
+  it('밸런스(0.5/0.5/0.5)는 중립', () => {
+    const m = burgerModsFromStats({ power: 0.5, precision: 0.5, stability: 0.5 }, content);
+    expect(m.perfectEps).toBeCloseTo(0);
+    expect(m.grace).toBeCloseTo(0);
+    expect(m.scoreMult).toBeCloseTo(1);
+  });
+
+  it('정밀↑ → 퍼펙트 창 확대 / 파워↑ → 점수 배수↑ / 안정↓ → 관용↓', () => {
+    const tech = burgerModsFromStats({ power: 0.35, precision: 0.85, stability: 0.3 }, content);
+    expect(tech.perfectEps).toBeGreaterThan(0);
+    expect(tech.scoreMult).toBeLessThan(1);
+
+    const powerType = burgerModsFromStats({ power: 0.85, precision: 0.4, stability: 0.25 }, content);
+    expect(powerType.scoreMult).toBeGreaterThan(1);
+    expect(powerType.grace).toBeLessThan(0);
+  });
+
+  it('statMods가 없으면 중립', () => {
+    const bare = { ...content, statMods: undefined };
+    expect(burgerModsFromStats({ power: 1, precision: 1, stability: 0 }, bare)).toBe(NEUTRAL_BURGER_MODS);
   });
 });
 

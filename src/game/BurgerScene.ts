@@ -6,10 +6,15 @@ import {
   resolveDrop,
   burgerMedal,
   burgerPointsToNext,
+  burgerModsFromStats,
+  NEUTRAL_BURGER_MODS,
   type BurgerContent,
   type BurgerRound,
+  type BurgerMods,
   type StackLayer,
 } from '../engine/burgerstack';
+import { validateCharacters } from '../engine/characters';
+import rawChars from '../content/characters.json';
 import { MENU_COLOR } from './palette';
 import { ART, FONT, MOTION, TEX, toInt } from './art';
 import { BURGER_ASSETS, BurgerLayerSprite, INGREDIENTS, burgerFeedback, burgerTexture } from './burgerArt';
@@ -42,6 +47,7 @@ export class BurgerScene extends Phaser.Scene {
   private totalScore = 0;
   private roundStartMs = 0;
   private athleteId = 'gimbap';
+  private mods: BurgerMods = NEUTRAL_BURGER_MODS;
   private athlete!: Phaser.GameObjects.Image;
   private athleteTimer?: Phaser.Time.TimerEvent;
   private active?: BurgerLayerSprite;
@@ -66,6 +72,10 @@ export class BurgerScene extends Phaser.Scene {
     this.seed = Date.now() >>> 0;
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.athleteId = data.athleteId ?? 'gimbap';
+    // 선택 선수의 스탯 → 햄버거 보정(정밀=퍼펙트창, 안정=관용, 파워=점수배수).
+    const roster = validateCharacters(rawChars).roster;
+    const athlete = roster.find((c) => c.id === this.athleteId) ?? roster[0];
+    this.mods = burgerModsFromStats(athlete.stats, this.content);
     this.athleteTimer = undefined;
     this.active = undefined;
     this.topBun = undefined;
@@ -234,7 +244,7 @@ export class BurgerScene extends Phaser.Scene {
     const { layerHeight } = this.content;
     const y = this.plateY - (this.stack.length + 0.5) * layerHeight;
     const dropX = falling.x;
-    const res = resolveDrop(this.content, this.round, this.stack, dropX, this.combo);
+    const res = resolveDrop(this.content, this.round, this.stack, dropX, this.combo, this.mods);
     const placedLayer = res.placed;
     const impact = () => {
       if (!placedLayer) {
