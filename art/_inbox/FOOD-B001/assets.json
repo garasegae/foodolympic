@@ -9,7 +9,8 @@
       "1ea8ec9be0749a3719c658da5d6ea76b50980a6ea6ea9318b27d0527955e29de",
       "d0f3e2946328a16560eed88cffd2933c289f0b7e951c54a601181c4cf0eacc8a"
     ],
-    "audio": "Original synthesized mono Foley and tones. No recorded or third-party samples."
+    "audio": "Original synthesized mono Foley and tones. No recorded or third-party samples.",
+    "roundedIngredientsSha256": "8c27d8a28ee586a038622fd41901368337943c8921b88238db1a9da02e0f8299"
   },
   "layers": [
     "burger_layer_patty",
@@ -33,13 +34,7 @@
       "frameWorld": [
         300,
         48
-      ],
-      "nineSlicePx": {
-        "left": 24,
-        "right": 24,
-        "top": 0,
-        "bottom": 0
-      }
+      ]
     },
     "burger_layer_cheese": {
       "file": "assets/burger_layer_cheese.png",
@@ -54,13 +49,7 @@
       "frameWorld": [
         300,
         48
-      ],
-      "nineSlicePx": {
-        "left": 24,
-        "right": 24,
-        "top": 0,
-        "bottom": 0
-      }
+      ]
     },
     "burger_layer_lettuce": {
       "file": "assets/burger_layer_lettuce.png",
@@ -75,13 +64,7 @@
       "frameWorld": [
         300,
         48
-      ],
-      "nineSlicePx": {
-        "left": 24,
-        "right": 24,
-        "top": 0,
-        "bottom": 0
-      }
+      ]
     },
     "burger_layer_tomato": {
       "file": "assets/burger_layer_tomato.png",
@@ -96,13 +79,7 @@
       "frameWorld": [
         300,
         48
-      ],
-      "nineSlicePx": {
-        "left": 24,
-        "right": 24,
-        "top": 0,
-        "bottom": 0
-      }
+      ]
     },
     "burger_layer_onion": {
       "file": "assets/burger_layer_onion.png",
@@ -117,13 +94,7 @@
       "frameWorld": [
         300,
         48
-      ],
-      "nineSlicePx": {
-        "left": 24,
-        "right": 24,
-        "top": 0,
-        "bottom": 0
-      }
+      ]
     },
     "burger_layer_sauce": {
       "file": "assets/burger_layer_sauce.png",
@@ -138,13 +109,7 @@
       "frameWorld": [
         300,
         48
-      ],
-      "nineSlicePx": {
-        "left": 24,
-        "right": 24,
-        "top": 0,
-        "bottom": 0
-      }
+      ]
     },
     "burger_plate": {
       "file": "assets/burger_plate.png",

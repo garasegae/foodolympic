@@ -17,7 +17,7 @@ import { validateCharacters } from '../engine/characters';
 import rawChars from '../content/characters.json';
 import { MENU_COLOR } from './palette';
 import { ART, FONT, MOTION, TEX, toInt } from './art';
-import { BURGER_ASSETS, BurgerLayerSprite, INGREDIENTS, burgerFeedback, burgerTexture } from './burgerArt';
+import { BURGER_ASSETS, INGREDIENTS, burgerFeedback, burgerTexture } from './burgerArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
 import { bindMenuPress } from './menuPress';
 import rawBurger from '../content/burger-stack.json';
@@ -26,7 +26,7 @@ import menu from '../content/menu.json';
 const BEST_KEY = 'foodolympic.burger.best.v1';
 const SLIDER_Y = 328;
 const PLATE_LIFT = 94;
-const LAYER_OVERLAP = 8;
+const LAYER_OVERLAP = 16;
 const D = { guide: 5, base: 10, layer: 20, active: 30, scrap: 35, fx: 60, hud: 100, done: 200 };
 const COPY = menu.burger;
 type Phase = 'playing' | 'resolving' | 'rounddone' | 'done';
@@ -42,7 +42,7 @@ export class BurgerScene extends Phaser.Scene {
   private roundIndex = 0;
   private round!: BurgerRound;
   private stack: StackLayer[] = [];
-  private placed: BurgerLayerSprite[] = [];
+  private placed: Phaser.GameObjects.Image[] = [];
   private combo = 0;
   private totalScore = 0;
   private roundStartMs = 0;
@@ -50,7 +50,7 @@ export class BurgerScene extends Phaser.Scene {
   private mods: BurgerMods = NEUTRAL_BURGER_MODS;
   private athlete!: Phaser.GameObjects.Image;
   private athleteTimer?: Phaser.Time.TimerEvent;
-  private active?: BurgerLayerSprite;
+  private active?: Phaser.GameObjects.Image;
   private topBun?: Phaser.GameObjects.Image;
   private guide!: Phaser.GameObjects.Graphics;
   private roundText!: Phaser.GameObjects.Text;
@@ -201,8 +201,8 @@ export class BurgerScene extends Phaser.Scene {
 
   private spawnActive() {
     const ingredient = INGREDIENTS[this.stack.length % INGREDIENTS.length];
-    this.active = new BurgerLayerSprite(this, ingredient, this.sliderPosition(), SLIDER_Y,
-      this.round.halfWidth * 2, this.content.layerHeight).setDepth(D.active);
+    this.active = this.add.image(this.sliderPosition(), SLIDER_Y, ingredient)
+      .setDisplaySize(this.round.halfWidth * 2, this.content.layerHeight).setDepth(D.active);
   }
 
   private sliderPosition(): number {
@@ -224,13 +224,10 @@ export class BurgerScene extends Phaser.Scene {
     }
     const left = cx - halfWidth;
     const right = cx + halfWidth;
-    this.guide.lineStyle(4, toInt(MENU_COLOR.primaryEdge), 0.7);
-    this.guide.beginPath();
-    this.guide.moveTo(left, y - 3);
-    this.guide.lineTo(left, y - 14);
-    this.guide.lineTo(right, y - 14);
-    this.guide.lineTo(right, y - 3);
-    this.guide.strokePath();
+    this.guide.fillStyle(toInt(MENU_COLOR.primaryEdge), 0.7)
+      .fillRoundedRect(left, y - 15, right - left, 4, 2)
+      .fillCircle(left + 2, y - 13, 4)
+      .fillCircle(right - 2, y - 13, 4);
   }
 
   private dropNow() {
@@ -254,7 +251,7 @@ export class BurgerScene extends Phaser.Scene {
       const width = placedLayer.halfW * 2;
       const x = placedLayer.cx;
       falling.setX(x).setDepth(D.layer + this.stack.length / 10);
-      falling.resizeLayer(width, layerHeight + LAYER_OVERLAP);
+      falling.setDisplaySize(width, layerHeight + LAYER_OVERLAP);
       this.placed.push(falling);
       this.stack.push(placedLayer);
       this.totalScore += res.score;
@@ -282,7 +279,7 @@ export class BurgerScene extends Phaser.Scene {
     }
   }
 
-  private topple(falling: BurgerLayerSprite, y: number) {
+  private topple(falling: Phaser.GameObjects.Image, y: number) {
     this.combo = 0;
     this.hidePerfect();
     burgerFeedback.fire('miss_topple');
@@ -301,7 +298,7 @@ export class BurgerScene extends Phaser.Scene {
     this.time.delayedCall(this.reduceMotion ? 360 : 620, () => this.endRound());
   }
 
-  private fall(sprite: BurgerLayerSprite, direction: number, delay: number, duration: number) {
+  private fall(sprite: Phaser.GameObjects.Image, direction: number, delay: number, duration: number) {
     this.tweens.add({
       targets: sprite, x: sprite.x + direction * 175,
       y: this.content.world.height + 80, angle: direction * 70, alpha: 0.5,
