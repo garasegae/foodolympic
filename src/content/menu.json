@@ -1,0 +1,32 @@
+{
+  "selection": {
+    "title": "선수 선택",
+    "normal": "일반",
+    "daily": "오늘의 도전",
+    "start": "경기 시작",
+    "sound": "소리",
+    "haptics": "진동",
+    "on": "켬",
+    "off": "끔",
+    "stats": ["파워", "정밀", "안정"],
+    "traits": {
+      "gimbap": "처음 던지기 좋은 균형형",
+      "hotdog": "멀리 뻗는 힘찬 투구",
+      "macaron": "퍼펙트를 노리는 정밀 투구"
+    }
+  },
+  "pause": {
+    "title": "일시정지",
+    "resume": "이어하기",
+    "restart": "다시하기",
+    "back": "선수 선택"
+  },
+  "result": {
+    "title": "경기 결과",
+    "score": "이번 점수",
+    "best": "최고 기록",
+    "dailyBest": "오늘 최고",
+    "retry": "같은 선수로 다시",
+    "back": "선수 선택"
+  }
+}

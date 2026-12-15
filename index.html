@@ -9,25 +9,42 @@
     <title>푸드 올림픽 — 초밥 던지기 (프로토타입)</title>
     <style>
       :root {
-        --bg: #0e1116;
+        --festival-sky: #64bdeb;
+        --festival-court: #73c7ad;
       }
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body {
         width: 100%;
         height: 100%;
-        background: var(--bg);
         overflow: hidden;
         overscroll-behavior: none;
         -webkit-user-select: none;
         user-select: none;
         touch-action: none;
       }
+      body {
+        background: linear-gradient(var(--festival-sky) 12%, var(--festival-court) 82%);
+      }
+      body::before, body::after {
+        content: '';
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+      }
+      body::before {
+        background: var(--festival-image, none) center / cover no-repeat;
+        filter: blur(14px);
+        transform: scale(1.1);
+      }
+      body.game-overlay::after {
+        background: var(--festival-overlay);
+        opacity: 0.62;
+      }
       #game {
-        width: 100%;
-        height: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        position: absolute;
+        z-index: 1;
+        inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+          env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
       }
       canvas { display: block; }
     </style>

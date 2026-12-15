@@ -29,3 +29,18 @@ export const PAL = {
 
 export const plateColor = (mult: number): number =>
   mult >= 3 ? PAL.plate3 : mult === 2 ? PAL.plate2 : PAL.plate1;
+
+export const MENU_COLOR = {
+  paper: '#fff5db',
+  paperEdge: '#ad915b',
+  courtTint: '#deefc9',
+  inactive: '#eadcba',
+  ink: '#3f2d1b',
+  secondary: '#42633a',
+  primary: '#176a51',
+  primaryEdge: '#104937',
+  shadow: '#173a28',
+  brass: '#e6b264',
+  white: '#fff9e7',
+  overlay: '#142e22',
+} as const;

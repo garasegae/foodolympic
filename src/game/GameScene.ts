@@ -6,12 +6,13 @@ import {
   NEUTRAL_MODS, resolveMods, validateCharacters,
   type Character, type CharactersConfig, type CharacterMods,
 } from '../engine/characters';
-import { PAL, plateColor } from './palette';
+import { MENU_COLOR, PAL, plateColor } from './palette';
 import { medalFor, pointsToNextMedal, type MedalTier } from '../engine/medal';
 import { ART, AUDIO, AUDIO_MIX, COLOR, FONT, MOTION, TEX, WINDSOCK, originOf, plateScale, toInt } from './art';
 import { FeedbackBus, type AudioConfig } from './audio';
 import rawContent from '../content/sushi-toss.json';
 import rawChars from '../content/characters.json';
+import menu from '../content/menu.json';
 
 const BEST_KEY = 'foodolympic.sushitoss.best.v1';
 const ONBOARD_KEY = 'foodolympic.onboarded.v1';
@@ -34,10 +35,12 @@ export class GameScene extends Phaser.Scene {
   private content!: Content;
   private chars!: CharactersConfig;
   private selected?: Character;
+  private featuredId?: string;
   private mods: CharacterMods = NEUTRAL_MODS;
   private selectObjects: Phaser.GameObjects.GameObject[] = [];
 
   private sushiImg!: Phaser.GameObjects.Image;
+  private launcherImg!: Phaser.GameObjects.Image;
   private athleteImg?: Phaser.GameObjects.Image;
   private athleteGen = 0; // 포즈 전환 토큰 — idle 복귀 예약의 스테일 방지(전환마다 ++)
 
@@ -156,9 +159,7 @@ export class GameScene extends Phaser.Scene {
       this.load.image(`plate_x${m}`, TEX[`plate_x${m}`]);
       this.load.svg(`plate_x${m}_mask`, TEX[`plate_x${m}_mask`], { width: a.framePx[0], height: a.framePx[1] });
     }
-    for (const k of ['icon_pause', 'icon_back', 'icon_retry']) {
-      this.load.svg(k, TEX[k], { width: 64, height: 64 });
-    }
+    this.load.svg('icon_pause', TEX.icon_pause, { width: 64, height: 64 });
     for (const k of Object.keys(WINDSOCK)) { if (TEX[k]) this.load.image(k, TEX[k]); } // 윈드삭 6컷
   }
 
@@ -172,7 +173,7 @@ export class GameScene extends Phaser.Scene {
     this.gfxAim = this.add.graphics().setDepth(D.aim);
 
     // 발사대
-    this.placeArt(this.add.image(0, 0, 'launcher'), 'launcher_body',
+    this.launcherImg = this.placeArt(this.add.image(0, 0, 'launcher'), 'launcher_body',
       this.content.launch.x, this.content.launch.y + 65).setDepth(D.launcher);
     this.computeCupAnchors();
 
@@ -322,136 +323,168 @@ export class GameScene extends Phaser.Scene {
   // ---- 캐릭터 선택 ----
   private showCharacterSelect() {
     this.phase = 'select';
-    this.clearOnboard(); // 플레이 중 떠 있던 온보딩 힌트 잔상 제거
-    const { width } = this.content.world;
+    this.setBackdropDim(false);
+    this.clearOnboard();
     this.sushiImg.setVisible(false);
     this.athleteImg?.setVisible(false);
     this.setPlayVisuals(false);
 
-    const title = this.add.text(width / 2, 120, '선수 선택', {
-      fontFamily: FONT, fontSize: '48px', color: COLOR.text,
-    }).setOrigin(0.5).setDepth(D.hud);
-    this.selectObjects = [title];
-
-    // 설정 토글(소리/진동) — 임시 텍스트 칩. 전용 아이콘은 워홀 2차 발주 대상.
-    this.addToggleChip(width - 116, 72, '소리', 'icon_sound', () => this.fb.isSoundOn(), () => this.fb.toggleSound());
-    this.addToggleChip(width - 116 - 176, 72, '진동', 'icon_haptic', () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics());
-
-    // 모드 전환(일반 / 오늘의 도전). 오늘의 도전은 날짜 시드 고정 + 당일 최고기록.
-    this.addModeChip();
-
+    for (const object of this.selectObjects) object.destroy();
+    this.selectObjects = [];
+    const items = this.selectObjects;
+    const copy = menu.selection;
     const roster = this.chars.roster;
-    const px = 36, cardW = width - 72, cardH = 246, gap = 26, startY = 200;
-    roster.forEach((c, i) => {
-      const y = startY + i * (cardH + gap);
-      const panel = this.add.nineslice(px + cardW / 2, y + cardH / 2, 'panel', undefined,
-        cardW, cardH, 64, 64, 64, 64).setDepth(D.hudPanel);
-      this.selectObjects.push(panel);
+    const active = Math.max(0, roster.findIndex((character) => character.id === this.featuredId));
+    const featured = roster[active];
+    const center = this.content.world.width / 2;
 
-      if (this.selected?.id === c.id) {
-        const bar = this.add.graphics().setDepth(D.hud);
-        bar.fillStyle(toInt(COLOR.jade), 1);
-        bar.fillRoundedRect(px + 15, y + 65, 8, 116, 4);
-        this.selectObjects.push(bar);
-      }
+    items.push(this.menuPlate(360, 95, 656, 128, D.hudPanel));
+    items.push(this.menuText(58, 95, copy.title, 49).setOrigin(0, 0.5));
+    this.addToggleChip(514, 95, copy.haptics, 'icon_haptic', () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics(), items, D.hudPanel + 1);
+    this.addToggleChip(630, 95, copy.sound, 'icon_sound', () => this.fb.isSoundOn(), () => this.fb.toggleSound(), items, D.hudPanel + 1);
 
-      const img = this.placeArt(this.add.image(0, 0, `char_${c.id}`), `char_${c.id}_idle`,
-        px + 122, y + 206, [192, 192]).setDepth(D.hud);
-      const name = this.add.text(px + 249, y + 54, c.name, {
-        fontFamily: FONT, fontSize: '40px', color: COLOR.text,
-      }).setOrigin(0, 0.5).setDepth(D.hud);
-      const kind = this.add.text(px + 249, y + 95, c.kind, {
-        fontFamily: FONT, fontSize: '28px', color: COLOR.outline,
-      }).setOrigin(0, 0.5).setDepth(D.hud);
-      this.selectObjects.push(img, name, kind);
-
-      const stats: Array<[string, number, string]> = [
-        ['파워', c.stats.power, COLOR.power],
-        ['정밀', c.stats.precision, COLOR.precision],
-        ['안정', c.stats.stability, COLOR.stability],
-      ];
-      stats.forEach(([label, val, col], si) => {
-        const yy = y + 137 + si * 36;
-        const lab = this.add.text(px + 249, yy, label, {
-          fontFamily: FONT, fontSize: '24px', color: COLOR.text,
-        }).setOrigin(0, 0.5).setDepth(D.hud);
-        const bar = this.add.graphics().setDepth(D.hud);
-        bar.fillStyle(toInt('#dbd4ad'), 1);
-        bar.fillRoundedRect(px + 336, yy - 8, 264, 16, 8);
-        bar.fillStyle(toInt(col), 1);
-        bar.fillRoundedRect(px + 336, yy - 8, 264 * val, 16, 8);
-        this.selectObjects.push(lab, bar);
-      });
-
-      const zone = this.add.zone(px + cardW / 2, y + cardH / 2, cardW, cardH).setInteractive();
-      zone.on('pointerdown', () => this.pickCharacter(c));
-      this.selectObjects.push(zone);
+    const modes: Mode[] = ['normal', 'daily'];
+    modes.forEach((mode, index) => {
+      this.addMenuAction(items, 194 + index * 332, 229, 324, 110, copy[mode], () => {
+        if (mode === this.mode) return;
+        this.mode = mode;
+        this.fb.fire('select');
+        this.showCharacterSelect();
+      }, D.hudPanel, this.mode === mode);
     });
+
+    items.push(this.menuPlate(center, 565, 656, 534, D.hudPanel));
+    const podium = this.add.graphics().setDepth(D.hudPanel + 1);
+    podium.fillStyle(toInt(MENU_COLOR.courtTint));
+    podium.fillEllipse(center, 472, 382, 305);
+    podium.fillStyle(toInt(MENU_COLOR.inactive));
+    podium.fillEllipse(center, 588, 294, 49);
+    podium.fillStyle(toInt(MENU_COLOR.brass));
+    podium.fillEllipse(center, 582, 294, 41);
+    podium.fillStyle(toInt(MENU_COLOR.paper));
+    podium.fillEllipse(center, 577, 274, 32);
+    items.push(podium, this.lineupPortrait(featured, center, 571, 264));
+    items.push(this.menuText(center, 643, featured.name, 55));
+    const traits: Record<string, string> = copy.traits;
+    const description = traits[featured.id] ?? featured.kind;
+    items.push(this.menuText(center, 700, description, 30, D.hud, MENU_COLOR.secondary));
+
+    const stats = [featured.stats.power, featured.stats.precision, featured.stats.stability];
+    stats.forEach((value, index) => {
+      const x = 158 + index * 202;
+      const color = [COLOR.power, COLOR.precision, COLOR.stability][index];
+      const track = this.add.graphics().setDepth(D.hud);
+      track.fillStyle(toInt(MENU_COLOR.inactive));
+      track.fillRoundedRect(x - 66, 786, 132, 12, 6);
+      if (value > 0) {
+        track.fillStyle(toInt(color));
+        track.fillRoundedRect(x - 66, 786, 132 * value, 12, 6);
+      }
+      items.push(this.menuText(x, 759, copy.stats[index], 29), track);
+    });
+
+    const first = Phaser.Math.Clamp(active - 1, 0, Math.max(0, roster.length - 3));
+    const visible = roster.slice(first, first + 3);
+    visible.forEach((character, index) => {
+      const x = center + (index - (visible.length - 1) / 2) * 222;
+      const current = character === featured;
+      items.push(this.menuPlate(x, 935, 208, 166, D.hudPanel, current));
+      items.push(this.lineupPortrait(character, x, 953, 90));
+      items.push(this.menuText(x, 988, character.name, 31, D.hud, current ? MENU_COLOR.white : MENU_COLOR.ink));
+      items.push(this.menuZone(x, 935, 208, 166, D.hud, () => {
+        if (character === featured) return;
+        this.featuredId = character.id;
+        this.fb.fire('select');
+        this.showCharacterSelect();
+      }));
+    });
+    this.addMenuAction(items, center, 1125, 656, 116, copy.start, () => this.pickCharacter(featured), D.hudPanel, true);
+    if (this.mode === 'daily') {
+      const best = this.readDailyBest(this.todayKey());
+      items.push(this.menuText(center, 1228, `${menu.result.dailyBest}  ${this.formatScore(best)}`, 31));
+    }
   }
 
-  // 설정 칩(소리/진동). ON=진하게, OFF=흐리게. bucket으로 수명 관리.
-  // 토글 칩. iconBase(sound/haptic) 아이콘 보유 시 아이콘으로 상태 표시(켬/끔=대각선, 색 의존 금지).
-  // 아이콘은 히트 타깃이 아니다 — zone(≥44px)이 입력을 받고, 라벨은 접근성 유지로 항상 표시.
+  private lineupPortrait(character: Character, x: number, y: number, visibleHeight: number) {
+    const { tex, art } = this.poseKeys(character.id, 'idle');
+    const spec = ART[art];
+    const [left, top, right, bottom] = spec.inkBoundsPx;
+    const scale = visibleHeight / (bottom - top);
+    const center = (left + right) / 2;
+    return this.placeArt(this.add.image(0, 0, tex), art,
+      x + (spec.pivotPx[0] - center) * scale, y,
+      [spec.framePx[0] * scale, spec.framePx[1] * scale]).setDepth(D.hud);
+  }
+
+  private menuPlate(x: number, y: number, w: number, h: number, depth: number, active = false) {
+    const g = this.add.graphics().setDepth(depth);
+    const left = x - w / 2;
+    const top = y - h / 2;
+    const radius = Math.min(34, h / 3);
+    g.fillStyle(toInt(MENU_COLOR.shadow), 0.22);
+    g.fillRoundedRect(left, top + 7, w, h, radius);
+    g.fillStyle(toInt(active ? MENU_COLOR.primary : MENU_COLOR.paper));
+    g.fillRoundedRect(left, top, w, h, radius);
+    g.lineStyle(3, toInt(active ? MENU_COLOR.primaryEdge : MENU_COLOR.paperEdge));
+    g.strokeRoundedRect(left, top, w, h, radius);
+    g.lineStyle(2, toInt(MENU_COLOR.white), active ? 0.24 : 0.8);
+    g.strokeRoundedRect(left + 5, top + 5, w - 10, h - 10, radius - 4);
+    return g;
+  }
+
+  private menuText(x: number, y: number, text: string, size: number, depth: number = D.hud, color: string = MENU_COLOR.ink) {
+    return this.add.text(x, y, text, { fontFamily: FONT, fontSize: `${size}px`, color })
+      .setOrigin(0.5).setDepth(depth);
+  }
+
+  private menuZone(x: number, y: number, w: number, h: number, depth: number, action: () => void) {
+    const zone = this.add.zone(x, y, w, h).setDepth(depth).setInteractive({ useHandCursor: true });
+    zone.setData('ui', true);
+    let pressed: number | undefined;
+    zone.on('pointerdown', (pointer: Phaser.Input.Pointer) => { pressed = pointer.id; });
+    zone.on('pointerout', () => { pressed = undefined; });
+    zone.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      if (pressed !== pointer.id) return;
+      pressed = undefined;
+      this.fb.unlock();
+      action();
+    });
+    return zone;
+  }
+
+  private addMenuAction(items: Phaser.GameObjects.GameObject[], x: number, y: number,
+    w: number, h: number, label: string, action: () => void, depth: number, primary = false) {
+    const text = this.menuText(x, y, label, primary ? 41 : 37, depth + 1, primary ? MENU_COLOR.white : MENU_COLOR.ink);
+    this.fitText(text, w - 36, primary ? 41 : 37);
+    items.push(this.menuPlate(x, y, w, h, depth, primary), text, this.menuZone(x, y, w, h, depth + 2, action));
+  }
+
   private addToggleChip(cx: number, cy: number, name: string, iconBase: string,
     stateOn: () => boolean, toggle: () => void,
-    bucket: Phaser.GameObjects.GameObject[] = this.selectObjects, depthBase: number = D.hudPanel) {
-    const w = 160, h = 58;
-    const bg = this.add.nineslice(cx, cy, 'panel', undefined, w, h, 48, 48, 48, 48).setDepth(depthBase);
-    const hasIcon = !!TEX[`${iconBase}_on`] && this.textures.exists(`${iconBase}_on`);
-    const iv = MOTION.toggles.worldIconViewport; // [48,48]
+    items: Phaser.GameObjects.GameObject[], depth: number) {
+    const size = 112;
+    const bg = this.menuPlate(cx, cy, size, size, depth);
+    const hasIcon = this.textures.exists(`${iconBase}_on`);
     const icon = hasIcon
-      ? this.add.image(cx - 46, cy, `${iconBase}_on`).setDisplaySize(iv[0] * 0.9, iv[1] * 0.9).setDepth(depthBase + 1)
+      ? this.add.image(cx, cy - 16, `${iconBase}_on`).setDisplaySize(46, 46).setDepth(depth + 1)
       : undefined;
-    const txt = this.add.text(icon ? cx - 16 : cx, cy, '', { fontFamily: FONT, fontSize: '25px', color: COLOR.text })
-      .setOrigin(icon ? 0 : 0.5, 0.5).setDepth(depthBase + 1);
+    const text = this.menuText(cx, cy + (icon ? 30 : 0), name, 27, depth + 1);
     const paint = () => {
       const on = stateOn();
-      // 아이콘이 상태(켬/끔)를 전달하므로 라벨은 이름만. 아이콘이 없으면 텍스트로 상태 표기(폴백).
-      txt.setText(icon ? name : `${name} ${on ? '켬' : '끔'}`);
-      txt.setColor(on ? COLOR.text : COLOR.outline);
-      if (icon) icon.setTexture(`${iconBase}_${on ? 'on' : 'off'}`);
-      bg.setAlpha(on ? 1 : 0.7);
+      icon?.setTexture(`${iconBase}_${on ? 'on' : 'off'}`);
+      text.setText(icon ? name : `${name} ${on ? menu.selection.on : menu.selection.off}`);
+      text.setColor(on ? MENU_COLOR.ink : MENU_COLOR.secondary);
     };
     paint();
-    const zone = this.add.zone(cx, cy, w, h).setInteractive(); // 히트 타깃(≥44 CSS px)
-    zone.setData('ui', true);
-    zone.on('pointerdown', () => { this.fb.unlock(); toggle(); paint(); });
-    bucket.push(bg, zone);
-    if (icon) bucket.push(icon);
-    bucket.push(txt);
-  }
-
-  // 모드 전환 칩(일반 ↔ 오늘의 도전). 오늘의 도전이면 당일 최고기록을 함께 표시.
-  private addModeChip() {
-    const { width } = this.content.world;
-    const cx = width / 2, cy = 168, w = 440, h = 60;
-    const bg = this.add.nineslice(cx, cy, 'panel', undefined, w, h, 48, 48, 48, 48).setDepth(D.hudPanel);
-    const txt = this.add.text(cx, cy, '', { fontFamily: FONT, fontSize: '26px', color: COLOR.text })
-      .setOrigin(0.5).setDepth(D.hud);
-    const paint = () => {
-      if (this.mode === 'daily') {
-        const b = this.readDailyBest(this.todayKey());
-        txt.setText(b > 0 ? `오늘의 도전 · 최고 ${b}` : '오늘의 도전');
-      } else {
-        txt.setText('일반 모드');
-      }
-    };
-    paint();
-    const zone = this.add.zone(cx, cy, w, h).setInteractive();
-    zone.setData('ui', true);
-    zone.on('pointerdown', () => {
-      this.fb.unlock();
-      this.mode = this.mode === 'normal' ? 'daily' : 'normal';
-      this.fb.fire('select');
-      paint();
-    });
-    this.selectObjects.push(bg, txt, zone);
+    items.push(bg, text, this.menuZone(cx, cy, size, size, depth + 2, () => { toggle(); paint(); }));
+    if (icon) items.push(icon);
   }
 
   private pickCharacter(c: Character) {
     this.fb.unlock();
     this.fb.fire('select');
     this.selected = c;
+    this.featuredId = c.id;
     // 시드: 오늘의 도전=날짜 고정, 일반=매판 랜덤(렌더 입력 — 엔진 밖).
     if (this.mode === 'daily') {
       this.dateKey = this.todayKey();
@@ -474,10 +507,15 @@ export class GameScene extends Phaser.Scene {
 
   // 게임 플레이용 시각요소(HUD·접시 원화) 표시/숨김 — 선택 화면에서 겹침 방지.
   private setPlayVisuals(v: boolean) {
+    this.launcherImg.setVisible(v);
+    this.gfxShadow.setVisible(v);
+    this.gfxBand.setVisible(v);
+    this.gfxDynamic.setVisible(v);
+    this.gfxBadge.setVisible(v);
     this.hudPanel.setVisible(v);
     for (const o of [this.hudTitle, this.hudRound, this.hudScore, this.hudBest, this.hudSushi]) o.setVisible(v);
     this.setPauseButtonVisible(v);
-    if (!v) { this.gfxWind.clear(); this.hideWindsock(); }
+    if (!v) { this.gfxAim.clear(); this.hideWindsock(); }
     for (let i = 0; i < this.plateBack.length; i++) {
       this.plateBack[i].setVisible(v);
       this.plateFront[i].setVisible(v);
@@ -487,7 +525,9 @@ export class GameScene extends Phaser.Scene {
 
   // ---- 세트/라운드 ----
   private startSet() {
+    this.setBackdropDim(false);
     this.totalScore = 0;
+    this.worldClock = 0;
     this.currentRound = 0;
     this.startRound(0);
   }
@@ -769,7 +809,7 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(toInt(COLOR.cream), 1); g.fillCircle(cx, cy, r);
     g.lineStyle(3, toInt(COLOR.outline), 0.9); g.strokeCircle(cx, cy, r);
     const icon = this.add.image(cx, cy, 'icon_pause').setDisplaySize(40, 40).setDepth(D.hud);
-    const zone = this.add.zone(cx, cy, 88, 88).setInteractive(); // 터치타깃 ≥44pt
+    const zone = this.add.zone(cx, cy, 112, 112).setInteractive();
     zone.setData('ui', true);
     zone.on('pointerdown', () => { this.fb.unlock(); this.openPause(); });
     this.pauseBtn = [g, icon, zone];
@@ -789,8 +829,8 @@ export class GameScene extends Phaser.Scene {
       (this.selected ? `  ·  ${this.selected.name}` : '') +
       (this.mode === 'daily' ? '  ·  오늘의 도전' : ''),
     );
-    this.hudScore.setText(`${this.totalScore}`);
-    this.hudBest.setText(`BEST ${this.best}`);
+    this.hudScore.setText(this.formatScore(this.totalScore));
+    this.hudBest.setText(`${menu.result.best} ${this.formatScore(this.best)}`);
     this.hudSushi.setText(this.selected ? `남은 초밥 ${this.sushiLeftInRound}개` : '');
     this.hudTitle.setVisible(this.phase !== 'select');
     // 패널 밖·서로 겹침 방지: 내용/점수/모드가 길어도 폭 예산 안에 들도록 자동 축소.
@@ -816,7 +856,6 @@ export class GameScene extends Phaser.Scene {
     this.fb.unlock(); // 첫 제스처에 오디오 컨텍스트 활성화
     // UI 요소(일시정지 버튼·메뉴·토글) 위 탭은 게임 입력으로 처리하지 않음.
     if (currentlyOver && currentlyOver.some((o) => o.getData?.('ui'))) return;
-    if (this.phase === 'done') { this.restart(); return; }
     if (this.phase !== 'aiming') return;
     this.dragging = true;
     this.dragStart = { x: p.worldX, y: p.worldY };
@@ -894,7 +933,7 @@ export class GameScene extends Phaser.Scene {
 
   // ---- 루프 (렌더 전용) ----
   update(_time: number, deltaMs: number) {
-    if (this.phase === 'select' || this.phase === 'paused' || !this.round) return;
+    if (this.phase === 'select' || this.phase === 'paused' || this.phase === 'done' || !this.round) return;
     const ds = deltaMs / 1000;
 
     if (this.phase === 'flying' && this.flightResult) {
@@ -1160,6 +1199,7 @@ export class GameScene extends Phaser.Scene {
     this.gfxAim.clear();
     this.prePausePhase = this.phase;
     this.phase = 'paused';
+    this.setBackdropDim(true);
     this.fb.fire('select');
     this.setPauseButtonVisible(false);
     // 실제 프리즈: 타이머(딜레이콜)·트윈을 멈춰 연출/진행이 얼지 않게 한다(렌더 전용).
@@ -1169,46 +1209,18 @@ export class GameScene extends Phaser.Scene {
     const { width, height } = this.content.world;
     const cx = width / 2;
     const dim = this.add.graphics().setDepth(D.done);
-    dim.fillStyle(toInt(COLOR.text), 0.72); dim.fillRect(0, 0, width, height);
-    const panel = this.add.nineslice(cx, height / 2, 'panel', undefined, 540, 760, 64, 64, 64, 64).setDepth(D.done);
-    const title = this.add.text(cx, height / 2 - 300, '일시정지', {
-      fontFamily: FONT, fontSize: '46px', color: COLOR.text,
-    }).setOrigin(0.5).setDepth(D.done + 1);
+    dim.fillStyle(toInt(MENU_COLOR.overlay), 0.62).fillRect(0, 0, width, height);
+    const panel = this.menuPlate(cx, 635, 570, 738, D.done + 1);
+    const title = this.menuText(cx, 363, menu.pause.title, 52, D.done + 2);
     this.pauseObjects = [dim, panel, title];
 
-    this.addMenuButton(cx, height / 2 - 170, 420, 104, '이어하기', () => this.closePause(), 'resume');
-    this.addMenuButton(cx, height / 2 - 40, 420, 96, '다시하기', () => this.pauseRestartRun(), 'icon_retry');
-    this.addMenuButton(cx, height / 2 + 74, 420, 96, '선수 선택', () => this.pauseBackToSelect(), 'icon_back');
-
-    const sub = this.add.text(cx, height / 2 + 176, '설정', {
-      fontFamily: FONT, fontSize: '28px', color: COLOR.outline,
-    }).setOrigin(0.5).setDepth(D.done + 1);
-    this.pauseObjects.push(sub);
-    this.addToggleChip(cx - 92, height / 2 + 240, '소리', 'icon_sound', () => this.fb.isSoundOn(), () => this.fb.toggleSound(), this.pauseObjects, D.done + 1);
-    this.addToggleChip(cx + 92, height / 2 + 240, '진동', 'icon_haptic', () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics(), this.pauseObjects, D.done + 1);
-  }
-
-  // 일시정지 메뉴 버튼(크림 패널 + 아이콘 + 라벨). resume은 아이콘 대신 재생 삼각형(도형).
-  private addMenuButton(cx: number, cy: number, w: number, h: number, label: string,
-    onTap: () => void, icon: string) {
-    const bg = this.add.nineslice(cx, cy, 'panel', undefined, w, h, 64, 64, 64, 64).setDepth(D.done + 1);
-    const ix = cx - w / 2 + 58;
-    if (icon === 'resume') {
-      const tri = this.add.graphics().setDepth(D.done + 2);
-      tri.fillStyle(toInt(COLOR.jade), 1);
-      tri.fillTriangle(ix - 16, cy - 18, ix - 16, cy + 18, ix + 20, cy);
-      this.pauseObjects.push(tri);
-    } else {
-      const img = this.add.image(ix, cy, icon).setDisplaySize(42, 42).setDepth(D.done + 2);
-      this.pauseObjects.push(img);
-    }
-    const txt = this.add.text(cx + 28, cy, label, {
-      fontFamily: FONT, fontSize: '34px', color: COLOR.text,
-    }).setOrigin(0.5).setDepth(D.done + 2);
-    const zone = this.add.zone(cx, cy, w, h).setInteractive();
-    zone.setData('ui', true);
-    zone.on('pointerdown', () => { this.fb.unlock(); onTap(); });
-    this.pauseObjects.push(bg, txt, zone);
+    this.addMenuAction(this.pauseObjects, cx, 486, 472, 112, menu.pause.resume, () => this.closePause(), D.done + 2, true);
+    this.addMenuAction(this.pauseObjects, cx, 614, 472, 112, menu.pause.restart, () => this.pauseRestartRun(), D.done + 2);
+    this.addMenuAction(this.pauseObjects, cx, 742, 472, 112, menu.pause.back, () => this.pauseBackToSelect(), D.done + 2);
+    this.addToggleChip(cx - 70, 901, menu.selection.sound, 'icon_sound',
+      () => this.fb.isSoundOn(), () => this.fb.toggleSound(), this.pauseObjects, D.done + 2);
+    this.addToggleChip(cx + 70, 901, menu.selection.haptics, 'icon_haptic',
+      () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics(), this.pauseObjects, D.done + 2);
   }
 
   private destroyPauseOverlay() {
@@ -1221,6 +1233,7 @@ export class GameScene extends Phaser.Scene {
     this.time.paused = false;
     this.tweens.resumeAll();
     this.phase = this.prePausePhase;
+    this.setBackdropDim(false);
     this.setPauseButtonVisible(true);
   }
 
@@ -1247,92 +1260,107 @@ export class GameScene extends Phaser.Scene {
     this.restart();
   }
 
+  private setBackdropDim(dim: boolean) {
+    document.body.classList.toggle('game-overlay', dim);
+  }
+
   private showDone() {
     this.phase = 'done';
-    this.setPauseButtonVisible(false);
+    this.setBackdropDim(true);
+    this.setPlayVisuals(false);
+    this.sushiImg.setVisible(false);
+    this.athleteImg?.setVisible(false);
     this.fb.fire('finish');
     const { width, height } = this.content.world;
     const cx = width / 2;
     const tier = medalFor(this.content, this.totalScore);
-    const bestTier = medalFor(this.content, this.best);
+    const copy = menu.result;
+    const depth = D.done;
+    const items = this.doneObjects;
 
-    const panel = this.add.graphics().setDepth(D.done);
-    panel.fillStyle(toInt(COLOR.text), 0.78);
-    panel.fillRect(0, 0, width, height);
-    const t1 = this.add.text(cx, height / 2 - 230, '대회 종료', {
-      fontFamily: FONT, fontSize: '44px', color: COLOR.cream,
-    }).setOrigin(0.5).setDepth(D.done);
-    this.doneObjects = [panel, t1];
+    const dim = this.add.graphics().setDepth(depth);
+    dim.fillStyle(toInt(MENU_COLOR.overlay), 0.62);
+    dim.fillRect(0, 0, width, height);
+    items.push(dim, this.menuPlate(cx, 660, 632, 930, depth + 1));
 
-    // 메달(임시 도형 — 입고 시 medal_gold/silver/bronze 스프라이트로 교체)
-    this.drawMedalBadge(cx, height / 2 - 120, tier);
+    items.push(this.menuText(cx, 278, copy.title, 54, depth + 2));
+    const mode = menu.selection[this.mode];
+    const subtitle = this.selected ? `${this.selected.name}  ·  ${mode}` : mode;
+    items.push(this.menuText(cx, 338, subtitle, 31, depth + 2, MENU_COLOR.secondary));
+    this.drawMedalBadge(cx, 446, tier);
 
-    const t2 = this.add.text(cx, height / 2 + 10, `${this.totalScore}`, {
-      fontFamily: FONT, fontSize: '68px', color: COLOR.yellow,
-    }).setOrigin(0.5).setDepth(D.done);
-    const bestLabel = (bestTier !== 'none'
-      ? `BEST ${this.best}  ·  최고 ${this.medalName(bestTier)}`
-      : `BEST ${this.best}`)
-      + (this.mode === 'daily' ? `\n오늘의 도전 최고 ${this.dailyBest}` : '');
-    const t3 = this.add.text(cx, height / 2 + 86, bestLabel, {
-      fontFamily: FONT, fontSize: '28px', color: COLOR.cream, align: 'center',
-    }).setOrigin(0.5).setDepth(D.done);
-    const t4 = this.add.text(cx, height / 2 + 164, '탭하여 선수 다시 선택', {
-      fontFamily: FONT, fontSize: '30px', color: COLOR.cream,
-    }).setOrigin(0.5).setDepth(D.done);
-    this.doneObjects.push(t2, t3, t4);
+    items.push(this.menuText(cx, 588, copy.score, 30, depth + 2, MENU_COLOR.secondary));
+    const score = this.menuText(cx, 665, this.formatScore(this.totalScore), 98, depth + 2);
+    this.fitText(score, 500, 98);
+    items.push(score);
 
-    if (tier === 'gold') this.spawnSparkle(cx, height / 2 - 120);
+    const records: [string, number][] = [[copy.best, this.best]];
+    if (this.mode === 'daily') records.push([copy.dailyBest, this.dailyBest]);
+    const recordWidth = 544 / records.length - 8;
+    records.forEach(([label, value], index) => {
+      const x = cx + (index - (records.length - 1) / 2) * (recordWidth + 16);
+      const fill = this.add.graphics().setDepth(depth + 2);
+      fill.fillStyle(toInt(MENU_COLOR.courtTint));
+      fill.fillRoundedRect(x - recordWidth / 2, 739, recordWidth, 108, 24);
+      const number = this.menuText(x, 815, this.formatScore(value), 44, depth + 3);
+      this.fitText(number, recordWidth - 32, 44);
+      items.push(fill, this.menuText(x, 768, label, 29, depth + 3, MENU_COLOR.secondary), number);
+    });
+
+    this.addMenuAction(items, cx, 925, 540, 116, copy.retry, () => this.retryResult(), depth + 2, true);
+    this.addMenuAction(items, cx, 1053, 540, 112, copy.back, () => this.restart(), depth + 2);
   }
+
+  private formatScore(value: number): string { return value.toLocaleString('ko-KR'); }
 
   private medalName(tier: MedalTier): string {
     return tier === 'gold' ? '금메달' : tier === 'silver' ? '은메달' : tier === 'bronze' ? '동메달' : '메달 없음';
   }
 
-  // 임시 메달 배지(원형 도형 + 라벨). 미수여면 다음 메달까지 남은 점수 안내.
   private drawMedalBadge(x: number, y: number, tier: MedalTier) {
+    const depth = D.done + 2;
     if (tier === 'none') {
       const next = pointsToNextMedal(this.content, this.totalScore);
-      const msg = next.remaining > 0
-        ? `${this.medalName(next.tier)}까지 ${next.remaining}점`
-        : '메달 없음';
-      const t = this.add.text(x, y, msg, {
-        fontFamily: FONT, fontSize: '30px', color: COLOR.cream,
-      }).setOrigin(0.5).setDepth(D.done);
-      this.doneObjects.push(t);
+      const message = next.remaining > 0
+        ? `${this.medalName(next.tier)}까지 ${this.formatScore(next.remaining)}점`
+        : this.medalName(tier);
+      const strip = this.add.graphics().setDepth(depth);
+      strip.fillStyle(toInt(MENU_COLOR.inactive));
+      strip.fillRoundedRect(x - 232, y - 32, 464, 94, 28);
+      this.doneObjects.push(strip, this.menuText(x, y + 15, message, 38, depth + 1));
       return;
     }
-    // 메달 원화(금·은·동, 별·포인트·리본 포함)로 표시. 원화 미보유 시 임시 도형 폴백.
-    const medalKey = `medal_${tier}`;
-    if (this.textures.exists(medalKey)) {
-      const medal = this.add.image(x, y, medalKey).setDisplaySize(128, 128).setDepth(D.done);
-      const name = this.add.text(x, y + 92, this.medalName(tier), {
-        fontFamily: FONT, fontSize: '32px', color: COLOR.cream,
-      }).setOrigin(0.5).setDepth(D.done);
-      this.doneObjects.push(medal, name);
-      return;
+
+    const key = `medal_${tier}`;
+    if (this.textures.exists(key)) {
+      this.doneObjects.push(this.add.image(x, y, key).setDisplaySize(152, 152).setDepth(depth));
+    } else {
+      const color = tier === 'gold' ? PAL.medalGold : tier === 'silver' ? PAL.medalSilver : PAL.medalBronze;
+      const medal = this.add.graphics().setDepth(depth);
+      medal.fillStyle(PAL.medalRim).fillCircle(x, y, 65);
+      medal.fillStyle(color).fillCircle(x, y, 57);
+      const rank = tier === 'gold' ? '1' : tier === 'silver' ? '2' : '3';
+      this.doneObjects.push(medal, this.menuText(x, y, rank, 54, depth + 1));
     }
-    const col = tier === 'gold' ? PAL.medalGold : tier === 'silver' ? PAL.medalSilver : PAL.medalBronze;
-    const g = this.add.graphics().setDepth(D.done);
-    g.fillStyle(PAL.medalRim, 1); g.fillCircle(x, y, 58);
-    g.fillStyle(col, 1); g.fillCircle(x, y, 48);
-    g.lineStyle(4, PAL.medalRim, 0.9); g.strokeCircle(x, y, 48);
-    const mark = this.add.text(x, y - 2, tier === 'gold' ? '1' : tier === 'silver' ? '2' : '3', {
-      fontFamily: FONT, fontSize: '46px', color: COLOR.text,
-    }).setOrigin(0.5).setDepth(D.done);
-    const name = this.add.text(x, y + 92, this.medalName(tier), {
-      fontFamily: FONT, fontSize: '32px', color: COLOR.cream,
-    }).setOrigin(0.5).setDepth(D.done);
-    this.doneObjects.push(g, mark, name);
+    this.doneObjects.push(this.menuText(x, y + 91, this.medalName(tier), 33, depth + 1));
+  }
+
+  private clearResult() {
+    for (const object of this.doneObjects) object.destroy();
+    this.doneObjects = [];
+  }
+
+  private retryResult() {
+    const character = this.selected;
+    this.clearResult();
+    if (character) this.pickCharacter(character);
+    else this.restart();
   }
 
   private restart() {
-    for (const o of this.doneObjects) o.destroy();
-    this.doneObjects = [];
-    this.seed = (Date.now() & 0xffffffff) >>> 0;
+    this.clearResult();
     this.selected = undefined;
     this.mods = NEUTRAL_MODS;
-    this.refreshHud();
     this.showCharacterSelect();
   }
 
