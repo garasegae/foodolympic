@@ -346,3 +346,8 @@
 - **테스트 전면 재작성(46):** stackCollapsed(안정/전복/접촉0/grace), 폭유지·cx=dropX, 누적 쓰러짐, lean, 스탯보정, 쓰러짐 라운드 종료. 결정론 run1==run2 유지.
 - **게이트:** tsc0 / vitest **46** / build OK.
 - **실기(Playwright, reduceMotion):** 폭 150 유지 삐뚤 6층(cx 360/384/342/398/332/372, 잘림 0), x=640 강제 드롭→무너짐→round0→1 리셋, 콘솔 에러 0.
+
+## (30) 둥근 버거 재료 반영(워홀 PR #12, 5933353) — 2026-12-15
+- **마스터 relay로 워홀 수정본 반입.** `warhol/food-rounded-burger`(커밋 `5933353`)가 내 쓰러짐 전환(`e36c038`) **바로 위 1커밋**(merge-base=dev HEAD) → 충돌 없이 **fast-forward 병합**.
+- **적대적 검토(통과):** **엔진(`burgerstack.ts`)·content(밸런스/메달컷) 전혀 안 건드림** → 결정론·점수·메달컷 전부 불변. 변경은 **순수 비주얼**: 재료 6종 PNG를 둥근 외곽으로 교체(9-slice `nineSlicePx` 제거, provenance `roundedIngredientsSha256` 추가), 9-slice 캡 유지용 `BurgerLayerSprite` 클래스 삭제(→ `this.add.image().setDisplaySize()`), `LAYER_OVERLAP` 8→16(층 밀착), 가이드선 둥근 캡슐로. sim/render 분리 유지(render-only 변경).
+- **게이트:** tsc0 / vitest **46** / build OK. **실기(Playwright):** 재료 외곽 둥글게·층 밀착 확인, 폭 유지·쓰러짐·라운드 리셋 정상, 콘솔 에러 0.
