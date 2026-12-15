@@ -1,0 +1,21 @@
+{
+  "world": { "width": 720, "height": 1280 },
+  "base": { "cx": 360, "topY": 1124, "halfWidth": 150 },
+  "layerHeight": 48,
+  "perfectEps": 12,
+  "travelHalf": 300,
+  "minHalfWidth": 14,
+  "scoring": { "base": 100, "heightBonus": 15, "perfectBonus": 120, "comboStep": 40, "comboMax": 400 },
+  "medals": { "gold": 5600, "silver": 3600, "bronze": 1600 },
+  "rounds": {
+    "count": 5,
+    "layersPerRound": 8,
+    "tiers": [
+      { "speed": 260, "sway": 0,  "swayFreq": 0,   "halfWidth": 150 },
+      { "speed": 320, "sway": 0,  "swayFreq": 0,   "halfWidth": 140 },
+      { "speed": 360, "sway": 36, "swayFreq": 0.6, "halfWidth": 130 },
+      { "speed": 420, "sway": 54, "swayFreq": 0.8, "halfWidth": 120 },
+      { "speed": 480, "sway": 84, "swayFreq": 1.0, "halfWidth": 110 }
+    ]
+  }
+}

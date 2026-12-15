@@ -1,0 +1,287 @@
+import { z } from 'zod';
+import { makeRng } from './rng';
+
+/**
+ * 햄버거 쌓기(Burger Stack) — 결정론 엔진.
+ *
+ * 설계 원칙(CLAUDE.md 절대 금지선 준수):
+ *  - 물리 적분 없음. 슬라이더 위치는 시간 t의 순수 함수(sliderX)로만 계산.
+ *  - Date.now() 금지. 모든 무작위성은 시드 RNG(xorshift32)에서.
+ *  - 렌더는 상태를 바꾸지 않음(sim/render 분리). 이 파일은 상태만 다룬다.
+ *  - 텍스트/밸런스/수치는 전부 content JSON(SSOT). 여기엔 하드코딩 상수 없음.
+ *
+ * 같은 (content, seed, 드롭 입력열) → 항상 같은 결과(해시 동일).
+ */
+
+export const BurgerContentSchema = z.object({
+  world: z.object({ width: z.number().positive(), height: z.number().positive() }),
+  base: z.object({
+    cx: z.number(),
+    topY: z.number(),
+    halfWidth: z.number().positive(),
+  }),
+  layerHeight: z.number().positive(),
+  perfectEps: z.number().positive(),
+  travelHalf: z.number().positive(),
+  minHalfWidth: z.number().positive(),
+  scoring: z.object({
+    base: z.number().nonnegative(),
+    heightBonus: z.number().nonnegative(),
+    perfectBonus: z.number().nonnegative(),
+    comboStep: z.number().nonnegative(),
+    comboMax: z.number().nonnegative(),
+  }),
+  medals: z
+    .object({ gold: z.number(), silver: z.number(), bronze: z.number() })
+    .optional(),
+  rounds: z.object({
+    count: z.number().int().positive(),
+    layersPerRound: z.number().int().positive(),
+    tiers: z
+      .array(
+        z.object({
+          speed: z.number().positive(), // 왕복 속도(px/s)
+          sway: z.number().nonnegative(), // 보조 사인 흔들림 진폭(px)
+          swayFreq: z.number().nonnegative(), // 보조 사인 주파수(Hz)
+          halfWidth: z.number().positive(), // 떨어뜨리는 재료 반폭(px)
+        }),
+      )
+      .min(1),
+  }),
+});
+
+export type BurgerContent = z.infer<typeof BurgerContentSchema>;
+
+export function validateBurgerContent(raw: unknown): BurgerContent {
+  return BurgerContentSchema.parse(raw);
+}
+
+/** 쌓인 한 층(또는 베이스). cx=중심 x, halfW=반폭. */
+export interface StackLayer {
+  cx: number;
+  halfW: number;
+}
+
+/** 한 라운드의 고정 파라미터(시드로 결정). */
+export interface BurgerRound {
+  index: number;
+  speed: number;
+  sway: number;
+  swayFreq: number;
+  halfWidth: number;
+  travelHalf: number;
+  cx: number;
+  phase: number; // 삼각파 시작 위상 0..1
+  dir: 1 | -1; // 초기 진행 방향
+  layers: number; // 이 라운드에서 쌓을 재료 수
+}
+
+/** 캐릭터 능력치가 바꾸는 플레이 보정값. */
+export interface BurgerMods {
+  perfectEps: number; // 퍼펙트 창 가산(px)
+  grace: number; // 가장자리 관용(px)
+  scoreMult: number; // 점수 배수
+}
+
+export const NEUTRAL_BURGER_MODS: BurgerMods = {
+  perfectEps: 0,
+  grace: 0,
+  scoreMult: 1,
+};
+
+const GOLDEN = 2654435761;
+
+/** 라운드별 독립 시드 분기(초밥 엔진 level.ts와 동일 패턴). */
+function roundSeed(seed: number, roundIndex: number): number {
+  return (seed ^ Math.imul(roundIndex + 1, GOLDEN)) >>> 0;
+}
+
+export function makeBurgerRound(
+  content: BurgerContent,
+  seed: number,
+  roundIndex: number,
+): BurgerRound {
+  const tiers = content.rounds.tiers;
+  const tier = tiers[Math.min(roundIndex, tiers.length - 1)];
+  const rng = makeRng(roundSeed(seed, roundIndex));
+  const phase = rng.next(); // 0..1
+  const dir: 1 | -1 = rng.next() < 0.5 ? -1 : 1;
+  return {
+    index: roundIndex,
+    speed: tier.speed,
+    sway: tier.sway,
+    swayFreq: tier.swayFreq,
+    halfWidth: tier.halfWidth,
+    travelHalf: content.travelHalf,
+    cx: content.base.cx,
+    phase,
+    dir,
+    layers: content.rounds.layersPerRound,
+  };
+}
+
+/** 주기 1, 치역 [-1,1] 삼각파. */
+function triangle(u: number): number {
+  const f = u - Math.floor(u);
+  return f < 0.5 ? 4 * f - 1 : 3 - 4 * f;
+}
+
+/**
+ * 시각 t(초)에서 슬라이더(떨어뜨리기 전 재료)의 중심 x.
+ * 순수 함수 — 상태·Date.now() 없음.
+ */
+export function sliderX(round: BurgerRound, t: number): number {
+  const period = (4 * round.travelHalf) / round.speed; // 한 왕복(초)
+  const bounce = round.dir * triangle(t / period + round.phase) * round.travelHalf;
+  const wobble =
+    round.sway > 0
+      ? round.sway * Math.sin(2 * Math.PI * round.swayFreq * t + round.phase * 2 * Math.PI)
+      : 0;
+  return round.cx + bounce + wobble;
+}
+
+export interface DropResult {
+  placed: StackLayer | null;
+  offset: number; // dropX - 윗층 중심
+  overlap: number; // 겹침 폭(px); <=0 이면 miss
+  perfect: boolean;
+  miss: boolean;
+  score: number;
+}
+
+/** 현재 스택의 맨 위(없으면 베이스)를 받침으로 돌려준다. */
+function topOf(content: BurgerContent, stack: StackLayer[]): StackLayer {
+  if (stack.length > 0) return stack[stack.length - 1];
+  return { cx: content.base.cx, halfW: content.base.halfWidth };
+}
+
+/**
+ * 재료를 dropX 위치에서 떨어뜨렸을 때의 판정.
+ * - overlap = (받침 반폭 + 재료 반폭) - |보정오프셋|
+ * - overlap <= 0 → miss(떨어뜨린 재료가 받침을 벗어남)
+ * - |오프셋| <= perfectEps(+보정) → perfect: 폭 유지, 콤보 가산
+ * - 그 외 → 겹친 만큼만 남고 중심이 드롭쪽으로 이동(표준 스태커)
+ */
+export function resolveDrop(
+  content: BurgerContent,
+  round: BurgerRound,
+  stack: StackLayer[],
+  dropX: number,
+  combo: number,
+  mods: BurgerMods = NEUTRAL_BURGER_MODS,
+): DropResult {
+  const top = topOf(content, stack);
+  const activeHalf = round.halfWidth;
+  const offset = dropX - top.cx;
+  const absOffset = Math.abs(offset);
+  const effOffset = Math.max(0, absOffset - mods.grace); // stability 관용
+  const overlap = top.halfW + activeHalf - effOffset;
+
+  if (overlap <= 0) {
+    return { placed: null, offset, overlap, perfect: false, miss: true, score: 0 };
+  }
+
+  const perfect = absOffset <= content.perfectEps + mods.perfectEps;
+  const newHalf = perfect
+    ? top.halfW
+    : Math.max(content.minHalfWidth, Math.min(activeHalf, overlap / 2));
+  // 비퍼펙트: 남는 조각은 드롭 방향쪽에 붙음 → 중심이 그만큼 이동.
+  const newCx = perfect
+    ? top.cx
+    : top.cx + Math.sign(offset) * (top.halfW - newHalf);
+
+  const s = content.scoring;
+  const height = stack.length; // 이번에 올라가는 층의 높이(0부터)
+  const comboBonus = perfect ? Math.min(s.comboMax, combo * s.comboStep) : 0;
+  const perfectBonus = perfect ? s.perfectBonus : 0;
+  const raw = s.base + height * s.heightBonus + perfectBonus + comboBonus;
+  const score = Math.round(raw * mods.scoreMult);
+
+  return {
+    placed: { cx: newCx, halfW: newHalf },
+    offset,
+    overlap,
+    perfect,
+    miss: false,
+    score,
+  };
+}
+
+export interface RoundOutcome {
+  round: BurgerRound;
+  stack: StackLayer[];
+  drops: DropResult[];
+  score: number;
+  perfects: number;
+  misses: number;
+  maxCombo: number;
+}
+
+/**
+ * 한 라운드를 "드롭 시각 입력열"로 결정론 시뮬레이션.
+ * 씬/리플레이/셀프테스트가 공유하는 순수 시뮬레이터.
+ * dropTimes[i] = i번째 재료를 떨어뜨린 시각(초). miss여도 다음 재료로 진행.
+ */
+export function simulateRound(
+  content: BurgerContent,
+  seed: number,
+  roundIndex: number,
+  dropTimes: number[],
+  mods: BurgerMods = NEUTRAL_BURGER_MODS,
+): RoundOutcome {
+  const round = makeBurgerRound(content, seed, roundIndex);
+  const stack: StackLayer[] = [];
+  const drops: DropResult[] = [];
+  let score = 0;
+  let combo = 0;
+  let perfects = 0;
+  let misses = 0;
+  let maxCombo = 0;
+
+  for (const t of dropTimes) {
+    const x = sliderX(round, t);
+    const r = resolveDrop(content, round, stack, x, combo, mods);
+    drops.push(r);
+    if (r.miss) {
+      combo = 0;
+      misses += 1;
+      continue;
+    }
+    stack.push(r.placed as StackLayer);
+    score += r.score;
+    if (r.perfect) {
+      combo += 1;
+      perfects += 1;
+      if (combo > maxCombo) maxCombo = combo;
+    } else {
+      combo = 0;
+    }
+  }
+
+  return { round, stack, drops, score, perfects, misses, maxCombo };
+}
+
+export type MedalTier = 'gold' | 'silver' | 'bronze' | 'none';
+
+/** 총점 → 메달(초밥 medal.ts와 동일 의미, 콘텐츠 분리를 위해 로컬 구현). */
+export function burgerMedal(content: BurgerContent, totalScore: number): MedalTier {
+  const m = content.medals;
+  if (!m) return 'none';
+  if (totalScore >= m.gold) return 'gold';
+  if (totalScore >= m.silver) return 'silver';
+  if (totalScore >= m.bronze) return 'bronze';
+  return 'none';
+}
+
+/** 다음 메달까지 남은 점수(없으면 null). */
+export function burgerPointsToNext(
+  content: BurgerContent,
+  totalScore: number,
+): { tier: MedalTier; remaining: number } | null {
+  const m = content.medals;
+  if (!m) return null;
+  if (totalScore < m.bronze) return { tier: 'bronze', remaining: m.bronze - totalScore };
+  if (totalScore < m.silver) return { tier: 'silver', remaining: m.silver - totalScore };
+  if (totalScore < m.gold) return { tier: 'gold', remaining: m.gold - totalScore };
+  return null;
+}

@@ -1,0 +1,171 @@
+import { describe, it, expect } from 'vitest';
+import rawContent from '../src/content/burger-stack.json';
+import {
+  validateBurgerContent,
+  makeBurgerRound,
+  sliderX,
+  resolveDrop,
+  simulateRound,
+  burgerMedal,
+  burgerPointsToNext,
+  NEUTRAL_BURGER_MODS,
+  type BurgerContent,
+  type StackLayer,
+} from '../src/engine/burgerstack';
+
+const content: BurgerContent = validateBurgerContent(rawContent);
+
+/** 결과를 단일 정수 해시(FNV-1a 변형)로 접는다. */
+function hashNumbers(nums: number[]): number {
+  let h = 0x811c9dc5;
+  for (const n of nums) {
+    // 소수점 유지를 위해 1000배 반올림 후 정수화
+    const q = Math.round(n * 1000) | 0;
+    h ^= q & 0xffffffff;
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+function outcomeHash(
+  seed: number,
+  dropTimes: number[][],
+): number {
+  const flat: number[] = [];
+  for (let r = 0; r < dropTimes.length; r++) {
+    const o = simulateRound(content, seed, r, dropTimes[r]);
+    flat.push(o.score, o.perfects, o.misses, o.maxCombo, o.stack.length);
+    for (const layer of o.stack) flat.push(layer.cx, layer.halfW);
+  }
+  return hashNumbers(flat);
+}
+
+// 고정 입력 스크립트(라운드 5개 × 각 8드롭). 의도적으로 불규칙한 시각.
+const SCRIPT: number[][] = Array.from({ length: content.rounds.count }, (_, r) =>
+  Array.from({ length: content.rounds.layersPerRound }, (_, i) => 0.17 + i * 0.31 + r * 0.05),
+);
+
+describe('burger-stack content', () => {
+  it('스키마를 통과한다', () => {
+    expect(content.rounds.tiers.length).toBeGreaterThanOrEqual(1);
+    expect(content.rounds.count).toBeGreaterThan(0);
+    expect(content.medals).toBeDefined();
+  });
+});
+
+describe('결정론', () => {
+  it('같은 시드·입력 → 같은 해시 (run1 == run2)', () => {
+    const run1 = outcomeHash(12345, SCRIPT);
+    const run2 = outcomeHash(12345, SCRIPT);
+    expect(run1).toBe(run2);
+  });
+
+  it('다른 시드 → 다른 결과(슬라이더 위상 분기)', () => {
+    const a = outcomeHash(12345, SCRIPT);
+    const b = outcomeHash(67890, SCRIPT);
+    expect(a).not.toBe(b);
+  });
+
+  it('sliderX는 시간의 순수 함수 — 같은 입력 같은 출력', () => {
+    const round = makeBurgerRound(content, 999, 2);
+    for (const t of [0, 0.123, 0.75, 1.4, 3.3]) {
+      expect(sliderX(round, t)).toBe(sliderX(round, t));
+    }
+  });
+
+  it('슬라이더는 왕복 범위를 벗어나지 않는다(sway 포함 경계)', () => {
+    for (let r = 0; r < content.rounds.count; r++) {
+      const round = makeBurgerRound(content, 42, r);
+      const limit = round.travelHalf + round.sway + 0.001;
+      for (let k = 0; k <= 200; k++) {
+        const t = (k / 200) * 8;
+        const dx = sliderX(round, t) - round.cx;
+        expect(Math.abs(dx)).toBeLessThanOrEqual(limit);
+      }
+    }
+  });
+});
+
+describe('낙하 판정', () => {
+  const round = makeBurgerRound(content, 1, 0);
+  const baseStack: StackLayer[] = [];
+
+  it('정중앙 드롭은 퍼펙트 — 폭 유지', () => {
+    const r = resolveDrop(content, round, baseStack, content.base.cx, 0);
+    expect(r.perfect).toBe(true);
+    expect(r.miss).toBe(false);
+    // 퍼펙트는 받침(베이스) 폭을 유지
+    expect(r.placed?.halfW).toBe(content.base.halfWidth);
+    expect(r.placed?.cx).toBe(content.base.cx);
+  });
+
+  it('빗나간 드롭은 폭이 줄고 중심이 드롭쪽으로 이동', () => {
+    const off = content.perfectEps + 40;
+    const r = resolveDrop(content, round, baseStack, content.base.cx + off, 0);
+    expect(r.perfect).toBe(false);
+    expect(r.miss).toBe(false);
+    expect(r.placed!.halfW).toBeLessThan(content.base.halfWidth);
+    expect(r.placed!.cx).toBeGreaterThan(content.base.cx);
+  });
+
+  it('받침을 완전히 벗어나면 miss', () => {
+    const off = content.base.halfWidth + round.halfWidth + 10;
+    const r = resolveDrop(content, round, baseStack, content.base.cx + off, 0);
+    expect(r.miss).toBe(true);
+    expect(r.placed).toBeNull();
+    expect(r.score).toBe(0);
+  });
+
+  it('남은 층은 항상 받침 폭 안에 들어온다', () => {
+    const off = 60;
+    const r = resolveDrop(content, round, baseStack, content.base.cx + off, 0);
+    const left = r.placed!.cx - r.placed!.halfW;
+    const right = r.placed!.cx + r.placed!.halfW;
+    expect(left).toBeGreaterThanOrEqual(content.base.cx - content.base.halfWidth - 0.001);
+    expect(right).toBeLessThanOrEqual(content.base.cx + content.base.halfWidth + 0.001);
+  });
+});
+
+describe('캐릭터 보정(BurgerMods)', () => {
+  const round = makeBurgerRound(content, 7, 0);
+  it('precision(perfectEps 가산)은 퍼펙트 창을 넓힌다', () => {
+    const off = content.perfectEps + 8;
+    const x = content.base.cx + off;
+    const neutral = resolveDrop(content, round, [], x, 0, NEUTRAL_BURGER_MODS);
+    const precise = resolveDrop(content, round, [], x, 0, { perfectEps: 20, grace: 0, scoreMult: 1 });
+    expect(neutral.perfect).toBe(false);
+    expect(precise.perfect).toBe(true);
+  });
+
+  it('stability(grace)는 가장자리에서 살아남게 한다', () => {
+    const off = content.base.halfWidth + round.halfWidth + 6; // 중립이면 miss
+    const x = content.base.cx + off;
+    const neutral = resolveDrop(content, round, [], x, 0, NEUTRAL_BURGER_MODS);
+    const stable = resolveDrop(content, round, [], x, 0, { perfectEps: 0, grace: 20, scoreMult: 1 });
+    expect(neutral.miss).toBe(true);
+    expect(stable.miss).toBe(false);
+  });
+
+  it('scoreMult는 점수를 비례 증가(퍼펙트 기준)', () => {
+    const x = content.base.cx; // 퍼펙트
+    const a = resolveDrop(content, round, [], x, 0, NEUTRAL_BURGER_MODS);
+    const b = resolveDrop(content, round, [], x, 0, { perfectEps: 0, grace: 0, scoreMult: 2 });
+    expect(b.score).toBe(Math.round(a.score * 2));
+  });
+});
+
+describe('메달', () => {
+  it('구간을 올바르게 가른다', () => {
+    const m = content.medals!;
+    expect(burgerMedal(content, m.gold)).toBe('gold');
+    expect(burgerMedal(content, m.silver)).toBe('silver');
+    expect(burgerMedal(content, m.bronze)).toBe('bronze');
+    expect(burgerMedal(content, m.bronze - 1)).toBe('none');
+  });
+
+  it('다음 메달까지 남은 점수', () => {
+    const m = content.medals!;
+    expect(burgerPointsToNext(content, 0)).toEqual({ tier: 'bronze', remaining: m.bronze });
+    expect(burgerPointsToNext(content, m.gold)).toBeNull();
+  });
+});
