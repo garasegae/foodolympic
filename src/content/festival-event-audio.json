@@ -1,0 +1,23 @@
+{
+  "pour": {
+    "cues": {
+      "pour_start": {"freq": 405, "freqTo": 720, "dur": 0.14, "gain": 0.055, "sampleGain": 0.48},
+      "pour_drop": {"freq": 410, "freqTo": 560, "dur": 0.10, "gain": 0.065, "sampleGain": 0.44},
+      "pour_perfect": {"freq": 784, "freqTo": 1175, "dur": 0.22, "gain": 0.12, "sampleGain": 0.57},
+      "pour_overflow": {"freq": 332, "freqTo": 170, "dur": 0.18, "gain": 0.10, "sampleGain": 0.48},
+      "pour_round": {"freq": 523, "freqTo": 1046, "dur": 0.32, "gain": 0.13, "sampleGain": 0.54}
+    },
+    "haptics": {"pour_drop": 12, "pour_perfect": [14, 26, 18], "pour_overflow": [18, 30, 22], "pour_round": [12, 34, 24]},
+    "loopGain": 0.19
+  },
+  "rhythm": {
+    "cues": {
+      "rhythm_good": {"freq": 190, "freqTo": 120, "dur": 0.10, "gain": 0.11, "sampleGain": 0.51},
+      "rhythm_perfect": {"freq": 300, "freqTo": 165, "dur": 0.13, "gain": 0.13, "sampleGain": 0.61},
+      "rhythm_miss": {"freq": 235, "freqTo": 142, "dur": 0.10, "gain": 0.065, "sampleGain": 0.38},
+      "rhythm_round": {"freq": 392, "freqTo": 784, "dur": 0.24, "gain": 0.11, "sampleGain": 0.52},
+      "rhythm_beat": {"freq": 590, "freqTo": 481, "dur": 0.05, "gain": 0.045, "sampleGain": 0.28}
+    },
+    "haptics": {"rhythm_good": 12, "rhythm_perfect": [14, 25, 18], "rhythm_miss": 16, "rhythm_round": [12, 34, 24]}
+  }
+}

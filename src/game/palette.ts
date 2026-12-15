@@ -31,28 +31,10 @@ export const PAL = {
 export const plateColor = (mult: number): number =>
   mult >= 3 ? PAL.plate3 : mult === 2 ? PAL.plate2 : PAL.plate1;
 
-// 음료 따르기 프로토타입 임시 도형 토큰(확정 시안 나오면 교체/삭제).
-export const POUR_PROTO = {
-  glassBody: '#eaf6ff',
-  glassEdge: '#9ec7e0',
-  liquid: '#f2a93b',
-  liquidEdge: '#d6871f',
-  foam: '#fff3dd',
-  target: '#104937',
-  overflow: '#eb5757',
-} as const;
-
-// 리듬 떡메 프로토타입 임시 도형 토큰(확정 시안 나오면 교체/삭제).
-export const RHYTHM_PROTO = {
-  lane: '#f6e2c0',
-  laneEdge: '#c49a5e',
-  note: '#e2574c',
-  noteEdge: '#a8322a',
-  hitRing: '#104937',
-  perfect: '#f2b705',
-  good: '#4a9e6d',
-  miss: '#9aa6bf',
-  accent: '#ffd98a',
+export const RHYTHM_FEEDBACK = {
+  perfect: '#8a5507',
+  good: '#176a51',
+  miss: '#a04a35',
 } as const;
 
 export const MENU_COLOR = {
