@@ -1,0 +1,22 @@
+{
+  "assets/hub_thumb_slice.png": "24f74d5676ec6b40ecb1150b52c9ecf44e23b57d65ca7fe965a405be81bce0e3",
+  "assets/slice_blade.png": "ab95d582c2511ebbf6d2a4b1d6f788570085e4e743af564c441d0953a260a889",
+  "assets/slice_board.png": "20a30ddfd1de610b85002835012b9e976ace9c955340d973c711a07591a4d525",
+  "assets/slice_item_carrot.png": "51a3f9f3a96d221716586385c34a9a496a5107ae7b8792661bf4210a847fa560",
+  "assets/slice_item_cucumber.png": "125bcd46f38beb4a5a7b3ea47bd0d2eb1a3ec83462be0f865a0d1abc217ce48e",
+  "assets/slice_item_daikon.png": "f4d1f3a1aa5f0f8f24303c3b0b7d4a7f5b4dd5f0e761bd6b6f6872d969e62c9c",
+  "assets/slice_item_face_carrot.png": "19ca7b47bc13b9566500e8c917bfcdccd07d6e4176f5af7435124116a79dcf9f",
+  "assets/slice_item_face_cucumber.png": "4937527bf0588b48d274e9a48575cd7ecadca599fec0ea17b54cd565c045fb18",
+  "assets/slice_item_face_daikon.png": "c56569db13723b8f11d4a3a50d685bec61a5451435010b38ee2dcd307da48b8b",
+  "assets.json": "81a6ed55e021ad382e151ce92dad4d9e43b4d159152ff3322483975704880bd8",
+  "sfx/slice_botch.mp3": "09e6b6d30c0bbfa92fbe3ec082fa242ae6521a1369cbc9646eff99ae3093b719",
+  "sfx/slice_botch.ogg": "998003e23f714553b34c6a70f422bf5e1eb8ed831f7cd073326b404281823d93",
+  "sfx/slice_clean.mp3": "3f112d58af4f31c4f185099200b8dd827556884a99f02851bdcf6c3e92b950cd",
+  "sfx/slice_clean.ogg": "db4a20b01c937ad6bebd0c6c1d197e0c056b081e35aee22680b514d106658800",
+  "sfx/slice_ok.mp3": "53ecc7027f7f6d9e132469e90a62be4204f9c17c131ab800c900520ed98daebd",
+  "sfx/slice_ok.ogg": "d56b719f683f06e2bf6571c8d3484330de5fc3cce5e714597891a440bdf182e3",
+  "sfx/slice_round_clear.mp3": "962fbe8ab78d8e86a00c0b894684ce8798ead8002248bfd9886e10ac1b938bef",
+  "sfx/slice_round_clear.ogg": "80f72a12b27c688827373c041d0d221b82a14c462cd73b5534832e849bbc16dd",
+  "sfx/slice_swipe.mp3": "f6bce7dde6fdf9d17cc0e09eaa3bd122d1bd2e79244dfdc02ebe82d8f2e68383",
+  "sfx/slice_swipe.ogg": "396edc3dbb59e069716efe6f6ef2b8167273ec0ae8f71527eb9181230a8c211e"
+}

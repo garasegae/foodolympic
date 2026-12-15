@@ -19,5 +19,15 @@
       "rhythm_beat": {"freq": 590, "freqTo": 481, "dur": 0.05, "gain": 0.045, "sampleGain": 0.28}
     },
     "haptics": {"rhythm_good": 12, "rhythm_perfect": [14, 25, 18], "rhythm_miss": 16, "rhythm_round": [12, 34, 24]}
+  },
+  "slice": {
+    "cues": {
+      "slice_swipe": {"freq": 820, "freqTo": 260, "dur": 0.12, "gain": 0.045, "sampleGain": 0.40},
+      "slice_clean": {"freq": 880, "freqTo": 1320, "dur": 0.17, "gain": 0.095, "sampleGain": 0.59},
+      "slice_ok": {"freq": 270, "freqTo": 135, "dur": 0.11, "gain": 0.095, "sampleGain": 0.52},
+      "slice_botch": {"freq": 320, "freqTo": 140, "dur": 0.18, "gain": 0.08, "sampleGain": 0.48},
+      "slice_round_clear": {"freq": 520, "freqTo": 1046, "dur": 0.36, "gain": 0.10, "sampleGain": 0.52}
+    },
+    "haptics": {"slice_clean": [12, 23, 15], "slice_ok": 12, "slice_botch": [22, 36, 18], "slice_round_clear": [12, 30, 24]}
   }
 }

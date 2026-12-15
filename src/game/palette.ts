@@ -37,17 +37,11 @@ export const RHYTHM_FEEDBACK = {
   miss: '#a04a35',
 } as const;
 
-// 재료 썰기 프로토타입 임시 도형 토큰(확정 시안 나오면 교체/삭제).
-export const SLICE_PROTO = {
-  board: '#f3e3c2',
-  boardEdge: '#c49a5e',
-  item: '#bfe08a',
-  itemEdge: '#7fae4b',
-  target: '#104937',
-  perfect: '#f2b705',
-  good: '#4a9e6d',
-  botch: '#eb5757',
-  blade: '#cfd8e3',
+export const SLICE_FEEDBACK = {
+  perfect: '#8a5507',
+  good: '#176a51',
+  botch: '#a43c2e',
+  failureTint: 0xff8270,
 } as const;
 
 export const MENU_COLOR = {

@@ -1,17 +1,19 @@
 import type Phaser from 'phaser';
 import pour from '../../art/_inbox/FOOD-C001/assets.json';
 import rhythm from '../../art/_inbox/FOOD-D001/assets.json';
+import slice from '../../art/_inbox/FOOD-E001/assets.json';
 import feedback from '../content/festival-event-audio.json';
 import { AUDIO_MIX } from './art';
 import { FeedbackBus } from './audio';
 
-const items = { ...pour.items, ...rhythm.items };
+const items = { ...pour.items, ...rhythm.items, ...slice.items };
 export const pourArt = pour.geometry;
 export const rhythmArt = rhythm.geometry;
-const artUrls = import.meta.glob<string>('../../art/_inbox/FOOD-{C001,D001}/assets/*.png', {
+export const sliceArt = slice.geometry;
+const artUrls = import.meta.glob<string>('../../art/_inbox/FOOD-{C001,D001,E001}/assets/*.png', {
   eager: true, import: 'default', query: '?url',
 });
-const sampleUrls = import.meta.glob<string>('../../art/_inbox/FOOD-{C001,D001}/sfx/*.{ogg,mp3}', {
+const sampleUrls = import.meta.glob<string>('../../art/_inbox/FOOD-{C001,D001,E001}/sfx/*.{ogg,mp3}', {
   eager: true, import: 'default', query: '?url',
 });
 
@@ -19,7 +21,7 @@ export function loadFestivalArt(scene: Phaser.Scene, keys: readonly string[]) {
   for (const key of keys) {
     if (scene.textures.exists(key)) continue;
     const entry = items[key as keyof typeof items];
-    const batch = key in pour.items ? 'C001' : 'D001';
+    const batch = key in pour.items ? 'C001' : key in rhythm.items ? 'D001' : 'E001';
     scene.load.image(key, artUrls[`../../art/_inbox/FOOD-${batch}/${entry.file}`]);
   }
 }
@@ -41,6 +43,9 @@ export const pourFeedback = new FeedbackBus(feedback.pour, Object.fromEntries(
 ), AUDIO_MIX);
 export const rhythmFeedback = new FeedbackBus(feedback.rhythm, Object.fromEntries(
   Object.keys(feedback.rhythm.cues).map((cue) => [cue, samples('D001', cue)]),
+), AUDIO_MIX);
+export const sliceFeedback = new FeedbackBus(feedback.slice, Object.fromEntries(
+  Object.keys(feedback.slice.cues).map((cue) => [cue, samples('E001', cue)]),
 ), AUDIO_MIX);
 
 export function applyFestivalPivot(image: Phaser.GameObjects.Image, key: keyof typeof items) {
