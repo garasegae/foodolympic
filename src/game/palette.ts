@@ -27,6 +27,25 @@ export const PAL = {
   accentText: '#6fe3c4',
 } as const;
 
+// 햄버거 쌓기 프로토타입용 임시 색 토큰. 확정 아트(워홀)로 교체 대상.
+// 씬 코드에 raw hex 금지 → 전부 여기로.
+export const BURGER_PROTO = {
+  sky: 0x2a3550,
+  skyBottom: 0x151b2b,
+  plate: 0xdfe4ee,
+  plateRim: 0xffffff,
+  base: 0xcaa15a, // 아래 번
+  baseRim: 0xe8c583,
+  // 재료 층 색(순환) — 패티/치즈/양상추/토마토 느낌
+  layers: [0x7a4a2b, 0xf2c14e, 0x6fbf73, 0xe0574f, 0xb5651d, 0xf0e3c0] as number[],
+  layerRim: 0x2a1b10,
+  active: 0xffd27f, // 슬라이더(떨어뜨리기 전) 하이라이트
+  activeRim: 0xffffff,
+  ghost: 0x9aa6bf, // 낙하 가이드
+  textDrop: '#ffe08a',
+  textMiss: '#ff8a7a',
+} as const;
+
 export const plateColor = (mult: number): number =>
   mult >= 3 ? PAL.plate3 : mult === 2 ? PAL.plate2 : PAL.plate1;
 

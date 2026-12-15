@@ -36,5 +36,28 @@
     "dailyBest": "오늘 최고",
     "retry": "같은 선수로 다시",
     "back": "선수 선택"
+  },
+  "hub": {
+    "title": "종목 선택",
+    "subtitle": "어떤 경기에 나갈까요?",
+    "sushiName": "초밥 던지기",
+    "sushiDesc": "바람을 읽고 접시로 토스",
+    "burgerName": "햄버거 쌓기",
+    "burgerDesc": "타이밍 탭으로 재료를 쌓기",
+    "ready": "준비됨",
+    "soon": "곧 공개"
+  },
+  "burger": {
+    "title": "햄버거 쌓기",
+    "round": "라운드",
+    "score": "점수",
+    "best": "최고 기록",
+    "drop": "화면을 탭해서 재료를 쌓아요",
+    "miss": "빗나감!",
+    "perfect": "퍼펙트!",
+    "resultTitle": "경기 결과",
+    "retry": "다시 쌓기",
+    "hub": "종목 선택",
+    "layers": "쌓은 층"
   }
 }

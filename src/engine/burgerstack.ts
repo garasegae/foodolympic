@@ -215,20 +215,31 @@ export interface RoundOutcome {
   perfects: number;
   misses: number;
   maxCombo: number;
+  endedOnMiss: boolean;
+}
+
+export interface SimOptions {
+  mods?: BurgerMods;
+  /** true면 첫 미스에서 라운드 조기 종료(타워 붕괴). 씬 기본 규칙. */
+  stopOnMiss?: boolean;
 }
 
 /**
  * 한 라운드를 "드롭 시각 입력열"로 결정론 시뮬레이션.
- * 씬/리플레이/셀프테스트가 공유하는 순수 시뮬레이터.
- * dropTimes[i] = i번째 재료를 떨어뜨린 시각(초). miss여도 다음 재료로 진행.
+ * 씬/리플레이/셀프테스트/봇 밸런싱이 공유하는 순수 시뮬레이터.
+ * dropTimes[i] = i번째 재료를 떨어뜨린 시각(초).
+ * stopOnMiss=false(기본): miss여도 다음 재료로 진행.
+ * stopOnMiss=true: 첫 miss에서 즉시 종료.
  */
 export function simulateRound(
   content: BurgerContent,
   seed: number,
   roundIndex: number,
   dropTimes: number[],
-  mods: BurgerMods = NEUTRAL_BURGER_MODS,
+  opts: SimOptions = {},
 ): RoundOutcome {
+  const mods = opts.mods ?? NEUTRAL_BURGER_MODS;
+  const stopOnMiss = opts.stopOnMiss ?? false;
   const round = makeBurgerRound(content, seed, roundIndex);
   const stack: StackLayer[] = [];
   const drops: DropResult[] = [];
@@ -237,6 +248,7 @@ export function simulateRound(
   let perfects = 0;
   let misses = 0;
   let maxCombo = 0;
+  let endedOnMiss = false;
 
   for (const t of dropTimes) {
     const x = sliderX(round, t);
@@ -245,6 +257,10 @@ export function simulateRound(
     if (r.miss) {
       combo = 0;
       misses += 1;
+      if (stopOnMiss) {
+        endedOnMiss = true;
+        break;
+      }
       continue;
     }
     stack.push(r.placed as StackLayer);
@@ -258,7 +274,7 @@ export function simulateRound(
     }
   }
 
-  return { round, stack, drops, score, perfects, misses, maxCombo };
+  return { round, stack, drops, score, perfects, misses, maxCombo, endedOnMiss };
 }
 
 export type MedalTier = 'gold' | 'silver' | 'bronze' | 'none';

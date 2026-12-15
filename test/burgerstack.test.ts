@@ -66,6 +66,36 @@ describe('결정론', () => {
     expect(a).not.toBe(b);
   });
 
+  it('stopOnMiss=true는 첫 미스에서 라운드를 끝낸다', () => {
+    // 후반 라운드(재료 반폭<베이스)라 극단 타이밍은 베이스를 벗어나 miss 가능.
+    const ri = 4;
+    const round = makeBurgerRound(content, 5, ri);
+    const sum = content.base.halfWidth + round.halfWidth;
+    const perfectT = (() => {
+      for (let k = 0; k <= 2000; k++) {
+        const t = k * 0.002;
+        if (Math.abs(sliderX(round, t) - content.base.cx) <= content.perfectEps) return t;
+      }
+      return 0;
+    })();
+    const missT = (() => {
+      for (let k = 0; k <= 2000; k++) {
+        const t = k * 0.002;
+        if (Math.abs(sliderX(round, t) - content.base.cx) >= sum + 2) return t;
+      }
+      return -1;
+    })();
+    expect(missT).toBeGreaterThanOrEqual(0); // 이 라운드는 미스가 도달 가능해야 한다
+
+    const times = [perfectT, missT, perfectT, perfectT];
+    const stopped = simulateRound(content, 5, ri, times, { stopOnMiss: true });
+    const open = simulateRound(content, 5, ri, times, { stopOnMiss: false });
+    expect(stopped.endedOnMiss).toBe(true);
+    expect(stopped.drops.length).toBeLessThan(times.length);
+    expect(open.endedOnMiss).toBe(false);
+    expect(open.drops.length).toBe(times.length);
+  });
+
   it('sliderX는 시간의 순수 함수 — 같은 입력 같은 출력', () => {
     const round = makeBurgerRound(content, 999, 2);
     for (const t of [0, 0.123, 0.75, 1.4, 3.3]) {

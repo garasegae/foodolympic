@@ -402,6 +402,9 @@ export class GameScene extends Phaser.Scene {
       }));
     });
     this.addMenuAction(items, center, 1125, 656, 116, copy.start, () => this.pickCharacter(featured), D.hudPanel, true);
+    // 종목 선택 허브로 복귀(좌하단). 기존 요소와 x축 겹치지 않음.
+    items.push(this.menuText(130, 1228, `‹ ${menu.hub.title}`, 30, D.hud, MENU_COLOR.secondary));
+    items.push(this.menuZone(130, 1228, 220, 90, D.hud, () => this.scene.start('hub')));
     if (this.mode === 'daily') {
       const best = this.readDailyBest(this.todayKey());
       items.push(this.menuText(center, 1228, `${menu.result.dailyBest}  ${this.formatScore(best)}`, 31));
