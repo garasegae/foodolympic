@@ -287,3 +287,19 @@
 - **기획 산출물:** `product/event2-burger-stack.md`(한 문장 컨셉·코어루프·스코프·결정론 엔진 설계·캐릭터 스탯 매핑·난이도 커브·SSOT·저작권). D-012 기록, 로드맵 v1.1 확정, README 링크.
 - **스코프 핵심:** 종목 선택 허브 신설(초밥/햄버거), 캐릭터·메달·일일챌린지·UI 셸 재사용. 신규 아트(재료·베이스·토플 FX)·SFX는 워홀 발주 예정.
 - **다음:** 결정론 엔진 `engine/burgerstack.ts` + `content/burger-stack.json`(zod) + 셀프테스트(동일 시드→동일 해시) → 임시 도형으로 코어 재미 선검증.
+
+## (26) 햄버거 쌓기 결정론 엔진 + SSOT + 셀프테스트 — 2026-12-15
+- **무엇:** v1.1 2종목 코어 엔진. 물리 적분 없는 타이밍-스택 판정 순수 함수군.
+- **파일:** `src/content/burger-stack.json`(밸런스 SSOT), `src/engine/burgerstack.ts`(엔진), `test/burgerstack.test.ts`(14케이스).
+- **설계:**
+  - `makeBurgerRound(content,seed,roundIndex)`: 라운드별 시드 분기 `(seed ^ imul(i+1, GOLDEN))>>>0`(초밥 level.ts와 동일) → 슬라이더 시작 위상·방향 결정. tier(speed/sway/swayFreq/halfWidth)는 라운드 인덱스로.
+  - `sliderX(round,t)`: `cx + dir·삼각파(t)·travelHalf + sway·sin(2π·swayFreq·t)`. **시간 t의 순수 함수**(Date.now 없음). 왕복 범위 밖 안 나감(테스트로 경계 보장).
+  - `resolveDrop`: `overlap=(받침반폭+재료반폭)-|보정오프셋|`. overlap≤0=miss. `|오프셋|≤perfectEps`=퍼펙트(폭 유지+콤보). 비퍼펙트=`overlap/2`만 남고 중심이 드롭 방향으로 `(topHalf-newHalf)` 이동(표준 스태커, 항상 받침 안). `minHalfWidth` 하한.
+  - `BurgerMods{perfectEps,grace,scoreMult}`: 캐릭터 능력치 반영 창구(precision→퍼펙트창, stability→가장자리 관용 grace, power→점수배수). 중립=NEUTRAL.
+  - `simulateRound(content,seed,i,dropTimes[],mods)`: 드롭 시각 입력열 → 결정론 전개(스택/점수/콤보/퍼펙트/미스). **씬·리플레이·테스트 공유** 순수 시뮬.
+  - `burgerMedal`/`burgerPointsToNext`: 콘텐츠 분리 위해 로컬 구현(초밥 medal.ts 불변).
+- **밸런스(임시):** 월드720×1280, 베이스 cx360/반폭150, perfectEps12, travelHalf300, 5라운드×8층, tier 속도260→480·후반 sway. 점수 base100+높이15/층+퍼펙트120+콤보40/최대400. **메달컷 금5600/은3600/동1600 = 임시**(봇 시뮬 측정 후 보정 예정, 초밥과 동일 절차).
+- **검증:** 셀프테스트 — 결정론(run1==run2), 시드 분기(다른 시드→다른 해시), sliderX 순수성·경계, 판정 3경계(퍼펙트/트림/미스)+받침 내 보장, 캐릭터 보정 3종, 메달 구간. tsc 0 / **vitest 36**(초밥22+햄버거14) / build OK.
+- **불변식:** 기존 초밥 엔진·콘텐츠·씬 **손대지 않음**(독립 모듈). 서버0·하드코딩0·결정론·세이브 전부 유지.
+- **커밋/푸시:** `1acae70` → 작업 브랜치 푸시 완료.
+- **다음:** 종목 선택 허브(초밥/햄버거) → 햄버거 씬(임시 도형으로 코어 재미 선검증 → 확정 후 워홀 아트 발주).
