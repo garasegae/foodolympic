@@ -18,6 +18,8 @@ const BEST_KEY = 'foodolympic.sushitoss.best.v1';
 const ONBOARD_KEY = 'foodolympic.onboarded.v1';
 const DAILY_KEY = 'foodolympic.daily.v1'; // 날짜별 최고기록 { "YYYYMMDD": score }
 const PLAY_HUD_BOTTOM = 245;
+// The 1280-unit canvas needs 126 units for a 44px target at 450px viewport height.
+const MIN_TOUCH_WORLD = 126;
 
 type Phase = 'select' | 'aiming' | 'flying' | 'resolved' | 'paused' | 'done';
 type Mode = 'normal' | 'daily';
@@ -341,7 +343,7 @@ export class GameScene extends Phaser.Scene {
 
     items.push(this.menuPlate(360, 95, 656, 128, D.hudPanel));
     items.push(this.menuText(58, 95, copy.title, 49).setOrigin(0, 0.5));
-    this.addToggleChip(514, 95, copy.haptics, 'icon_haptic', () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics(), items, D.hudPanel + 1);
+    this.addToggleChip(500, 95, copy.haptics, 'icon_haptic', () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics(), items, D.hudPanel + 1);
     this.addToggleChip(630, 95, copy.sound, 'icon_sound', () => this.fb.isSoundOn(), () => this.fb.toggleSound(), items, D.hudPanel + 1);
 
     const modes: Mode[] = ['normal', 'daily'];
@@ -439,7 +441,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private menuZone(x: number, y: number, w: number, h: number, depth: number, action: () => void) {
-    const zone = this.add.zone(x, y, w, h).setDepth(depth).setInteractive({ useHandCursor: true });
+    const zone = this.add.zone(x, y, Math.max(w, MIN_TOUCH_WORLD), Math.max(h, MIN_TOUCH_WORLD))
+      .setDepth(depth).setInteractive({ useHandCursor: true });
     zone.setData('ui', true);
     let pressed: number | undefined;
     zone.on('pointerdown', (pointer: Phaser.Input.Pointer) => { pressed = pointer.id; });
@@ -822,7 +825,7 @@ export class GameScene extends Phaser.Scene {
     const x = 629, y = 104, size = 112;
     const plate = this.menuPlate(x, y, size, size, D.hudPanel + 1, true);
     const icon = this.add.image(x, y, 'icon_pause').setDisplaySize(45, 45).setDepth(D.hud);
-    const zone = this.add.zone(x, y, size, size).setInteractive();
+    const zone = this.add.zone(x, y, MIN_TOUCH_WORLD, MIN_TOUCH_WORLD).setInteractive();
     zone.setData('ui', true);
     zone.on('pointerdown', () => { this.fb.unlock(); this.openPause(); });
     this.pauseBtn = [plate, icon, zone];
