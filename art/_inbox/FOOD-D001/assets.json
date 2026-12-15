@@ -1,0 +1,87 @@
+{
+  "items": {
+    "rhythm_note": {
+      "file": "assets/rhythm_note.png",
+      "framePx": [
+        240,
+        240
+      ],
+      "pivotPx": [
+        120.0,
+        120.0
+      ]
+    },
+    "rhythm_hitring": {
+      "file": "assets/rhythm_hitring.png",
+      "framePx": [
+        332,
+        314
+      ],
+      "pivotPx": [
+        166.0,
+        157.0
+      ]
+    },
+    "rhythm_mallet": {
+      "file": "assets/rhythm_mallet.png",
+      "framePx": [
+        208,
+        332
+      ],
+      "pivotPx": [
+        103,
+        300
+      ]
+    },
+    "rhythm_fx_pound": {
+      "file": "assets/rhythm_fx_pound.png",
+      "framePx": [
+        315,
+        215
+      ],
+      "pivotPx": [
+        157.5,
+        107.5
+      ]
+    },
+    "hub_thumb_rhythm": {
+      "file": "assets/hub_thumb_rhythm.png",
+      "framePx": [
+        236,
+        262
+      ],
+      "pivotPx": [
+        118.0,
+        131.0
+      ]
+    },
+    "rhythm_lane": {
+      "file": "assets/rhythm_lane.png",
+      "framePx": [
+        150,
+        735
+      ],
+      "pivotPx": [
+        75.0,
+        367.5
+      ]
+    }
+  },
+  "geometry": {
+    "laneWorld": {
+      "cx": 360,
+      "spawnY": 300,
+      "hitY": 1000,
+      "approach": 1.6,
+      "noteSize": 92
+    },
+    "malletGripWorld": [
+      142,
+      1019
+    ],
+    "hitringWorld": [
+      166,
+      156
+    ]
+  }
+}

@@ -13,20 +13,28 @@ import {
 } from '../engine/pour';
 import { validateCharacters } from '../engine/characters';
 import rawChars from '../content/characters.json';
-import { MENU_COLOR, POUR_PROTO } from './palette';
+import { MENU_COLOR } from './palette';
 import { ART, FONT, MOTION, TEX, toInt } from './art';
 import { burgerFeedback } from './burgerArt';
+import { applyFestivalPivot, loadFestivalArt, pourArt, pourFeedback, pourLoopGain, preloadPourLoop } from './festivalEventArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
 import { bindMenuPress } from './menuPress';
 import rawPour from '../content/pour-fill.json';
 import menu from '../content/menu.json';
 
 const BEST_KEY = 'foodolympic.pour.best.v1';
-// 잔 형상(월드 좌표). 확정 시안 나오면 교체.
-const GLASS = { cx: 360, bottomY: 1000, height: 560, halfW: 165, rimH: 18 };
-const D = { glass: 10, liquid: 14, target: 18, athlete: 20, fx: 60, hud: 100, done: 200 };
+const GLASS = pourArt.glassWorld;
+const FILL = pourArt.fillRectPx;
+const CX = GLASS.x + GLASS.width / 2;
+const fillWidth = FILL.width * GLASS.width / 360;
+const fillHeight = FILL.height * GLASS.height / 640;
+const fillTop = GLASS.y + FILL.top * GLASS.height / 640;
+const fillBottom = fillTop + fillHeight;
+const [nozzleX, nozzleY] = pourArt.nozzleWorld;
+const D = { glass: 10, liquid: 14, stream: 15, surface: 16, front: 17, target: 18, athlete: 20, fx: 60, hud: 100, done: 200 };
+
 const COPY = menu.pour;
-type Phase = 'ready' | 'pouring' | 'resolving' | 'rounddone' | 'done';
+type Phase = 'ready' | 'pouring' | 'resolving' | 'done';
 type Pose = 'idle' | 'happy' | 'sad';
 
 /** 입력(누름 길이)과 연출을 연결하고, 판정·점수·메달은 음료 엔진의 결과를 표시한다. */
@@ -47,9 +55,15 @@ export class PourScene extends Phaser.Scene {
   private mods: PourMods = NEUTRAL_POUR_MODS;
   private athlete!: Phaser.GameObjects.Image;
   private athleteTimer?: Phaser.Time.TimerEvent;
-  private glassGfx!: Phaser.GameObjects.Graphics;
-  private liquidGfx!: Phaser.GameObjects.Graphics;
+  private glassBack!: Phaser.GameObjects.Image;
+  private glassFront!: Phaser.GameObjects.Image;
+  private tap!: Phaser.GameObjects.Image;
+  private liquid!: Phaser.GameObjects.Image;
+  private stream!: Phaser.GameObjects.Image;
+  private surface!: Phaser.GameObjects.Image;
   private targetGfx!: Phaser.GameObjects.Graphics;
+  private targetText!: Phaser.GameObjects.Text;
+  private flowSound?: Phaser.Sound.BaseSound;
   private roundText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
   private progress!: Phaser.GameObjects.Graphics;
@@ -75,7 +89,7 @@ export class PourScene extends Phaser.Scene {
     this.totalScore = 0;
     this.combo = 0;
     this.liveFill = 0;
-    burgerFeedback.refreshPreferences();
+    pourFeedback.refreshPreferences();
   }
 
   preload() {
@@ -86,14 +100,15 @@ export class PourScene extends Phaser.Scene {
       if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     }
     if (!this.textures.exists(`char_${id}`)) this.load.image(`char_${id}`, TEX[`char_${id}`]);
+    loadFestivalArt(this, ['pour_glass_back', 'pour_glass_front', 'pour_tap', 'hub_thumb_pour',
+      ...pourArt.flavors.flatMap((flavor) => ['body', 'surface', 'stream', 'spill'].map((part) => `pour_${part}_${flavor}`))]);
+    preloadPourLoop(this);
   }
 
   create() {
     mountFestivalBackdrop(this, 'bg_clean');
-    this.glassGfx = this.add.graphics().setDepth(D.glass);
-    this.liquidGfx = this.add.graphics().setDepth(D.liquid);
-    this.targetGfx = this.add.graphics().setDepth(D.target);
-    this.drawGlass();
+    this.buildStation();
+    this.flowSound = this.cache.audio.exists('pour_loop') ? this.sound.add('pour_loop', { loop: true, volume: pourLoopGain }) : undefined;
     this.athlete = this.add.image(0, 0, `char_${this.athleteId}`).setDepth(D.athlete);
     this.setAthlete('idle');
     this.buildHud();
@@ -109,11 +124,19 @@ export class PourScene extends Phaser.Scene {
     };
     surface?.addEventListener('pointerdown', outDown);
     window.addEventListener('pointerup', outUp);
+    const cancel = () => this.cancelPour();
+    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('blur', cancel);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.off('pointerdown', this.onDown, this);
       this.input.off('pointerup', this.onUp, this);
       surface?.removeEventListener('pointerdown', outDown);
       window.removeEventListener('pointerup', outUp);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('blur', cancel);
+      this.flowSound?.stop();
+      this.flowSound?.destroy();
+      this.flowSound = undefined;
       document.body.classList.remove('game-overlay');
     });
     this.startRound(0);
@@ -128,13 +151,25 @@ export class PourScene extends Phaser.Scene {
 
   private beginPour() {
     if (this.phase !== 'ready') return;
-    burgerFeedback.unlock();
+    pourFeedback.unlock();
     this.phase = 'pouring';
     this.pourStartMs = this.time.now;
     this.liveFill = 0;
     this.hintText.setVisible(false);
     this.hintPanel.setVisible(false);
-    burgerFeedback.fire('drop_place');
+    pourFeedback.fire('pour_start');
+    if (pourFeedback.isSoundOn()) this.flowSound?.play();
+    this.drawLiquid(0);
+  }
+
+  private cancelPour() {
+    if (this.phase !== 'pouring') return;
+    this.flowSound?.stop();
+    this.phase = 'ready';
+    this.liveFill = 0;
+    this.drawLiquid(0);
+    this.hintText.setVisible(true);
+    this.hintPanel.setVisible(true);
   }
 
   private stopPour() {
@@ -152,63 +187,68 @@ export class PourScene extends Phaser.Scene {
     }
   }
 
-  /** 분수 fill → 화면 y(잔 바닥에서 위로). */
   private fillToY(fill: number): number {
-    return GLASS.bottomY - Phaser.Math.Clamp(fill, 0, 1) * GLASS.height;
+    return fillBottom - Phaser.Math.Clamp(fill, 0, 1) * fillHeight;
   }
 
-  private drawGlass() {
-    const g = this.glassGfx.clear();
-    const left = GLASS.cx - GLASS.halfW;
-    const topY = GLASS.bottomY - GLASS.height;
-    const w = GLASS.halfW * 2;
-    // 잔 그림자
-    g.fillStyle(toInt(MENU_COLOR.shadow), 0.2)
-      .fillEllipse(GLASS.cx, GLASS.bottomY + 34, w * 1.02, 48);
-    // 유리 몸통(살짝 사다리꼴 느낌의 둥근 사각형)
-    g.fillStyle(toInt(POUR_PROTO.glassBody), 0.22)
-      .fillRoundedRect(left, topY, w, GLASS.height + GLASS.rimH, 30);
-    g.lineStyle(6, toInt(POUR_PROTO.glassEdge), 0.95)
-      .strokeRoundedRect(left, topY, w, GLASS.height + GLASS.rimH, 30);
+  private buildStation() {
+    const glass = (key: string, depth: number) => this.add.image(GLASS.x, GLASS.y, key)
+      .setOrigin(0).setDisplaySize(GLASS.width, GLASS.height).setDepth(depth);
+    this.glassBack = glass('pour_glass_back', D.glass);
+    this.glassFront = glass('pour_glass_front', D.front);
+    this.tap = applyFestivalPivot(this.add.image(nozzleX, nozzleY, 'pour_tap'), 'pour_tap')
+      .setDisplaySize(140, 150).setDepth(D.front);
+
+    const interior = this.make.graphics({ x: 0, y: 0 }, false);
+    interior.fillStyle(0xffffff).fillRoundedRect(CX - fillWidth / 2, fillTop - 3, fillWidth, fillHeight + 3, 20);
+    this.liquid = this.add.image(CX, fillBottom, 'pour_body_citrus').setOrigin(0.5, 1).setDepth(D.liquid);
+    const mask = interior.createGeometryMask();
+    this.liquid.setMask(mask);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { mask.destroy(); interior.destroy(); });
+    this.stream = this.add.image(nozzleX, nozzleY, 'pour_stream_citrus').setOrigin(0.5, 0).setDepth(D.stream);
+    this.surface = this.add.image(CX, fillBottom, 'pour_surface_citrus').setDisplaySize(fillWidth - 4, 30).setDepth(D.surface);
+    this.targetGfx = this.add.graphics().setDepth(D.target);
+    this.targetText = this.label(GLASS.x + GLASS.width + 54, 0, COPY.target, 25, D.target + 1, MENU_COLOR.primaryEdge);
   }
 
-  private drawLiquid(fill: number, overflowing: boolean) {
-    const g = this.liquidGfx.clear();
-    const left = GLASS.cx - GLASS.halfW + 6;
-    const w = GLASS.halfW * 2 - 12;
-    const shown = Math.min(fill, 1);
-    const topY = this.fillToY(shown);
-    const h = GLASS.bottomY - topY;
-    if (h <= 0) return;
-    g.fillStyle(toInt(overflowing ? POUR_PROTO.overflow : POUR_PROTO.liquid), 0.95)
-      .fillRoundedRect(left, topY, w, h, 10);
-    // 표면 거품 라인
-    g.fillStyle(toInt(POUR_PROTO.foam), 0.9).fillRoundedRect(left, topY - 3, w, 12, 6);
-    // 넘침: 잔 밖으로 흘러내리는 표시
-    if (overflowing) {
-      g.fillStyle(toInt(POUR_PROTO.overflow), 0.85)
-        .fillRoundedRect(GLASS.cx - 10, GLASS.bottomY - GLASS.height - 24, 20, 40, 8);
-    }
+  private get flavor() {
+    return pourArt.flavors[(this.roundIndex + this.glassIndex) % pourArt.flavors.length];
+  }
+
+  private drawLiquid(fill: number) {
+    const y = this.fillToY(fill);
+    const height = fillBottom - y;
+    const flowing = this.phase === 'pouring';
+    const ripple = flowing && !this.reduceMotion ? Math.sin(this.time.now / 65) : 0;
+    this.liquid.setTexture(`pour_body_${this.flavor}`).setVisible(height > 1);
+    if (height > 1) this.liquid.setDisplaySize(fillWidth, height);
+    this.surface.setTexture(`pour_surface_${this.flavor}`).setVisible(height > 3)
+      .setDisplaySize(fillWidth - 4, 30 + ripple * 3).setY(y + pourArt.surfaceCenterOffsetWorld);
+    this.stream.setTexture(`pour_stream_${this.flavor}`).setVisible(flowing)
+      .setDisplaySize(34 + ripple * 3, Math.max(16, y - nozzleY + 10));
   }
 
   private drawTarget(target: number) {
     const g = this.targetGfx.clear();
     const y = this.fillToY(target);
-    const left = GLASS.cx - GLASS.halfW - 18;
-    const right = GLASS.cx + GLASS.halfW + 18;
-    g.lineStyle(5, toInt(POUR_PROTO.target), 0.92);
-    for (let x = left; x < right; x += 26) {
-      g.lineBetween(x, y, Math.min(right, x + 15), y);
+    const left = CX - fillWidth / 2;
+    const right = CX + fillWidth / 2;
+    for (let x = left; x < right; x += 24) {
+      const end = Math.min(right, x + 13);
+      g.lineStyle(7, toInt(MENU_COLOR.paper), 0.96).lineBetween(x, y, end, y);
+      g.lineStyle(3, toInt(MENU_COLOR.primaryEdge)).lineBetween(x, y, end, y);
     }
-    g.fillStyle(toInt(POUR_PROTO.target), 0.92)
-      .fillTriangle(right + 2, y - 11, right + 2, y + 11, right - 14, y);
+    g.fillStyle(toInt(MENU_COLOR.paper)).fillRoundedRect(right + 34, y - 21, 88, 42, 17);
+    g.lineStyle(2, toInt(MENU_COLOR.paperEdge)).strokeRoundedRect(right + 34, y - 21, 88, 42, 17);
+    g.fillStyle(toInt(MENU_COLOR.primaryEdge)).fillTriangle(right + 4, y, right + 26, y - 9, right + 26, y + 9);
+    this.targetText.setPosition(right + 78, y);
   }
 
   private buildHud() {
     const x = this.content.world.width / 2;
-    const titlePanel = this.panel(242, 79, 420, 100, D.hud);
+    const titlePanel = this.panel(360, 79, 656, 100, D.hud);
     const title = this.label(56, 79, COPY.title, 44, D.hud + 1).setOrigin(0, 0.5);
-    const hub = this.action(588, 79, 200, 100, COPY.hub, D.hud, true, () => this.scene.start('hub'));
+    const hub = this.action(566, 79, 194, 72, COPY.hub, D.hud, true, () => this.scene.start('hub'));
     const matchPanel = this.panel(x, 198, 656, 106, D.hud);
     this.roundText = this.label(57, 175, '', 35, D.hud + 1).setOrigin(0, 0.5);
     this.scoreText = this.label(661, 175, '', 39, D.hud + 1).setOrigin(1, 0.5);
@@ -240,7 +280,7 @@ export class PourScene extends Phaser.Scene {
     this.round = makePourRound(this.content, this.seed, index);
     this.phase = 'ready';
     this.liveFill = 0;
-    this.drawLiquid(0, false);
+    this.drawLiquid(0);
     this.drawTarget(this.round.targets[0]);
     this.refreshHud();
     this.hintText.setVisible(true);
@@ -253,39 +293,36 @@ export class PourScene extends Phaser.Scene {
     this.liveFill = this.round.pourRate * holdTime;
     const target = this.round.targets[this.glassIndex];
     const overflowLimit = target + this.content.glass.overflowMargin + this.mods.grace;
-    const overflowing = this.liveFill > overflowLimit;
-    this.drawLiquid(this.liveFill, overflowing);
+    this.drawLiquid(this.liveFill);
     // 손을 떼지 않아도 확실히 넘치면 자동 종료(무한 보유 방지).
     if (this.liveFill > overflowLimit + 0.08) this.resolveGlass(holdTime);
   }
 
   private resolveGlass(holdTime: number) {
     this.phase = 'resolving';
-    const target = this.round.targets[this.glassIndex];
+    this.flowSound?.stop();
     const res = resolvePour(this.content, this.round, this.glassIndex, holdTime, this.combo, this.mods);
-    this.drawLiquid(Math.min(res.fill, 1), res.overflow);
+    this.drawLiquid(res.overflow ? 1 : res.fill);
 
     const y = this.fillToY(Math.min(res.fill, 1));
     this.totalScore += res.score;
     if (res.overflow) {
       this.combo = 0;
-      burgerFeedback.fire('miss_topple');
+      pourFeedback.fire('pour_overflow');
       this.reactAthlete('sad');
-      this.showReaction(COPY.overflow, GLASS.cx, Math.max(360, y - 70));
+      this.showReaction(COPY.overflow, CX, Math.max(360, y - 70));
       this.spill();
     } else {
       this.combo = res.perfect ? this.combo + 1 : 0;
-      burgerFeedback.fire('drop_place');
+      pourFeedback.fire(res.perfect ? 'pour_perfect' : 'pour_drop');
       if (res.perfect) {
-        burgerFeedback.fire('perfect');
-        this.perfect(GLASS.cx, y - 54);
+        this.perfect(CX, y - 54);
         this.reactAthlete('happy');
       }
-      this.floatScore(res.score, GLASS.cx, y);
+      this.floatScore(res.score, CX, y);
     }
     this.refreshHud();
     this.time.delayedCall(res.overflow ? 640 : res.perfect ? 560 : 440, () => this.nextGlass());
-    void target;
   }
 
   private nextGlass() {
@@ -296,7 +333,7 @@ export class PourScene extends Phaser.Scene {
       return;
     }
     this.liveFill = 0;
-    this.drawLiquid(0, false);
+    this.drawLiquid(0);
     this.drawTarget(this.round.targets[this.glassIndex]);
     this.hintText.setVisible(true);
     this.hintPanel.setVisible(true);
@@ -305,8 +342,8 @@ export class PourScene extends Phaser.Scene {
 
   private endRound() {
     const next = this.roundIndex + 1;
+    pourFeedback.fire('pour_round');
     if (next >= this.content.rounds.count) {
-      burgerFeedback.fire('round_clear');
       this.showDone();
     } else {
       this.startRound(next);
@@ -330,16 +367,11 @@ export class PourScene extends Phaser.Scene {
   }
 
   private spill() {
-    if (this.reduceMotion) return;
-    const topY = GLASS.bottomY - GLASS.height - 10;
-    for (let i = 0; i < 6; i++) {
-      const dir = i % 2 ? 1 : -1;
-      const drop = this.add.circle(GLASS.cx + dir * (10 + i * 6), topY, 9, toInt(POUR_PROTO.overflow), 0.85).setDepth(D.fx);
-      this.tweens.add({
-        targets: drop, x: drop.x + dir * 60, y: GLASS.bottomY + 40, alpha: 0,
-        duration: 420 + i * 20, ease: 'Quad.easeIn', onComplete: () => drop.destroy(),
-      });
-    }
+    const splash = this.add.image(CX, fillTop - 12, `pour_spill_${this.flavor}`)
+      .setOrigin(0.5, 0).setDisplaySize(GLASS.width + 82, GLASS.height + 21).setDepth(D.fx);
+    if (this.reduceMotion) this.time.delayedCall(520, () => splash.destroy());
+    else this.tweens.add({ targets: splash, y: splash.y + 20, alpha: 0, delay: 195,
+      duration: 385, ease: 'Sine.easeIn', onComplete: () => splash.destroy() });
   }
 
   private burst(x: number, y: number) {
@@ -388,9 +420,8 @@ export class PourScene extends Phaser.Scene {
   private showDone() {
     this.phase = 'done';
     this.hud.setVisible(false);
-    this.glassGfx.setVisible(false);
-    this.liquidGfx.setVisible(false);
-    this.targetGfx.setVisible(false);
+    for (const item of [this.glassBack, this.glassFront, this.tap, this.liquid, this.stream,
+      this.surface, this.targetGfx, this.targetText]) item.setVisible(false);
     this.athlete.setVisible(false);
     this.hintText.setVisible(false);
     this.hintPanel.setVisible(false);
@@ -413,7 +444,7 @@ export class PourScene extends Phaser.Scene {
 
     this.add.circle(x, 418, 87, toInt(MENU_COLOR.courtTint)).setDepth(depth);
     if (medal === 'none') {
-      this.add.circle(x, 418, 54, toInt(POUR_PROTO.liquid)).setDepth(depth + 1);
+      this.add.image(x, 418, 'hub_thumb_pour').setDisplaySize(96, 148).setDepth(depth + 1);
     } else {
       this.add.image(x, 418, `medal_${medal}`).setDisplaySize(157, 157).setDepth(depth + 1);
     }
@@ -467,7 +498,7 @@ export class PourScene extends Phaser.Scene {
     const label = this.label(x, y, text, 35, depth + 1, primary ? MENU_COLOR.white : MENU_COLOR.primaryEdge);
     const zone = this.add.zone(x, y, width, height).setDepth(depth + 2).setInteractive({ useHandCursor: true });
     bindMenuPress(zone, () => {
-      burgerFeedback.unlock();
+      pourFeedback.unlock();
       burgerFeedback.fire('select');
       run();
     });
