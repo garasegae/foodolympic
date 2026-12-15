@@ -22,6 +22,8 @@ import { mountFestivalBackdrop } from './festivalBackdrop';
 import { bindMenuPress } from './menuPress';
 import rawSlice from '../content/slice-cut.json';
 import menu from '../content/menu.json';
+import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
+import { JUICE, flawlessFinale } from './juice';
 
 const BEST_KEY = 'foodolympic.slice.best.v1';
 const ITEM = sliceArt.itemWorld;
@@ -46,7 +48,10 @@ export class SliceScene extends Phaser.Scene {
   private curCut = 0;
   private combo = 0;
   private totalScore = 0;
+  private judged = 0;      // 손맛: 판정한 썰기 수
+  private flawed = false;  // 손맛: 퍼펙트가 아닌 판정이 하나라도 있었는가
   private athleteId = 'gimbap';
+  private tournament?: TournamentCtx;
   private mods: SliceMods = NEUTRAL_SLICE_MODS;
 
   private dragPointer?: number;
@@ -75,10 +80,11 @@ export class SliceScene extends Phaser.Scene {
     super('slice');
   }
 
-  init(data: { athleteId?: string } = {}) {
+  init(data: { athleteId?: string; seed?: number; tournament?: TournamentCtx } = {}) {
     this.content = validateSliceContent(rawSlice);
     this.best = this.readBest();
-    this.seed = Date.now() >>> 0; // 씬 시드(렌더 입력 — 엔진 밖)
+    this.seed = data.seed ?? (Date.now() >>> 0); // 씬 시드(렌더 입력 — 엔진 밖). 대회는 고정 시드 주입.
+    this.tournament = data.tournament;
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.athleteId = data.athleteId ?? 'gimbap';
     // 선택 선수 스탯 → 썰기 보정(정밀=위치 퍼펙트창, 안정=위치 허용, 파워=점수배수).
@@ -88,6 +94,8 @@ export class SliceScene extends Phaser.Scene {
     this.athleteTimer = undefined;
     this.totalScore = 0;
     this.combo = 0;
+    this.judged = 0;
+    this.flawed = false;
     this.curCut = 0;
     this.dragPointer = undefined;
     this.ingredient = undefined;
@@ -293,8 +301,9 @@ export class SliceScene extends Phaser.Scene {
     const res = resolveSlice(this.content, this.round, this.curCut, { cutPos, angleErr }, this.combo, this.mods);
     const grade: Grade = res.botch ? 'botch' : res.perfect ? 'perfect' : 'good';
     this.totalScore += res.score;
+    this.judged += 1;
     if (res.perfect) this.combo += 1;
-    else this.combo = 0;
+    else { this.combo = 0; this.flawed = true; }
 
     this.animateCut(res, grade);
     this.flashGrade(grade);
@@ -303,7 +312,7 @@ export class SliceScene extends Phaser.Scene {
     if (res.score > 0) this.floatScore(res.score);
 
     if (grade === 'perfect') {
-      sliceFeedback.fire('slice_clean');
+      sliceFeedback.firePitched('slice_clean', this.combo);
       this.reactAthlete('happy');
     } else if (grade === 'good') {
       sliceFeedback.fire('slice_ok');
@@ -467,6 +476,7 @@ export class SliceScene extends Phaser.Scene {
     const { width, height } = this.content.world;
     const x = width / 2;
     const medal = sliceMedal(this.content, this.totalScore);
+    if (this.tournament) { reportTournamentResult(this, this.tournament, this.totalScore, medal); return; }
     const next = slicePointsToNext(this.content, this.totalScore);
     const depth = D.done + 2;
     const copy = menu.result;
@@ -501,6 +511,10 @@ export class SliceScene extends Phaser.Scene {
     this.action(x - 148, 1032, 272, 104, copy.back, depth, false,
       () => this.scene.start('game', { event: 'slice' }));
     this.action(x + 148, 1032, 272, 104, COPY.hub, depth, false, () => this.scene.start('hub'));
+
+    if (!this.flawed && this.judged >= JUICE.finale.minJudgments) {
+      flawlessFinale(this, { x, y: 418, depth: depth + 20, label: menu.juice.flawless, fb: sliceFeedback, cue: 'slice_clean' });
+    }
   }
 
   private resultStat(x: number, label: string, value: string, depth: number, width = 272) {

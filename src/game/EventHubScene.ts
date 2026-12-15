@@ -10,11 +10,12 @@ import menu from '../content/menu.json';
 const HUB = menu.hub;
 
 const EVENTS = [
-  { texture: 'sushi', name: HUB.sushiName, desc: HUB.sushiDesc, color: MENU_COLOR.courtTint, data: {} },
-  { texture: 'hub_thumb_burger', name: HUB.burgerName, desc: HUB.burgerDesc, color: MENU_COLOR.brass, data: { event: 'burger' } },
-  { texture: 'hub_thumb_pour', name: HUB.pourName, desc: HUB.pourDesc, color: MENU_COLOR.courtTint, data: { event: 'pour' } },
-  { texture: 'hub_thumb_rhythm', name: HUB.rhythmName, desc: HUB.rhythmDesc, color: MENU_COLOR.brass, data: { event: 'rhythm' } },
-  { texture: 'hub_thumb_slice', name: HUB.sliceName, desc: HUB.sliceDesc, color: MENU_COLOR.courtTint, data: { event: 'slice' } },
+  { texture: 'medal_gold', name: HUB.tourneyName, desc: HUB.tourneyDesc, color: MENU_COLOR.brass, target: 'tournament', data: {} },
+  { texture: 'sushi', name: HUB.sushiName, desc: HUB.sushiDesc, color: MENU_COLOR.courtTint, target: 'game', data: {} },
+  { texture: 'hub_thumb_burger', name: HUB.burgerName, desc: HUB.burgerDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'burger' } },
+  { texture: 'hub_thumb_pour', name: HUB.pourName, desc: HUB.pourDesc, color: MENU_COLOR.courtTint, target: 'game', data: { event: 'pour' } },
+  { texture: 'hub_thumb_rhythm', name: HUB.rhythmName, desc: HUB.rhythmDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'rhythm' } },
+  { texture: 'hub_thumb_slice', name: HUB.sliceName, desc: HUB.sliceDesc, color: MENU_COLOR.courtTint, target: 'game', data: { event: 'slice' } },
 ] as const;
 
 export class EventHubScene extends Phaser.Scene {
@@ -27,6 +28,7 @@ export class EventHubScene extends Phaser.Scene {
     if (!this.textures.exists('sushi')) this.load.image('sushi', TEX.sushi);
     if (!this.textures.exists('hub_thumb_burger')) this.load.image('hub_thumb_burger', burgerTexture('hub_thumb_burger'));
     loadFestivalArt(this, ['hub_thumb_pour', 'hub_thumb_rhythm', 'hub_thumb_slice']);
+    if (!this.textures.exists('medal_gold')) this.load.image('medal_gold', TEX.medal_gold);
     if (!this.textures.exists('icon_back')) this.load.svg('icon_back', TEX.icon_back, { width: 56, height: 56 });
   }
 
@@ -81,7 +83,7 @@ export class EventHubScene extends Phaser.Scene {
       burgerFeedback.refreshPreferences();
       burgerFeedback.unlock();
       burgerFeedback.fire('select');
-      this.scene.start('game', card.data);
+      this.scene.start(card.target, card.data);
     });
   }
 

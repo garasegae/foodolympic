@@ -1,0 +1,8 @@
+{
+  "roster": [
+    { "id": "pizza", "name": "피자 연합", "kind": "강호", "skill": 0.80 },
+    { "id": "taco", "name": "타코 왕국", "kind": "노련", "skill": 0.63 },
+    { "id": "ramen", "name": "라멘 제국", "kind": "균형", "skill": 0.50 },
+    { "id": "donut", "name": "도넛 공국", "kind": "신예", "skill": 0.37 }
+  ]
+}

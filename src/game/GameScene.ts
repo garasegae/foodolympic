@@ -17,6 +17,8 @@ import { bindMenuPress } from './menuPress';
 import rawContent from '../content/sushi-toss.json';
 import rawChars from '../content/characters.json';
 import menu from '../content/menu.json';
+import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
+import { COMBO_MIX, JUICE, flawlessFinale } from './juice';
 
 const BEST_KEY = 'foodolympic.sushitoss.best.v1';
 const ONBOARD_KEY = 'foodolympic.onboarded.v1';
@@ -43,6 +45,7 @@ export class GameScene extends Phaser.Scene {
   private chars!: CharactersConfig;
   private selected?: Character;
   private selectionEvent: 'sushi' | 'burger' | 'pour' | 'rhythm' | 'slice' = 'sushi';
+  private tournament?: TournamentCtx;
   private featuredId?: string;
   private mods: CharacterMods = NEUTRAL_MODS;
   private selectObjects: Phaser.GameObjects.GameObject[] = [];
@@ -100,6 +103,9 @@ export class GameScene extends Phaser.Scene {
   private sushiLeftInRound = 0;
   private totalScore = 0;
   private best = 0;
+  private perfectCombo = 0;   // 손맛: 연속 퍼펙트(크레셴도)
+  private judged = 0;         // 손맛: 판정한 던지기 수
+  private flawed = false;     // 손맛: 퍼펙트가 아닌 판정이 하나라도 있었는가
 
   private mode: Mode = 'normal';     // 일반 / 오늘의 도전(날짜 시드)
   private dateKey = '';              // 오늘의 도전 날짜키(YYYYMMDD)
@@ -130,14 +136,16 @@ export class GameScene extends Phaser.Scene {
 
   constructor() { super('game'); }
 
-  init(data: { event?: 'burger' | 'pour' | 'rhythm' | 'slice' } = {}) {
+  init(data: { event?: 'sushi' | 'burger' | 'pour' | 'rhythm' | 'slice'; seed?: number; tournament?: TournamentCtx } = {}) {
     this.selectionEvent = data.event ?? 'sushi';
+    this.tournament = data.tournament;
     this.content = validateContent(rawContent);
     this.chars = validateCharacters(rawChars);
     this.best = this.readBest();
     this.seed = (Date.now() & 0xffffffff) >>> 0; // 세션 시드(렌더 입력 — 엔진 밖)
+    if (data.seed !== undefined) this.seed = data.seed >>> 0; // 대회: 종목 고정 시드
     this.fb = this.selectionEvent === 'burger' ? burgerFeedback
-      : new FeedbackBus(this.content.audio as AudioConfig | undefined, AUDIO, AUDIO_MIX);
+      : new FeedbackBus(this.content.audio as AudioConfig | undefined, AUDIO, { ...AUDIO_MIX, ...COMBO_MIX });
     this.fb.refreshPreferences();
     this.athleteImg = undefined;
     this.crowdSides = [];
@@ -237,7 +245,12 @@ export class GameScene extends Phaser.Scene {
     this.input.on('pointerup', this.onPointerUp, this);
     this.input.on('pointerupoutside', this.onPointerUp, this);
 
-    this.showCharacterSelect();
+    if (this.tournament) {
+      const c = this.chars.roster.find((r) => r.id === this.tournament!.athleteId) ?? this.chars.roster[0];
+      this.startSushiRun(c); // 대회: 선수 선택 생략, 바로 초밥 경기
+    } else {
+      this.showCharacterSelect();
+    }
   }
 
   // 배경 레이어 구성. 관중 원화 보유 시 clean 배경+관중+난간 전경, 미보유 시 기존 배경(관중 없음).
@@ -395,8 +408,7 @@ export class GameScene extends Phaser.Scene {
     podium.fillEllipse(center, 577 - portraitLift, 274, 32);
     items.push(podium, this.lineupPortrait(featured, center, 571 - portraitLift, 264));
     items.push(this.menuText(center, burger ? 606 : 643, featured.name, 55));
-    const traits: Record<string, string> = copy.traits;
-    const description = traits[featured.id] ?? featured.kind;
+    const description = featured.tagline ?? featured.kind;
     if (!burger) items.push(this.menuText(center, 700, description, 30, D.hud, MENU_COLOR.secondary));
 
     const stats = [featured.stats.power, featured.stats.precision, featured.stats.stability];
@@ -541,9 +553,15 @@ export class GameScene extends Phaser.Scene {
       this.scene.start('slice', { athleteId: c.id });
       return;
     }
+    this.startSushiRun(c);
+  }
+
+  private startSushiRun(c: Character) {
     this.selected = c;
-    // 시드: 오늘의 도전=날짜 고정, 일반=매판 랜덤(렌더 입력 — 엔진 밖).
-    if (this.mode === 'daily') {
+    // 시드: 대회=주입 고정, 오늘의 도전=날짜 고정, 일반=매판 랜덤(렌더 입력 — 엔진 밖).
+    if (this.tournament) {
+      // this.seed는 init에서 대회 고정 시드로 주입됨 — 그대로 둔다.
+    } else if (this.mode === 'daily') {
       this.dateKey = this.todayKey();
       this.seed = Number(this.dateKey) >>> 0;
       this.dailyBest = this.readDailyBest(this.dateKey);
@@ -583,6 +601,9 @@ export class GameScene extends Phaser.Scene {
   private startSet() {
     this.setBackdropDim(false);
     this.totalScore = 0;
+    this.perfectCombo = 0;
+    this.judged = 0;
+    this.flawed = false;
     this.worldClock = 0;
     this.currentRound = 0;
     this.startRound(0);
@@ -1057,6 +1078,11 @@ export class GameScene extends Phaser.Scene {
     this.phase = 'resolved';
     this.totalScore += res.landing.score;
     this.sushiLeftInRound -= 1;
+    // 손맛: 퍼펙트 명중만 콤보를 잇는다. 그 외(일반 명중/빗나감)는 콤보 끊김 + 무결점 해제.
+    this.judged += 1;
+    const perfectHit = res.landing.kind === 'hit' && res.landing.perfect;
+    if (perfectHit) this.perfectCombo += 1;
+    else { this.perfectCombo = 0; this.flawed = true; }
     if (this.totalScore > this.best) { this.best = this.totalScore; this.writeBest(this.best); }
     if (this.mode === 'daily' && this.totalScore > this.dailyBest) {
       this.dailyBest = this.totalScore;
@@ -1158,7 +1184,7 @@ export class GameScene extends Phaser.Scene {
       const mult = res.landing.multiplier ?? 1;
       if (!this.reduceMotion) this.cameras.main.shake(130, 0.003 + 0.0016 * mult);
       this.spawnBurst(lp.x, lp.y, plateColor(mult), 12);
-      if (res.landing.perfect) { this.spawnPerfectFx(lp.x, lp.y); this.spawnSparkle(lp.x, lp.y); this.fb.fire('perfect'); }
+      if (res.landing.perfect) { this.spawnPerfectFx(lp.x, lp.y); this.spawnSparkle(lp.x, lp.y); this.fb.firePitched('perfect', this.perfectCombo); }
       else this.fb.fire('land');
       this.reactAthlete('happy');
       this.crowdReact('cheer');
@@ -1382,6 +1408,7 @@ export class GameScene extends Phaser.Scene {
     const { width, height } = this.content.world;
     const cx = width / 2;
     const tier = medalFor(this.content, this.totalScore);
+    if (this.tournament) { reportTournamentResult(this, this.tournament, this.totalScore, tier); return; }
     const copy = menu.result;
     const depth = D.done;
     const items = this.doneObjects;
@@ -1417,6 +1444,11 @@ export class GameScene extends Phaser.Scene {
 
     this.addMenuAction(items, cx, 925, 540, 116, copy.retry, () => this.retryResult(), depth + 2, true);
     this.addMenuAction(items, cx, 1053, 540, 112, copy.back, () => this.restart(), depth + 2);
+
+    // 손맛: 무결점 완주(모든 던지기 퍼펙트)면 결과 위에 축하 피날레를 올린다.
+    if (!this.flawed && this.judged >= JUICE.finale.minJudgments) {
+      flawlessFinale(this, { x: cx, y: 500, depth: depth + 20, label: menu.juice.flawless, fb: this.fb, cue: 'perfect' });
+    }
   }
 
   private formatScore(value: number): string { return value.toLocaleString('ko-KR'); }

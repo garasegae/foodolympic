@@ -1,8 +1,8 @@
 {
   "effect": { "powerSpan": 0.22, "precisionSpan": 0.5, "stabilitySpan": 0.7 },
   "roster": [
-    { "id": "gimbap", "name": "김밥", "kind": "밸런스", "stats": { "power": 0.5, "precision": 0.5, "stability": 0.5 }, "locked": false },
-    { "id": "hotdog", "name": "핫도그", "kind": "파워", "stats": { "power": 0.85, "precision": 0.4, "stability": 0.25 }, "locked": false },
-    { "id": "macaron", "name": "마카롱", "kind": "테크닉", "stats": { "power": 0.35, "precision": 0.85, "stability": 0.3 }, "locked": false }
+    { "id": "gimbap", "name": "김밥", "kind": "밸런스", "tagline": "삼박자가 고른 올라운더 — 어느 종목이든 무난", "stats": { "power": 0.5, "precision": 0.5, "stability": 0.5 }, "locked": false },
+    { "id": "hotdog", "name": "핫도그", "kind": "파워", "tagline": "한 방이 큰 고득점형 — 정확히 맞추면 폭발", "stats": { "power": 0.85, "precision": 0.4, "stability": 0.25 }, "locked": false },
+    { "id": "macaron", "name": "마카롱", "kind": "테크닉", "tagline": "퍼펙트 판정이 넓은 정밀형 — 꾸준히 안정 득점", "stats": { "power": 0.35, "precision": 0.85, "stability": 0.3 }, "locked": false }
   ]
 }

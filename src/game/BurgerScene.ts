@@ -22,6 +22,8 @@ import { mountFestivalBackdrop } from './festivalBackdrop';
 import { bindMenuPress } from './menuPress';
 import rawBurger from '../content/burger-stack.json';
 import menu from '../content/menu.json';
+import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
+import { JUICE, flawlessFinale } from './juice';
 
 const BEST_KEY = 'foodolympic.burger.best.v1';
 const SLIDER_Y = 328;
@@ -45,8 +47,11 @@ export class BurgerScene extends Phaser.Scene {
   private placed: Phaser.GameObjects.Image[] = [];
   private combo = 0;
   private totalScore = 0;
+  private judged = 0;      // 손맛: 판정한 드롭 수
+  private flawed = false;  // 손맛: 퍼펙트가 아닌 판정이 하나라도 있었는가
   private roundStartMs = 0;
   private athleteId = 'gimbap';
+  private tournament?: TournamentCtx;
   private mods: BurgerMods = NEUTRAL_BURGER_MODS;
   private athlete!: Phaser.GameObjects.Image;
   private athleteTimer?: Phaser.Time.TimerEvent;
@@ -66,10 +71,11 @@ export class BurgerScene extends Phaser.Scene {
     super('burger');
   }
 
-  init(data: { athleteId?: string } = {}) {
+  init(data: { athleteId?: string; seed?: number; tournament?: TournamentCtx } = {}) {
     this.content = validateBurgerContent(rawBurger);
     this.best = this.readBest();
-    this.seed = Date.now() >>> 0;
+    this.seed = data.seed ?? (Date.now() >>> 0); // 대회는 고정 시드 주입.
+    this.tournament = data.tournament;
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.athleteId = data.athleteId ?? 'gimbap';
     // 선택 선수의 스탯 → 햄버거 보정(정밀=퍼펙트창, 안정=관용, 파워=점수배수).
@@ -82,6 +88,8 @@ export class BurgerScene extends Phaser.Scene {
     this.perfectBadge = undefined;
     this.placed = [];
     this.totalScore = 0;
+    this.judged = 0;
+    this.flawed = false;
     burgerFeedback.refreshPreferences();
   }
 
@@ -255,11 +263,13 @@ export class BurgerScene extends Phaser.Scene {
       this.placed.push(falling);
       this.stack.push(placedLayer);
       this.totalScore += res.score;
+      this.judged += 1;
       this.combo = res.perfect ? this.combo + 1 : 0;
+      if (!res.perfect) this.flawed = true;
       this.refreshHud();
       burgerFeedback.fire('drop_place');
       if (res.perfect) {
-        burgerFeedback.fire('perfect');
+        burgerFeedback.firePitched('perfect', this.combo);
         this.perfect(x, y - 62, width);
         this.reactAthlete('happy');
       }
@@ -281,6 +291,8 @@ export class BurgerScene extends Phaser.Scene {
 
   private topple(falling: Phaser.GameObjects.Image, y: number) {
     this.combo = 0;
+    this.judged += 1;
+    this.flawed = true;
     this.hidePerfect();
     burgerFeedback.fire('miss_topple');
     this.reactAthlete('sad');
@@ -426,6 +438,7 @@ export class BurgerScene extends Phaser.Scene {
     const { width, height } = this.content.world;
     const x = width / 2;
     const medal = burgerMedal(this.content, this.totalScore);
+    if (this.tournament) { reportTournamentResult(this, this.tournament, this.totalScore, medal); return; }
     const next = burgerPointsToNext(this.content, this.totalScore);
     const depth = D.done + 2;
     const copy = menu.result;
@@ -460,6 +473,10 @@ export class BurgerScene extends Phaser.Scene {
     this.action(x - 148, 1032, 272, 104, copy.back, depth, false,
       () => this.scene.start('game', { event: 'burger' }));
     this.action(x + 148, 1032, 272, 104, COPY.hub, depth, false, () => this.scene.start('hub'));
+
+    if (!this.flawed && this.judged >= JUICE.finale.minJudgments) {
+      flawlessFinale(this, { x, y: 418, depth: depth + 20, label: menu.juice.flawless, fb: burgerFeedback, cue: 'perfect' });
+    }
   }
 
   private resultStat(x: number, label: string, value: string, depth: number, width = 272) {

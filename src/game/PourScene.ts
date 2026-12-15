@@ -21,6 +21,8 @@ import { mountFestivalBackdrop } from './festivalBackdrop';
 import { bindMenuPress } from './menuPress';
 import rawPour from '../content/pour-fill.json';
 import menu from '../content/menu.json';
+import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
+import { JUICE, flawlessFinale } from './juice';
 
 const BEST_KEY = 'foodolympic.pour.best.v1';
 const GLASS = pourArt.glassWorld;
@@ -49,9 +51,12 @@ export class PourScene extends Phaser.Scene {
   private round!: PourRound;
   private combo = 0;
   private totalScore = 0;
+  private judged = 0;      // 손맛: 판정한 잔 수
+  private flawed = false;  // 손맛: 퍼펙트가 아닌 판정이 하나라도 있었는가
   private pourStartMs = 0;
   private liveFill = 0;
   private athleteId = 'gimbap';
+  private tournament?: TournamentCtx;
   private mods: PourMods = NEUTRAL_POUR_MODS;
   private athlete!: Phaser.GameObjects.Image;
   private athleteTimer?: Phaser.Time.TimerEvent;
@@ -75,10 +80,11 @@ export class PourScene extends Phaser.Scene {
     super('pour');
   }
 
-  init(data: { athleteId?: string } = {}) {
+  init(data: { athleteId?: string; seed?: number; tournament?: TournamentCtx } = {}) {
     this.content = validatePourContent(rawPour);
     this.best = this.readBest();
-    this.seed = Date.now() >>> 0; // 씬 시드(렌더 입력 — 엔진 밖)
+    this.seed = data.seed ?? (Date.now() >>> 0); // 씬 시드(렌더 입력 — 엔진 밖). 대회는 고정 시드 주입.
+    this.tournament = data.tournament;
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.athleteId = data.athleteId ?? 'gimbap';
     // 선택 선수의 스탯 → 음료 보정(정밀=퍼펙트창, 안정=넘침관용, 파워=점수배수).
@@ -88,6 +94,8 @@ export class PourScene extends Phaser.Scene {
     this.athleteTimer = undefined;
     this.totalScore = 0;
     this.combo = 0;
+    this.judged = 0;
+    this.flawed = false;
     this.liveFill = 0;
     pourFeedback.refreshPreferences();
   }
@@ -306,15 +314,18 @@ export class PourScene extends Phaser.Scene {
 
     const y = this.fillToY(Math.min(res.fill, 1));
     this.totalScore += res.score;
+    this.judged += 1;
     if (res.overflow) {
       this.combo = 0;
+      this.flawed = true;
       pourFeedback.fire('pour_overflow');
       this.reactAthlete('sad');
       this.showReaction(COPY.overflow, CX, Math.max(360, y - 70));
       this.spill();
     } else {
       this.combo = res.perfect ? this.combo + 1 : 0;
-      pourFeedback.fire(res.perfect ? 'pour_perfect' : 'pour_drop');
+      if (res.perfect) pourFeedback.firePitched('pour_perfect', this.combo);
+      else { this.flawed = true; pourFeedback.fire('pour_drop'); }
       if (res.perfect) {
         this.perfect(CX, y - 54);
         this.reactAthlete('happy');
@@ -433,6 +444,7 @@ export class PourScene extends Phaser.Scene {
     const { width, height } = this.content.world;
     const x = width / 2;
     const medal = pourMedal(this.content, this.totalScore);
+    if (this.tournament) { reportTournamentResult(this, this.tournament, this.totalScore, medal); return; }
     const next = pourPointsToNext(this.content, this.totalScore);
     const depth = D.done + 2;
     const copy = menu.result;
@@ -467,6 +479,10 @@ export class PourScene extends Phaser.Scene {
     this.action(x - 148, 1032, 272, 104, copy.back, depth, false,
       () => this.scene.start('game', { event: 'pour' }));
     this.action(x + 148, 1032, 272, 104, COPY.hub, depth, false, () => this.scene.start('hub'));
+
+    if (!this.flawed && this.judged >= JUICE.finale.minJudgments) {
+      flawlessFinale(this, { x, y: 418, depth: depth + 20, label: menu.juice.flawless, fb: pourFeedback, cue: 'pour_perfect' });
+    }
   }
 
   private resultStat(x: number, label: string, value: string, depth: number, width = 272) {

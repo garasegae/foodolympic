@@ -5,6 +5,7 @@ export const CharacterSchema = z.object({
   id: z.string(),
   name: z.string(),
   kind: z.string(),
+  tagline: z.string().optional(),
   stats: z.object({
     power: z.number().min(0).max(1),
     precision: z.number().min(0).max(1),

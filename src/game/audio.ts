@@ -21,9 +21,12 @@ export interface AudioConfig {
 }
 
 // 믹싱 파라미터(SSOT: audio.json). 마스터 게인·관중 재트리거 쿨다운.
+// comboPitch*: 손맛 콤보 크레셴도(SSOT: juice.json) — 렌더 전용, 결정론 무관.
 export interface MixConfig {
   masterGain?: number;
   crowdRetriggerCooldownMs?: number;
+  comboPitchSemitones?: number; // 콤보 1증가당 반음
+  comboPitchMaxSteps?: number;  // 반음 누적 상한
 }
 
 const SOUND_KEY = 'foodolympic.sound.v1';
@@ -48,6 +51,8 @@ export class FeedbackBus {
   private samplesRequested = false;
   private readonly masterGain: number;
   private readonly crowdCooldownS: number;
+  private readonly comboPitchSemi: number;
+  private readonly comboPitchMax: number;
   private lastCrowdS = -1; // 마지막 관중 큐 재생 시각(초). 재트리거 쿨다운용.
 
   constructor(cfg?: AudioConfig, sampleSources?: SampleSources, mix?: MixConfig) {
@@ -58,6 +63,8 @@ export class FeedbackBus {
     this.hapticsOn = readPref(HAPTICS_KEY);
     this.masterGain = mix?.masterGain ?? 0.9;
     this.crowdCooldownS = (mix?.crowdRetriggerCooldownMs ?? 450) / 1000;
+    this.comboPitchSemi = mix?.comboPitchSemitones ?? 0;
+    this.comboPitchMax = mix?.comboPitchMaxSteps ?? 0;
   }
 
   // 사용자 제스처 시점에 호출(브라우저 오디오 정책). 여러 번 호출해도 안전.
@@ -101,6 +108,15 @@ export class FeedbackBus {
     this.vibrate(name);
   }
 
+  // 콤보 크레셴도: 연속 퍼펙트가 쌓일수록 같은 큐를 반음씩 올려 재생(렌더 전용).
+  // combo는 현재 연속 퍼펙트 수(1부터). 햅틱은 기본 패턴 그대로.
+  firePitched(name: string, combo: number): void {
+    const steps = Math.min(Math.max(0, combo - 1), this.comboPitchMax);
+    const ratio = steps > 0 ? Math.pow(2, (steps * this.comboPitchSemi) / 12) : 1;
+    this.playCue(name, ratio);
+    this.vibrate(name);
+  }
+
   // 관중 큐(cheer/boo): 동시 1개 + 재트리거 쿨다운(연타 시 중첩/과점유 방지). 햅틱 없음.
   fireCrowd(name: string): void {
     if (!this.soundOn) return;
@@ -110,11 +126,11 @@ export class FeedbackBus {
     this.playCue(name);
   }
 
-  private playCue(name: string): void {
+  private playCue(name: string, pitch = 1): void {
     if (!this.soundOn || !this.ctx || !this.master) return;
     // 실제 샘플이 디코드돼 있으면 샘플 우선 재생(발사음 등). 없으면 합성.
     const buf = this.samples[name];
-    if (buf) { this.playSample(buf, this.cues[name]?.sampleGain ?? 0.8); return; }
+    if (buf) { this.playSample(buf, this.cues[name]?.sampleGain ?? 0.8, pitch); return; }
     const cue = this.cues[name];
     if (!cue) return;
     const ctx = this.ctx;
@@ -125,9 +141,9 @@ export class FeedbackBus {
 
     const osc = ctx.createOscillator();
     osc.type = cue.type ?? 'sine';
-    osc.frequency.setValueAtTime(cue.freq, t0);
+    osc.frequency.setValueAtTime(cue.freq * pitch, t0);
     if (cue.freqTo && cue.freqTo > 0) {
-      osc.frequency.exponentialRampToValueAtTime(cue.freqTo, t0 + dur);
+      osc.frequency.exponentialRampToValueAtTime(cue.freqTo * pitch, t0 + dur);
     }
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t0);
@@ -140,11 +156,12 @@ export class FeedbackBus {
   }
 
   // 디코드된 샘플 1발 재생(렌더 전용). 믹스 음량은 content의 sampleGain으로 조정.
-  private playSample(buf: AudioBuffer, gain: number): void {
+  private playSample(buf: AudioBuffer, gain: number, pitch = 1): void {
     if (!this.ctx || !this.master) return;
     const ctx = this.ctx;
     const src = ctx.createBufferSource();
     src.buffer = buf;
+    if (pitch !== 1) src.playbackRate.value = pitch;
     const g = ctx.createGain();
     g.gain.value = gain;
     src.connect(g).connect(this.master);

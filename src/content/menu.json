@@ -8,12 +8,7 @@
     "haptics": "진동",
     "on": "켬",
     "off": "끔",
-    "stats": ["파워", "정밀", "안정"],
-    "traits": {
-      "gimbap": "처음 던지기 좋은 균형형",
-      "hotdog": "멀리 뻗는 힘찬 투구",
-      "macaron": "퍼펙트를 노리는 정밀 투구"
-    }
+    "stats": ["파워", "정밀", "안정"]
   },
   "play": {
     "round": "라운드",
@@ -48,7 +43,36 @@
     "rhythmName": "리듬 떡메",
     "rhythmDesc": "박자에 맞춰 내려쳐요",
     "sliceName": "재료 썰기",
-    "sliceDesc": "목표선을 똑바로 썰어요"
+    "sliceDesc": "목표선을 똑바로 썰어요",
+    "tourneyName": "대회 모드",
+    "tourneyDesc": "5종목 연속 · 라이벌과 순위 경쟁"
+  },
+  "tournament": {
+    "title": "푸드림픽 대회",
+    "intro": "5종목 연속 · 메달 합산 · 라이벌과 순위 경쟁",
+    "pick": "선수를 고르고 대회를 시작하세요",
+    "eventsLabel": "종목 순서",
+    "start": "대회 시작",
+    "resultTitle": "대회 결과",
+    "standings": "종합 순위",
+    "tally": "메달 집계",
+    "you": "나",
+    "points": "점",
+    "rankUnit": "위",
+    "retry": "다시 도전",
+    "hub": "메뉴로",
+    "modeFree": "자유 대회",
+    "modeDaily": "오늘의 대회",
+    "dailyHint": "매일 전 세계가 같은 대진으로 겨룹니다",
+    "dailyDone": "오늘의 대회 완료 — 내일 다시!",
+    "streak": "연속",
+    "streakUnit": "일",
+    "streakBest": "최장 {n}일",
+    "saveCard": "성적표 저장",
+    "cardSaved": "성적표를 저장했어요",
+    "cardTitle": "푸드림픽 성적표",
+    "cardMode": { "free": "자유 대회", "daily": "오늘의 대회" },
+    "medal": { "gold": "금", "silver": "은", "bronze": "동", "none": "-" }
   },
   "burger": {
     "title": "햄버거 쌓기",
@@ -108,5 +132,8 @@
     "combo": "콤보",
     "grade": { "perfect": "퍼펙트!", "good": "깔끔", "botch": "실패" },
     "medal": { "gold": "금메달", "silver": "은메달", "bronze": "동메달", "none": "메달 없음" }
+  },
+  "juice": {
+    "flawless": "올 퍼펙트!"
   }
 }

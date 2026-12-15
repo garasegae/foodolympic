@@ -5,6 +5,9 @@ import slice from '../../art/_inbox/FOOD-E001/assets.json';
 import feedback from '../content/festival-event-audio.json';
 import { AUDIO_MIX } from './art';
 import { FeedbackBus } from './audio';
+import { COMBO_MIX } from './juice';
+
+const MIX = { ...AUDIO_MIX, ...COMBO_MIX };
 
 const items = { ...pour.items, ...rhythm.items, ...slice.items };
 export const pourArt = pour.geometry;
@@ -40,13 +43,13 @@ export function preloadPourLoop(scene: Phaser.Scene) {
 export const pourLoopGain = feedback.pour.loopGain * (AUDIO_MIX.masterGain ?? 0.9);
 export const pourFeedback = new FeedbackBus(feedback.pour, Object.fromEntries(
   Object.keys(feedback.pour.cues).map((cue) => [cue, samples('C001', cue)]),
-), AUDIO_MIX);
+), MIX);
 export const rhythmFeedback = new FeedbackBus(feedback.rhythm, Object.fromEntries(
   Object.keys(feedback.rhythm.cues).map((cue) => [cue, samples('D001', cue)]),
-), AUDIO_MIX);
+), MIX);
 export const sliceFeedback = new FeedbackBus(feedback.slice, Object.fromEntries(
   Object.keys(feedback.slice.cues).map((cue) => [cue, samples('E001', cue)]),
-), AUDIO_MIX);
+), MIX);
 
 export function applyFestivalPivot(image: Phaser.GameObjects.Image, key: keyof typeof items) {
   const { framePx, pivotPx } = items[key];

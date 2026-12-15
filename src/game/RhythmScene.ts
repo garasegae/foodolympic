@@ -22,6 +22,8 @@ import { mountFestivalBackdrop } from './festivalBackdrop';
 import { bindMenuPress } from './menuPress';
 import rawRhythm from '../content/rhythm-pound.json';
 import menu from '../content/menu.json';
+import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
+import { JUICE, flawlessFinale } from './juice';
 
 const BEST_KEY = 'foodolympic.rhythm.best.v1';
 const LANE = rhythmArt.laneWorld;
@@ -47,7 +49,10 @@ export class RhythmScene extends Phaser.Scene {
   private nextBeatCue = 0;
   private combo = 0;
   private totalScore = 0;
+  private judged = 0;      // 손맛: 판정한 비트 수
+  private flawed = false;  // 손맛: 퍼펙트가 아닌 판정이 하나라도 있었는가
   private athleteId = 'gimbap';
+  private tournament?: TournamentCtx;
   private mods: RhythmMods = NEUTRAL_RHYTHM_MODS;
   private athlete!: Phaser.GameObjects.Image;
   private athleteTimer?: Phaser.Time.TimerEvent;
@@ -68,10 +73,11 @@ export class RhythmScene extends Phaser.Scene {
     super('rhythm');
   }
 
-  init(data: { athleteId?: string } = {}) {
+  init(data: { athleteId?: string; seed?: number; tournament?: TournamentCtx } = {}) {
     this.content = validateRhythmContent(rawRhythm);
     this.best = this.readBest();
-    this.seed = Date.now() >>> 0; // 씬 시드(렌더 입력 — 엔진 밖)
+    this.seed = data.seed ?? (Date.now() >>> 0); // 씬 시드(렌더 입력 — 엔진 밖). 대회는 고정 시드 주입.
+    this.tournament = data.tournament;
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.athleteId = data.athleteId ?? 'gimbap';
     // 선택 선수의 스탯 → 리듬 보정(정밀=퍼펙트창, 안정=굿창/미스관용, 파워=점수배수).
@@ -83,6 +89,8 @@ export class RhythmScene extends Phaser.Scene {
     rhythmFeedback.refreshPreferences();
     this.totalScore = 0;
     this.combo = 0;
+    this.judged = 0;
+    this.flawed = false;
     this.resolved = [];
     this.notes = [];
   }
@@ -254,8 +262,9 @@ export class RhythmScene extends Phaser.Scene {
     const res = resolveBeat(this.content, this.round, beatIndex, offset, this.combo, this.mods);
     this.resolved[beatIndex] = true;
     this.totalScore += res.score;
+    this.judged += 1;
     if (res.grade === 'perfect') this.combo += 1;
-    else this.combo = 0;
+    else { this.combo = 0; this.flawed = true; }
 
     const note = this.notes[beatIndex];
     this.popNote(note, res.grade);
@@ -264,7 +273,7 @@ export class RhythmScene extends Phaser.Scene {
     this.refreshHud();
 
     if (res.grade === 'perfect') {
-      rhythmFeedback.fire('rhythm_perfect');
+      rhythmFeedback.firePitched('rhythm_perfect', this.combo);
       this.swingMallet();
       this.reactAthlete('happy');
       this.hitBurst(true);
@@ -389,6 +398,7 @@ export class RhythmScene extends Phaser.Scene {
     const { width, height } = this.content.world;
     const x = width / 2;
     const medal = rhythmMedal(this.content, this.totalScore);
+    if (this.tournament) { reportTournamentResult(this, this.tournament, this.totalScore, medal); return; }
     const next = rhythmPointsToNext(this.content, this.totalScore);
     const depth = D.done + 2;
     const copy = menu.result;
@@ -423,6 +433,10 @@ export class RhythmScene extends Phaser.Scene {
     this.action(x - 148, 1032, 272, 104, copy.back, depth, false,
       () => this.scene.start('game', { event: 'rhythm' }));
     this.action(x + 148, 1032, 272, 104, COPY.hub, depth, false, () => this.scene.start('hub'));
+
+    if (!this.flawed && this.judged >= JUICE.finale.minJudgments) {
+      flawlessFinale(this, { x, y: 418, depth: depth + 20, label: menu.juice.flawless, fb: rhythmFeedback, cue: 'rhythm_perfect' });
+    }
   }
 
   private resultStat(x: number, label: string, value: string, depth: number, width = 272) {

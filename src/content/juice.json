@@ -1,0 +1,12 @@
+{
+  "combo": {
+    "pitchSemitones": 1,
+    "maxSteps": 7,
+    "crowdEveryPerfects": 3
+  },
+  "finale": {
+    "minJudgments": 3,
+    "wordmarkHoldMs": 1100,
+    "sparkBursts": 3
+  }
+}

@@ -3,6 +3,7 @@ import burgerAudio from '../content/burger-audio.json';
 import sushi from '../content/sushi-toss.json';
 import { AUDIO, AUDIO_MIX } from './art';
 import { FeedbackBus } from './audio';
+import { COMBO_MIX } from './juice';
 
 type BurgerTexture = keyof typeof manifest.items;
 const delivery = '../../art/_inbox/FOOD-B001/';
@@ -24,7 +25,7 @@ export function burgerTexture(key: BurgerTexture): string {
 export const burgerFeedback = new FeedbackBus({
   cues: { select: { ...sushi.audio.cues.select, type: 'sine' }, ...burgerAudio.cues },
   haptics: { select: sushi.audio.haptics.select, ...burgerAudio.haptics },
-}, { ...samples, select: AUDIO.select }, AUDIO_MIX);
+}, { ...samples, select: AUDIO.select }, { ...AUDIO_MIX, ...COMBO_MIX });
 
 type Ingredient = keyof { [K in BurgerTexture as K extends `burger_layer_${string}` ? K : never]: true };
 export const INGREDIENTS = manifest.layers as Ingredient[];
