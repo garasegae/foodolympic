@@ -1,0 +1,19 @@
+{
+  "world": { "width": 720, "height": 1280 },
+  "glass": { "overflowMargin": 0.06 },
+  "perfectEps": 0.035,
+  "scoring": { "base": 40, "accuracyBonus": 120, "perfectBonus": 80, "comboStep": 20, "comboMax": 160 },
+  "statMods": { "perfectEpsSpan": 0.03, "graceSpan": 0.05, "scoreMultSpan": 0.3 },
+  "medals": { "gold": 6200, "silver": 4400, "bronze": 2800 },
+  "rounds": {
+    "count": 5,
+    "glassesPerRound": 5,
+    "tiers": [
+      { "pourRate": 0.45, "targetMin": 0.55, "targetMax": 0.70 },
+      { "pourRate": 0.55, "targetMin": 0.60, "targetMax": 0.76 },
+      { "pourRate": 0.70, "targetMin": 0.66, "targetMax": 0.82 },
+      { "pourRate": 0.86, "targetMin": 0.72, "targetMax": 0.88 },
+      { "pourRate": 1.05, "targetMin": 0.78, "targetMax": 0.93 }
+    ]
+  }
+}

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { EventHubScene } from './game/EventHubScene';
 import { GameScene } from './game/GameScene';
 import { BurgerScene } from './game/BurgerScene';
+import { PourScene } from './game/PourScene';
 import { validateContent } from './engine/sim';
 import { MENU_COLOR } from './game/palette';
 import { TEX, loadJua } from './game/art';
@@ -24,5 +25,5 @@ new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [EventHubScene, GameScene, BurgerScene],
+  scene: [EventHubScene, GameScene, BurgerScene, PourScene],
 });

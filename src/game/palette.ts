@@ -31,6 +31,17 @@ export const PAL = {
 export const plateColor = (mult: number): number =>
   mult >= 3 ? PAL.plate3 : mult === 2 ? PAL.plate2 : PAL.plate1;
 
+// 음료 따르기 프로토타입 임시 도형 토큰(확정 시안 나오면 교체/삭제).
+export const POUR_PROTO = {
+  glassBody: '#eaf6ff',
+  glassEdge: '#9ec7e0',
+  liquid: '#f2a93b',
+  liquidEdge: '#d6871f',
+  foam: '#fff3dd',
+  target: '#104937',
+  overflow: '#eb5757',
+} as const;
+
 export const MENU_COLOR = {
   paper: '#fff5db',
   paperEdge: '#ad915b',

@@ -42,7 +42,9 @@
     "sushiName": "초밥 던지기",
     "sushiDesc": "당겨서 접시에 던져요",
     "burgerName": "햄버거 쌓기",
-    "burgerDesc": "탭으로 재료를 쌓아요"
+    "burgerDesc": "탭으로 재료를 쌓아요",
+    "pourName": "음료 따르기",
+    "pourDesc": "눌러서 목표선에 딱 멈춰요"
   },
   "burger": {
     "title": "햄버거 쌓기",
@@ -57,6 +59,20 @@
     "untilMedal": "{medal}까지",
     "hub": "종목 선택",
     "layers": "쌓은 층",
+    "medal": { "gold": "금메달", "silver": "은메달", "bronze": "동메달", "none": "메달 없음" }
+  },
+  "pour": {
+    "title": "음료 따르기",
+    "round": "라운드",
+    "score": "점수",
+    "best": "최고 기록",
+    "hold": "꾹 눌러 붓고 목표선에서 떼요",
+    "overflow": "넘쳤어요!",
+    "retry": "다시 따르기",
+    "newBest": "새 최고 기록",
+    "untilMedal": "{medal}까지",
+    "hub": "종목 선택",
+    "glasses": "채운 잔",
     "medal": { "gold": "금메달", "silver": "은메달", "bronze": "동메달", "none": "메달 없음" }
   }
 }

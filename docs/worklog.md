@@ -351,3 +351,16 @@
 - **마스터 relay로 워홀 수정본 반입.** `warhol/food-rounded-burger`(커밋 `5933353`)가 내 쓰러짐 전환(`e36c038`) **바로 위 1커밋**(merge-base=dev HEAD) → 충돌 없이 **fast-forward 병합**.
 - **적대적 검토(통과):** **엔진(`burgerstack.ts`)·content(밸런스/메달컷) 전혀 안 건드림** → 결정론·점수·메달컷 전부 불변. 변경은 **순수 비주얼**: 재료 6종 PNG를 둥근 외곽으로 교체(9-slice `nineSlicePx` 제거, provenance `roundedIngredientsSha256` 추가), 9-slice 캡 유지용 `BurgerLayerSprite` 클래스 삭제(→ `this.add.image().setDisplaySize()`), `LAYER_OVERLAP` 8→16(층 밀착), 가이드선 둥근 캡슐로. sim/render 분리 유지(render-only 변경).
 - **게이트:** tsc0 / vitest **46** / build OK. **실기(Playwright):** 재료 외곽 둥글게·층 밀착 확인, 폭 유지·쓰러짐·라운드 리셋 정상, 콘솔 에러 0.
+
+## (31) 종목 3 "음료 따르기" 코어 구현(임시 도형) + 발주(D-016) — 2026-12-15
+- **마스터 지시: "다음 종목 만들고 디자인 요청해"** → 종목 3 선택(AskUserQuestion) **음료 따르기** 확정.
+- **왜 이 종목:** 세 종목의 **코어 축을 분리**. 초밥=조준/궤적, 햄버거=균형/전복, 음료=**1D 게이지 멈춤 타이밍**. 서로 다른 손 감각이라 변별이 확실.
+- **한 문장 컨셉:** 바/주스 선수가 유리잔에 음료를 **꾹 눌러 붓다가 목표선(fill line)에서 딱 멈춰** 넘치기 직전에 손을 뗀다.
+- **코어 루프(잔 1개, ~3초):** 목표선 확인 → 누름(차오름) → 목표선 근처에서 떼기 → 퍼펙트/저득점/넘침 판정 → 다음 잔. 잔 **서로 독립**(넘쳐도 라운드 계속), 5라운드×5잔.
+- **엔진 `src/engine/pour.ts`(결정론):** `resolvePour(content,round,glassIndex,holdTime,combo,mods)` — `fill = pourRate × holdTime`(순수·`Date.now` 無). `fill > target + overflowMargin + grace`면 넘침(0점·콤보리셋), `|fill-target| ≤ perfectEps`면 퍼펙트. 점수 `base + 정확도×accuracyBonus + perfectBonus + combo`. `makePourRound`(시드로 잔별 목표선 생성), `simulateRound`(보유시간 입력열), `pourModsFromStats`(정밀→퍼펙트창/안정→넘침관용/파워→점수배수), `pourMedal`. **렌더가 상태 변경 안 함(sim/render 분리).**
+- **content `src/content/pour-fill.json`(SSOT):** world, glass.overflowMargin 0.06, perfectEps 0.035, scoring, statMods, medals 금6200/은4400/동2800, rounds 5×5 + tier별 pourRate(0.45→1.05)·target(0.55~0.93). 하드코딩 색/수치 없음.
+- **씬 `src/game/PourScene.ts`(임시 도형):** 유리잔(둥근 사각 외곽)·음료(주황 채움+거품 수면)·목표선(점선+삼각 마커). 탭홀드로 붓기(`beginPour`/`update`에서 fill 상승/`stopPour`), 손 안 떼도 넘침 한계 초과 시 자동 종료. HUD·선수(idle+표정 재사용)·퍼펙트/넘침 FX·결과(메달)·베스트(`foodolympic.pour.best.v1` 신규 키, 마이그레이션 불필요). 임시 색은 `palette.POUR_PROTO` 토큰.
+- **와이어링:** `menu.json`에 `pour` 카피 + `hub.pourName/pourDesc`. `EventHubScene` 3번째 카드(아트 전까지 임시 잔 썸네일 `drawGlassThumb`). `GameScene` `selectionEvent` 유니온에 `'pour'` 추가 + `pickCharacter` 분기(선택화면은 초밥 경로 재사용). `main.ts`에 `PourScene` 등록.
+- **밸런스 점검(발주 전 발견·수정):** 전-퍼펙트 천장 계산 = 라운드당 1400 × 5 = **7000점**. 초기 금메달컷 7200이 천장 초과(금 도달 불가) → **금6200/은4400/동2800**으로 교정. 재발 방지로 테스트에 **"금컷 < 결정론 천장" 가드** 추가.
+- **게이트:** tsc0 / vitest **67**(초밥·햄버거 46 + 음료 **21→22**) / build(`--base=./`) OK. **실기(Playwright):** 허브 3카드(초밥/햄버거/음료)·음료 진입·퍼펙트 득점(239)·**넘침 0점+콤보 리셋**·라운드 진행(round2까지 3802)·주황 음료 차오름·콘솔 에러 **0**.
+- **발주서 `design/asset-brief-c001-pour.md`(FOOD-C001):** 유리잔(안쪽 채움영역)·임의높이 음료 바디/수면·목표선 마커·따르는 물줄기·넘침/퍼펙트 FX·허브 썸네일·SFX 7큐. Q1(음료 종류 순환)·Q2(따르는 포즈)·Q3(표정 재사용)·Q4(공용 자산 재사용)·Q5(배경). **외부 액션(워홀 전달)은 마스터.**
