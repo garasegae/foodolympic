@@ -157,10 +157,10 @@ function topOf(content: BurgerContent, stack: StackLayer[]): StackLayer {
 
 /**
  * 재료를 dropX 위치에서 떨어뜨렸을 때의 판정.
- * - overlap = (받침 반폭 + 재료 반폭) - |보정오프셋|
- * - overlap <= 0 → miss(떨어뜨린 재료가 받침을 벗어남)
- * - |오프셋| <= perfectEps(+보정) → perfect: 폭 유지, 콤보 가산
- * - 그 외 → 겹친 만큼만 남고 중심이 드롭쪽으로 이동(표준 스태커)
+ * - 두 재료의 좌우 끝을 비교해 실제로 겹친 구간을 구한다.
+ * - 겹친 구간이 없으면 미스다.
+ * - 퍼펙트면 더 좁은 재료의 폭으로 받침 중앙에 맞춘다.
+ * - 그 외는 겹친 구간에 두고, 최소 폭이 필요하면 받침 안쪽으로 보정한다.
  */
 export function resolveDrop(
   content: BurgerContent,
@@ -174,21 +174,22 @@ export function resolveDrop(
   const activeHalf = round.halfWidth;
   const offset = dropX - top.cx;
   const absOffset = Math.abs(offset);
-  const effOffset = Math.max(0, absOffset - mods.grace); // stability 관용
-  const overlap = top.halfW + activeHalf - effOffset;
+  const effectiveX = top.cx + Math.sign(offset) * Math.max(0, absOffset - mods.grace);
+  const supportLeft = top.cx - top.halfW;
+  const supportRight = top.cx + top.halfW;
+  const overlapLeft = Math.max(supportLeft, effectiveX - activeHalf);
+  const overlapRight = Math.min(supportRight, effectiveX + activeHalf);
+  const overlap = overlapRight - overlapLeft;
 
   if (overlap <= 0) {
     return { placed: null, offset, overlap, perfect: false, miss: true, score: 0 };
   }
 
   const perfect = absOffset <= content.perfectEps + mods.perfectEps;
-  const newHalf = perfect
-    ? top.halfW
-    : Math.max(content.minHalfWidth, Math.min(activeHalf, overlap / 2));
-  // 비퍼펙트: 남는 조각은 드롭 방향쪽에 붙음 → 중심이 그만큼 이동.
-  const newCx = perfect
-    ? top.cx
-    : top.cx + Math.sign(offset) * (top.halfW - newHalf);
+  const maxHalf = Math.min(top.halfW, activeHalf);
+  const newHalf = perfect ? maxHalf : Math.min(maxHalf, Math.max(content.minHalfWidth, overlap / 2));
+  const overlapCenter = (overlapLeft + overlapRight) / 2;
+  const newCx = perfect ? top.cx : Math.max(supportLeft + newHalf, Math.min(supportRight - newHalf, overlapCenter));
 
   const s = content.scoring;
   const height = stack.length; // 이번에 올라가는 층의 높이(0부터)

@@ -4,7 +4,7 @@ import { GameScene } from './game/GameScene';
 import { BurgerScene } from './game/BurgerScene';
 import { validateContent } from './engine/sim';
 import { MENU_COLOR } from './game/palette';
-import { COLOR, TEX, loadJua } from './game/art';
+import { TEX, loadJua } from './game/art';
 import rawContent from './content/sushi-toss.json';
 
 const content = validateContent(rawContent);
@@ -19,7 +19,7 @@ new Phaser.Game({
   parent: 'game',
   width: content.world.width,
   height: content.world.height,
-  backgroundColor: COLOR.court,
+  transparent: true,
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,

@@ -138,6 +138,34 @@ describe('낙하 판정', () => {
     expect(r.placed!.cx).toBeGreaterThan(content.base.cx);
   });
 
+  it('넓은 재료가 좁아진 받침을 덮으면 받침의 양쪽 끝 안에 안착한다', () => {
+    const support = { cx: 380, halfW: 90 };
+    const r = resolveDrop(content, round, [support], 410, 0);
+    expect(r.perfect).toBe(false);
+    expect(r.overlap).toBe(180);
+    expect(r.placed).toEqual(support);
+  });
+
+  it('후반 라운드 퍼펙트에서도 떨어뜨린 재료의 폭이 늘지 않는다', () => {
+    const later = makeBurgerRound(content, 1, 4);
+    const r = resolveDrop(content, later, baseStack, content.base.cx, 0);
+    expect(r.perfect).toBe(true);
+    expect(r.placed).toEqual({ cx: content.base.cx, halfW: later.halfWidth });
+  });
+
+  it('가장자리 최소 폭 보정은 받침 안쪽을 향한다', () => {
+    const support = { cx: 375, halfW: 50 };
+    for (const dir of [-1, 1]) {
+      const x = support.cx + dir * (support.halfW + round.halfWidth - 2);
+      const r = resolveDrop(content, round, [support], x, 0);
+      expect(r.overlap).toBe(2);
+      expect(r.placed).toEqual({
+        cx: support.cx + dir * (support.halfW - content.minHalfWidth),
+        halfW: content.minHalfWidth,
+      });
+    }
+  });
+
   it('받침을 완전히 벗어나면 miss', () => {
     const off = content.base.halfWidth + round.halfWidth + 10;
     const r = resolveDrop(content, round, baseStack, content.base.cx + off, 0);
