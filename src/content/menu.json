@@ -43,9 +43,7 @@
     "sushiName": "초밥 던지기",
     "sushiDesc": "바람을 읽고 접시로 토스",
     "burgerName": "햄버거 쌓기",
-    "burgerDesc": "타이밍 탭으로 재료를 쌓기",
-    "ready": "준비됨",
-    "soon": "곧 공개"
+    "burgerDesc": "타이밍 탭으로 재료를 쌓기"
   },
   "burger": {
     "title": "햄버거 쌓기",
@@ -54,10 +52,11 @@
     "best": "최고 기록",
     "drop": "화면을 탭해서 재료를 쌓아요",
     "miss": "빗나감!",
-    "perfect": "퍼펙트!",
+    "clear": "완성!",
     "resultTitle": "경기 결과",
     "retry": "다시 쌓기",
     "hub": "종목 선택",
-    "layers": "쌓은 층"
+    "layers": "쌓은 층",
+    "medal": { "gold": "금메달", "silver": "은메달", "bronze": "동메달", "none": "경기 종료" }
   }
 }

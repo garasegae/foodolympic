@@ -1,27 +1,24 @@
 import Phaser from 'phaser';
-import { MENU_COLOR, PAL } from './palette';
+import { MENU_COLOR } from './palette';
 import { FONT, TEX, toInt } from './art';
+import { burgerFeedback, burgerTexture } from './burgerArt';
 import menu from '../content/menu.json';
 
 const HUB = menu.hub;
 
 interface EventCard {
   key: 'sushi' | 'burger';
-  scene: string;
   name: string;
   desc: string;
-  ready: boolean;
 }
 
 /**
- * 종목 선택 허브 — 게임 진입점. 각 카드가 해당 종목 씬을 start.
- * 임시 도형 카드(초밥은 배경 텍스처 썸네일, 햄버거는 토큰 도형).
- * 확정 아트가 나오면 썸네일만 교체.
+ * 종목 카드에서 공용 선수 선택 화면으로 이동한다.
  */
 export class EventHubScene extends Phaser.Scene {
   private cards: EventCard[] = [
-    { key: 'sushi', scene: 'game', name: HUB.sushiName, desc: HUB.sushiDesc, ready: true },
-    { key: 'burger', scene: 'burger', name: HUB.burgerName, desc: HUB.burgerDesc, ready: true },
+    { key: 'sushi', name: HUB.sushiName, desc: HUB.sushiDesc },
+    { key: 'burger', name: HUB.burgerName, desc: HUB.burgerDesc },
   ];
 
   constructor() {
@@ -29,7 +26,9 @@ export class EventHubScene extends Phaser.Scene {
   }
 
   preload() {
-    if (TEX.bg) this.load.image('bg', TEX.bg);
+    if (!this.textures.exists('bg')) this.load.image('bg', TEX.bg);
+    if (!this.textures.exists('sushi')) this.load.image('sushi', TEX.sushi);
+    if (!this.textures.exists('hub_thumb_burger')) this.load.image('hub_thumb_burger', burgerTexture('hub_thumb_burger'));
   }
 
   create() {
@@ -53,7 +52,7 @@ export class EventHubScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(5);
     this.add
-      .text(w / 2, 220, HUB.subtitle, { fontFamily: FONT, fontSize: '34px', color: PAL.textDim })
+      .text(w / 2, 220, HUB.subtitle, { fontFamily: FONT, fontSize: '34px', color: MENU_COLOR.white })
       .setOrigin(0.5)
       .setDepth(5);
 
@@ -79,7 +78,7 @@ export class EventHubScene extends Phaser.Scene {
     g.lineStyle(4, toInt(MENU_COLOR.paperEdge), 1);
     g.strokeRoundedRect(left, top, w, h, radius);
 
-    // 썸네일 영역(임시 도형)
+    // 종목을 구분할 수 있도록 실제 음식 원화를 배치한다.
     const thumbR = 86;
     const thumbX = left + 130;
     g.fillStyle(toInt(card.key === 'sushi' ? MENU_COLOR.courtTint : MENU_COLOR.brass), 1);
@@ -87,13 +86,16 @@ export class EventHubScene extends Phaser.Scene {
     g.lineStyle(4, toInt(MENU_COLOR.white), 0.9);
     g.strokeCircle(thumbX, y, thumbR);
 
-    const textX = thumbX + thumbR + 40;
+    const thumb = this.add.image(thumbX, y, card.key === 'sushi' ? 'sushi' : 'hub_thumb_burger').setDepth(6);
+    thumb.setScale(Math.min(154 / thumb.width, 148 / thumb.height));
+
+    const textX = thumbX + thumbR + 32;
     this.add
-      .text(textX, y - 44, card.name, { fontFamily: FONT, fontSize: '44px', color: MENU_COLOR.ink })
+      .text(textX, y - 37, card.name, { fontFamily: FONT, fontSize: '44px', color: MENU_COLOR.ink })
       .setOrigin(0, 0.5)
       .setDepth(6);
     this.add
-      .text(textX, y + 10, card.desc, {
+      .text(textX, y + 30, card.desc, {
         fontFamily: FONT,
         fontSize: '28px',
         color: MENU_COLOR.secondary,
@@ -101,20 +103,15 @@ export class EventHubScene extends Phaser.Scene {
       })
       .setOrigin(0, 0.5)
       .setDepth(6);
-    this.add
-      .text(textX, y + 74, card.ready ? `● ${HUB.ready}` : `○ ${HUB.soon}`, {
-        fontFamily: FONT,
-        fontSize: '24px',
-        color: card.ready ? MENU_COLOR.primary : PAL.textDim,
-      })
-      .setOrigin(0, 0.5)
-      .setDepth(6);
-
-    if (!card.ready) return;
     const zone = this.add
       .zone(x, y, w, h)
       .setDepth(7)
       .setInteractive({ useHandCursor: true });
-    zone.on('pointerup', () => this.scene.start(card.scene));
+    zone.on('pointerup', () => {
+      burgerFeedback.refreshPreferences();
+      burgerFeedback.unlock();
+      burgerFeedback.fire('select');
+      this.scene.start('game', card.key === 'burger' ? { event: 'burger' } : {});
+    });
   }
 }

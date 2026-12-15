@@ -1,0 +1,232 @@
+{
+  "world": [
+    720,
+    1280
+  ],
+  "provenance": {
+    "sprites": "Original OpenAI ImageGen generations made for FOOD-B001 and prepared from transparent sprite sheets.",
+    "sourceSha256": [
+      "1ea8ec9be0749a3719c658da5d6ea76b50980a6ea6ea9318b27d0527955e29de",
+      "d0f3e2946328a16560eed88cffd2933c289f0b7e951c54a601181c4cf0eacc8a"
+    ],
+    "audio": "Original synthesized mono Foley and tones. No recorded or third-party samples."
+  },
+  "layers": [
+    "burger_layer_patty",
+    "burger_layer_cheese",
+    "burger_layer_lettuce",
+    "burger_layer_tomato",
+    "burger_layer_onion",
+    "burger_layer_sauce"
+  ],
+  "items": {
+    "burger_layer_patty": {
+      "file": "assets/burger_layer_patty.png",
+      "framePx": [
+        600,
+        96
+      ],
+      "pivotPx": [
+        300,
+        48
+      ],
+      "frameWorld": [
+        300,
+        48
+      ],
+      "nineSlicePx": {
+        "left": 24,
+        "right": 24,
+        "top": 0,
+        "bottom": 0
+      }
+    },
+    "burger_layer_cheese": {
+      "file": "assets/burger_layer_cheese.png",
+      "framePx": [
+        600,
+        96
+      ],
+      "pivotPx": [
+        300,
+        48
+      ],
+      "frameWorld": [
+        300,
+        48
+      ],
+      "nineSlicePx": {
+        "left": 24,
+        "right": 24,
+        "top": 0,
+        "bottom": 0
+      }
+    },
+    "burger_layer_lettuce": {
+      "file": "assets/burger_layer_lettuce.png",
+      "framePx": [
+        600,
+        96
+      ],
+      "pivotPx": [
+        300,
+        48
+      ],
+      "frameWorld": [
+        300,
+        48
+      ],
+      "nineSlicePx": {
+        "left": 24,
+        "right": 24,
+        "top": 0,
+        "bottom": 0
+      }
+    },
+    "burger_layer_tomato": {
+      "file": "assets/burger_layer_tomato.png",
+      "framePx": [
+        600,
+        96
+      ],
+      "pivotPx": [
+        300,
+        48
+      ],
+      "frameWorld": [
+        300,
+        48
+      ],
+      "nineSlicePx": {
+        "left": 24,
+        "right": 24,
+        "top": 0,
+        "bottom": 0
+      }
+    },
+    "burger_layer_onion": {
+      "file": "assets/burger_layer_onion.png",
+      "framePx": [
+        600,
+        96
+      ],
+      "pivotPx": [
+        300,
+        48
+      ],
+      "frameWorld": [
+        300,
+        48
+      ],
+      "nineSlicePx": {
+        "left": 24,
+        "right": 24,
+        "top": 0,
+        "bottom": 0
+      }
+    },
+    "burger_layer_sauce": {
+      "file": "assets/burger_layer_sauce.png",
+      "framePx": [
+        600,
+        96
+      ],
+      "pivotPx": [
+        300,
+        48
+      ],
+      "frameWorld": [
+        300,
+        48
+      ],
+      "nineSlicePx": {
+        "left": 24,
+        "right": 24,
+        "top": 0,
+        "bottom": 0
+      }
+    },
+    "burger_plate": {
+      "file": "assets/burger_plate.png",
+      "framePx": [
+        840,
+        178
+      ],
+      "pivotPx": [
+        420,
+        89
+      ],
+      "frameWorld": [
+        420,
+        89
+      ]
+    },
+    "burger_base": {
+      "file": "assets/burger_base.png",
+      "framePx": [
+        600,
+        108
+      ],
+      "pivotPx": [
+        300,
+        0
+      ],
+      "frameWorld": [
+        300,
+        54
+      ]
+    },
+    "burger_topbun": {
+      "file": "assets/burger_topbun.png",
+      "framePx": [
+        600,
+        244
+      ],
+      "pivotPx": [
+        300,
+        244
+      ],
+      "frameWorld": [
+        300,
+        122
+      ]
+    },
+    "hub_thumb_burger": {
+      "file": "assets/hub_thumb_burger.png",
+      "framePx": [
+        384,
+        300
+      ],
+      "pivotPx": [
+        192,
+        150
+      ],
+      "frameWorld": [
+        192,
+        150
+      ]
+    }
+  },
+  "audio": {
+    "drop_place": {
+      "ogg": "sfx/sfx_burger_drop_place.ogg",
+      "mp3": "sfx/sfx_burger_drop_place.mp3"
+    },
+    "perfect": {
+      "ogg": "sfx/sfx_burger_perfect.ogg",
+      "mp3": "sfx/sfx_burger_perfect.mp3"
+    },
+    "trim": {
+      "ogg": "sfx/sfx_burger_trim.ogg",
+      "mp3": "sfx/sfx_burger_trim.mp3"
+    },
+    "miss_topple": {
+      "ogg": "sfx/sfx_burger_miss_topple.ogg",
+      "mp3": "sfx/sfx_burger_miss_topple.mp3"
+    },
+    "round_clear": {
+      "ogg": "sfx/sfx_burger_round_clear.ogg",
+      "mp3": "sfx/sfx_burger_round_clear.mp3"
+    }
+  }
+}
