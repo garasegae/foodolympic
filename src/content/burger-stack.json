@@ -4,10 +4,9 @@
   "layerHeight": 48,
   "perfectEps": 12,
   "travelHalf": 300,
-  "minHalfWidth": 14,
   "scoring": { "base": 100, "heightBonus": 15, "perfectBonus": 120, "comboStep": 40, "comboMax": 400 },
   "statMods": { "perfectEpsSpan": 24, "graceSpan": 20, "scoreMultSpan": 0.3 },
-  "medals": { "gold": 11500, "silver": 8800, "bronze": 6800 },
+  "medals": { "gold": 13000, "silver": 9000, "bronze": 6500 },
   "rounds": {
     "count": 5,
     "layersPerRound": 8,

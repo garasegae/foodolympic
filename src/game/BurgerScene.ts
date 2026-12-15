@@ -265,8 +265,6 @@ export class BurgerScene extends Phaser.Scene {
         burgerFeedback.fire('perfect');
         this.perfect(x, y - 62, width);
         this.reactAthlete('happy');
-      } else {
-        this.trim(falling, dropX, placedLayer, y);
       }
       this.floatScore(res.score, x, y);
       if (this.stack.length === this.content.rounds.layersPerRound) {
@@ -281,26 +279,6 @@ export class BurgerScene extends Phaser.Scene {
       impact();
     } else {
       this.tweens.add({ targets: falling, y, duration: 140, ease: 'Quad.easeIn', onComplete: impact });
-    }
-  }
-
-  private trim(source: BurgerLayerSprite, dropX: number, placed: StackLayer, y: number) {
-    const incomingLeft = dropX - this.round.halfWidth;
-    const incomingRight = dropX + this.round.halfWidth;
-    const leftCut = Phaser.Math.Clamp(placed.cx - placed.halfW, incomingLeft, incomingRight);
-    const rightCut = Phaser.Math.Clamp(placed.cx + placed.halfW, incomingLeft, incomingRight);
-    const cuts = [
-      { left: incomingLeft, right: leftCut, direction: -1 },
-      { left: rightCut, right: incomingRight, direction: 1 },
-    ];
-    if (cuts.every(({ left, right }) => right - left < 1)) return;
-    burgerFeedback.fire('trim');
-    if (this.reduceMotion) return;
-    for (const { left, right, direction } of cuts) {
-      if (right - left < 1) continue;
-      const scrap = new BurgerLayerSprite(this, source.ingredient, (left + right) / 2, y,
-        right - left, this.content.layerHeight).setDepth(D.scrap);
-      this.fall(scrap, direction, 0, 450);
     }
   }
 
