@@ -1,0 +1,245 @@
+{
+  "geometry": {
+    "itemWorld": {
+      "cx": 360,
+      "cy": 724,
+      "width": 600,
+      "height": 134
+    },
+    "boardWorld": {
+      "width": 708,
+      "height": 242,
+      "offsetY": 8
+    },
+    "faceWorld": {
+      "width": 52,
+      "height": 125
+    },
+    "bladeWorld": {
+      "width": 44,
+      "height": 88
+    },
+    "produce": [
+      "cucumber",
+      "carrot",
+      "daikon"
+    ],
+    "faceProfile": {
+      "cucumber": [
+        [
+          0.005,
+          0.861
+        ],
+        [
+          0.0,
+          0.95
+        ],
+        [
+          0.002,
+          0.935
+        ],
+        [
+          -0.002,
+          0.945
+        ],
+        [
+          0.015,
+          0.93
+        ],
+        [
+          0.007,
+          0.935
+        ],
+        [
+          0.012,
+          0.925
+        ],
+        [
+          -0.002,
+          0.925
+        ],
+        [
+          -0.017,
+          0.876
+        ]
+      ],
+      "carrot": [
+        [
+          0.005,
+          0.92
+        ],
+        [
+          0.005,
+          0.97
+        ],
+        [
+          0.012,
+          0.915
+        ],
+        [
+          0.015,
+          0.861
+        ],
+        [
+          0.02,
+          0.811
+        ],
+        [
+          0.04,
+          0.751
+        ],
+        [
+          0.037,
+          0.706
+        ],
+        [
+          0.042,
+          0.657
+        ],
+        [
+          0.03,
+          0.582
+        ]
+      ],
+      "daikon": [
+        [
+          0.012,
+          0.547
+        ],
+        [
+          0.002,
+          0.925
+        ],
+        [
+          0.005,
+          0.96
+        ],
+        [
+          0.007,
+          0.955
+        ],
+        [
+          0.002,
+          0.965
+        ],
+        [
+          -0.002,
+          0.965
+        ],
+        [
+          -0.002,
+          0.955
+        ],
+        [
+          -0.002,
+          0.935
+        ],
+        [
+          0.002,
+          0.836
+        ]
+      ]
+    }
+  },
+  "items": {
+    "slice_item_cucumber": {
+      "file": "assets/slice_item_cucumber.png",
+      "framePx": [
+        900,
+        201
+      ],
+      "pivotPx": [
+        450,
+        100.5
+      ]
+    },
+    "slice_item_carrot": {
+      "file": "assets/slice_item_carrot.png",
+      "framePx": [
+        900,
+        201
+      ],
+      "pivotPx": [
+        450,
+        100.5
+      ]
+    },
+    "slice_item_daikon": {
+      "file": "assets/slice_item_daikon.png",
+      "framePx": [
+        900,
+        201
+      ],
+      "pivotPx": [
+        450,
+        100.5
+      ]
+    },
+    "slice_item_face_cucumber": {
+      "file": "assets/slice_item_face_cucumber.png",
+      "framePx": [
+        104,
+        250
+      ],
+      "pivotPx": [
+        52,
+        125
+      ]
+    },
+    "slice_item_face_carrot": {
+      "file": "assets/slice_item_face_carrot.png",
+      "framePx": [
+        104,
+        250
+      ],
+      "pivotPx": [
+        52,
+        125
+      ]
+    },
+    "slice_item_face_daikon": {
+      "file": "assets/slice_item_face_daikon.png",
+      "framePx": [
+        104,
+        250
+      ],
+      "pivotPx": [
+        52,
+        125
+      ]
+    },
+    "slice_board": {
+      "file": "assets/slice_board.png",
+      "framePx": [
+        1080,
+        369
+      ],
+      "pivotPx": [
+        540,
+        184.5
+      ]
+    },
+    "slice_blade": {
+      "file": "assets/slice_blade.png",
+      "framePx": [
+        180,
+        360
+      ],
+      "pivotPx": [
+        100,
+        16
+      ]
+    },
+    "hub_thumb_slice": {
+      "file": "assets/hub_thumb_slice.png",
+      "framePx": [
+        320,
+        320
+      ],
+      "pivotPx": [
+        160,
+        160
+      ]
+    }
+  }
+}

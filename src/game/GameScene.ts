@@ -11,7 +11,7 @@ import { medalFor, pointsToNextMedal, type MedalTier } from '../engine/medal';
 import { ART, AUDIO, AUDIO_MIX, COLOR, FONT, MOTION, TEX, WINDSOCK, originOf, plateScale, toInt } from './art';
 import { FeedbackBus, type AudioConfig } from './audio';
 import { burgerFeedback } from './burgerArt';
-import { pourFeedback, rhythmFeedback } from './festivalEventArt';
+import { pourFeedback, rhythmFeedback, sliceFeedback } from './festivalEventArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
 import { bindMenuPress } from './menuPress';
 import rawContent from '../content/sushi-toss.json';
@@ -536,6 +536,8 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (this.selectionEvent === 'slice') {
+      sliceFeedback.refreshPreferences();
+      if (sliceFeedback.isSoundOn()) sliceFeedback.unlock();
       this.scene.start('slice', { athleteId: c.id });
       return;
     }
