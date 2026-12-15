@@ -42,6 +42,19 @@ export const POUR_PROTO = {
   overflow: '#eb5757',
 } as const;
 
+// 리듬 떡메 프로토타입 임시 도형 토큰(확정 시안 나오면 교체/삭제).
+export const RHYTHM_PROTO = {
+  lane: '#f6e2c0',
+  laneEdge: '#c49a5e',
+  note: '#e2574c',
+  noteEdge: '#a8322a',
+  hitRing: '#104937',
+  perfect: '#f2b705',
+  good: '#4a9e6d',
+  miss: '#9aa6bf',
+  accent: '#ffd98a',
+} as const;
+
 export const MENU_COLOR = {
   paper: '#fff5db',
   paperEdge: '#ad915b',

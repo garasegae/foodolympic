@@ -44,7 +44,9 @@
     "burgerName": "햄버거 쌓기",
     "burgerDesc": "탭으로 재료를 쌓아요",
     "pourName": "음료 따르기",
-    "pourDesc": "눌러서 목표선에 딱 멈춰요"
+    "pourDesc": "눌러서 목표선에 딱 멈춰요",
+    "rhythmName": "리듬 떡메",
+    "rhythmDesc": "박자에 맞춰 내려쳐요"
   },
   "burger": {
     "title": "햄버거 쌓기",
@@ -73,6 +75,20 @@
     "untilMedal": "{medal}까지",
     "hub": "종목 선택",
     "glasses": "채운 잔",
+    "medal": { "gold": "금메달", "silver": "은메달", "bronze": "동메달", "none": "메달 없음" }
+  },
+  "rhythm": {
+    "title": "리듬 떡메",
+    "round": "라운드",
+    "score": "점수",
+    "best": "최고 기록",
+    "tap": "박자가 링에 닿을 때 탭!",
+    "retry": "다시 치기",
+    "newBest": "새 최고 기록",
+    "untilMedal": "{medal}까지",
+    "hub": "종목 선택",
+    "combo": "콤보",
+    "grade": { "perfect": "퍼펙트!", "good": "굿", "miss": "놓침" },
     "medal": { "gold": "금메달", "silver": "은메달", "bronze": "동메달", "none": "메달 없음" }
   }
 }
