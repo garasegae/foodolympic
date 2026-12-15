@@ -5,214 +5,145 @@ import {
   sliderX,
   resolveDrop,
   burgerMedal,
-  NEUTRAL_BURGER_MODS,
   type BurgerContent,
   type BurgerRound,
   type StackLayer,
-  type MedalTier,
 } from '../engine/burgerstack';
-import { BURGER_PROTO, MENU_COLOR, PAL } from './palette';
-import { FONT, toInt } from './art';
+import { MENU_COLOR } from './palette';
+import { ART, FONT, MOTION, TEX, toInt } from './art';
+import { BURGER_ASSETS, BurgerLayerSprite, INGREDIENTS, burgerFeedback, burgerTexture } from './burgerArt';
 import rawBurger from '../content/burger-stack.json';
 import menu from '../content/menu.json';
 
 const BEST_KEY = 'foodolympic.burger.best.v1';
-const SLIDER_Y = 230; // 떨어뜨리기 전 재료가 왕복하는 높이(월드 y)
-
-const D = {
-  bg: 0,
-  guide: 5,
-  base: 10,
-  layer: 20,
-  active: 30,
-  scrap: 35,
-  fx: 60,
-  hud: 100,
-  done: 200,
-} as const;
-
+const SLIDER_Y = 268;
+const D = { background: 0, guide: 5, base: 10, layer: 20, active: 30, scrap: 35, fx: 60, hud: 100, done: 200 };
+const COPY = menu.burger;
 type Phase = 'playing' | 'resolving' | 'rounddone' | 'done';
+type Pose = 'idle' | 'happy' | 'sad';
 
-const BURGER_TEXT = menu.burger;
-
-/**
- * 햄버거 쌓기 — 코어 검증용 프로토타입 씬(임시 도형).
- * 상태/판정은 전부 engine/burgerstack.ts 순수 함수. 이 씬은 렌더·입력만.
- * 확정 재미 검증 후 워홀 아트로 도형을 교체한다.
- */
+/** 입력과 연출을 연결하고, 판정·점수·메달은 햄버거 엔진의 결과를 표시한다. */
 export class BurgerScene extends Phaser.Scene {
   private content!: BurgerContent;
   private best = 0;
   private seed = 0;
   private reduceMotion = false;
-
   private phase: Phase = 'playing';
   private roundIndex = 0;
   private round!: BurgerRound;
   private stack: StackLayer[] = [];
-  private placed: Phaser.GameObjects.Rectangle[] = [];
+  private placed: BurgerLayerSprite[] = [];
   private combo = 0;
   private totalScore = 0;
   private roundStartMs = 0;
-
-  private active?: Phaser.GameObjects.Rectangle;
+  private athleteId = 'gimbap';
+  private athlete!: Phaser.GameObjects.Image;
+  private athleteTimer?: Phaser.Time.TimerEvent;
+  private active?: BurgerLayerSprite;
+  private topBun?: Phaser.GameObjects.Image;
   private guide!: Phaser.GameObjects.Graphics;
-  private hudText!: Phaser.GameObjects.Text;
+  private roundText!: Phaser.GameObjects.Text;
+  private scoreText!: Phaser.GameObjects.Text;
   private hintText!: Phaser.GameObjects.Text;
-  private doneObjects: Phaser.GameObjects.GameObject[] = [];
+  private hintPanel!: Phaser.GameObjects.Graphics;
+  private perfectBadge?: Phaser.GameObjects.Image;
 
   constructor() {
     super('burger');
   }
 
-  init() {
+  init(data: { athleteId?: string } = {}) {
     this.content = validateBurgerContent(rawBurger);
     this.best = this.readBest();
-    this.seed = (Date.now() & 0xffffffff) >>> 0; // 앱 레이어 시드(엔진 밖 입력)
-    this.reduceMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.phase = 'playing';
-    this.roundIndex = 0;
+    this.seed = Date.now() >>> 0;
+    this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.athleteId = data.athleteId ?? 'gimbap';
+    this.athleteTimer = undefined;
+    this.active = undefined;
+    this.topBun = undefined;
+    this.perfectBadge = undefined;
+    this.placed = [];
     this.totalScore = 0;
-    this.combo = 0;
+    burgerFeedback.refreshPreferences();
+  }
+
+  preload() {
+    for (const key of Object.keys(BURGER_ASSETS) as (keyof typeof BURGER_ASSETS)[]) {
+      if (!this.textures.exists(key)) this.load.image(key, burgerTexture(key));
+    }
+    const id = this.athleteId;
+    const shared = ['bg_clean', 'fx_perfect', 'fx_spark_01', 'medal_gold', 'medal_silver', 'medal_bronze',
+      `char_${id}_face_happy`, `char_${id}_face_sad`];
+    for (const key of shared) {
+      if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
+    }
+    if (!this.textures.exists(`char_${id}`)) this.load.image(`char_${id}`, TEX[`char_${id}`]);
+  }
+
+  create() {
+    const { width, height } = this.content.world;
+    this.add.image(width / 2, height / 2, 'bg_clean').setDisplaySize(width, height).setDepth(D.background);
+    this.guide = this.add.graphics().setDepth(D.guide);
+    this.buildBase();
+    this.athlete = this.add.image(0, 0, `char_${this.athleteId}`).setDepth(D.base + 1);
+    this.setAthlete('idle');
+    this.buildHud();
+    this.input.on('pointerdown', this.handleDrop, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.off('pointerdown', this.handleDrop, this));
+    this.startRound(0);
+  }
+
+  private handleDrop(_pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) {
+    if (this.phase !== 'playing' || over.length) return;
+    burgerFeedback.unlock();
+    this.dropNow();
   }
 
   private readBest(): number {
     try {
-      return Number(localStorage.getItem(BEST_KEY) ?? '0') || 0;
+      const best = Number(localStorage.getItem(BEST_KEY));
+      return Number.isFinite(best) && best > 0 ? best : 0;
     } catch {
       return 0;
     }
   }
 
-  private writeBest(v: number) {
-    try {
-      localStorage.setItem(BEST_KEY, String(v));
-    } catch {
-      /* 저장 실패는 무시(세션 내 진행에는 영향 없음) */
-    }
-  }
-
-  create() {
-    this.buildBackground();
-    this.guide = this.add.graphics().setDepth(D.guide);
-    this.buildHud();
-    this.buildBackButton();
-
-    this.hintText = this.add
-      .text(this.content.world.width / 2, SLIDER_Y - 120, BURGER_TEXT.drop, {
-        fontFamily: FONT,
-        fontSize: '34px',
-        color: PAL.text,
-        align: 'center',
-      })
-      .setOrigin(0.5)
-      .setDepth(D.hud);
-
-    // UI가 아닌 곳을 탭하면 재료를 떨어뜨린다.
-    this.input.on(
-      'pointerdown',
-      (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-        if (this.phase !== 'playing') return;
-        if (over.length > 0) return; // 뒤로 버튼 등 UI 위면 무시
-        this.dropNow();
-      },
-    );
-
-    this.startRound(0);
-  }
-
-  private buildBackground() {
-    const w = this.content.world.width;
-    const h = this.content.world.height;
-    const g = this.add.graphics().setDepth(D.bg);
-    g.fillGradientStyle(
-      BURGER_PROTO.sky,
-      BURGER_PROTO.sky,
-      BURGER_PROTO.skyBottom,
-      BURGER_PROTO.skyBottom,
-      1,
-    );
-    g.fillRect(0, 0, w, h);
-  }
-
   private buildBase() {
-    const cx = this.content.base.cx;
-    const topY = this.content.base.topY;
-    const baseHalf = this.content.base.halfWidth;
-    const g = this.add.graphics().setDepth(D.base);
-    // 접시
-    g.fillStyle(toInt(MENU_COLOR.shadow), 0.25);
-    g.fillEllipse(cx, topY + 54, baseHalf * 2 + 150, 56);
-    g.fillStyle(BURGER_PROTO.plate);
-    g.fillEllipse(cx, topY + 46, baseHalf * 2 + 130, 48);
-    g.lineStyle(3, BURGER_PROTO.plateRim, 0.9);
-    g.strokeEllipse(cx, topY + 46, baseHalf * 2 + 130, 48);
-    // 아래 번(받침)
-    const bunH = 54;
-    g.fillStyle(BURGER_PROTO.base);
-    g.fillRoundedRect(cx - baseHalf, topY, baseHalf * 2, bunH, 18);
-    g.lineStyle(3, BURGER_PROTO.baseRim, 1);
-    g.strokeRoundedRect(cx - baseHalf, topY, baseHalf * 2, bunH, 18);
-  }
-
-  private layerCenterY(index: number): number {
-    const topY = this.content.base.topY;
-    const lh = this.content.layerHeight;
-    return topY - index * lh - lh / 2;
+    const { cx, topY, halfWidth } = this.content.base;
+    const [plateW, plateH] = BURGER_ASSETS.burger_plate.frameWorld;
+    this.add.image(cx, topY + 49, 'burger_plate').setDisplaySize(plateW, plateH).setDepth(D.base);
+    this.add.image(cx, topY, 'burger_base').setOrigin(0.5, 0)
+      .setDisplaySize(halfWidth * 2, BURGER_ASSETS.burger_base.frameWorld[1]).setDepth(D.base + 1);
   }
 
   private buildHud() {
-    this.hudText = this.add
-      .text(28, 34, '', { fontFamily: FONT, fontSize: '34px', color: PAL.text })
-      .setOrigin(0, 0)
-      .setDepth(D.hud);
-    this.refreshHud();
+    const x = this.content.world.width / 2;
+    this.panel(x, 76, 656, 100, D.hud);
+    this.label(55, 76, COPY.title, 44, D.hud + 1).setOrigin(0, 0.5);
+    this.action(556, 76, 220, 100, COPY.hub, D.hud + 2, false, () => this.scene.start('hub'));
+    this.panel(x, 176, 656, 77, D.hud);
+    this.roundText = this.label(57, 176, '', 34, D.hud + 1).setOrigin(0, 0.5);
+    this.scoreText = this.label(658, 176, '', 38, D.hud + 1).setOrigin(1, 0.5);
+    this.hintText = this.label(x, 355, COPY.drop, 33, D.fx + 1);
+    this.hintPanel = this.panel(x, 355, this.hintText.width + 46, 64, D.fx);
   }
 
   private refreshHud() {
-    const t = BURGER_TEXT;
-    const r = Math.min(this.roundIndex + 1, this.content.rounds.count);
-    this.hudText.setText(
-      `${t.title}\n${t.round} ${r}/${this.content.rounds.count}   ${t.score} ${this.fmt(
-        this.totalScore,
-      )}\n${t.best} ${this.fmt(this.best)}`,
-    );
-  }
-
-  private fmt(v: number): string {
-    return v.toLocaleString('ko-KR');
-  }
-
-  private buildBackButton() {
-    const label = this.add
-      .text(this.content.world.width - 28, 40, `‹ ${BURGER_TEXT.hub}`, {
-        fontFamily: FONT,
-        fontSize: '30px',
-        color: MENU_COLOR.white,
-      })
-      .setOrigin(1, 0)
-      .setDepth(D.hud + 1);
-    const zone = this.add
-      .zone(this.content.world.width - 110, 52, 220, 88)
-      .setDepth(D.hud + 1)
-      .setInteractive({ useHandCursor: true });
-    zone.setData('ui', true);
-    zone.on('pointerup', () => this.scene.start('hub'));
-    label.setData('ui', true);
+    this.roundText.setText(`${COPY.round} ${this.roundIndex + 1}/${this.content.rounds.count}`);
+    this.scoreText.setText(`${COPY.score} ${this.totalScore.toLocaleString('ko-KR')}`);
   }
 
   private startRound(index: number) {
-    this.roundIndex = index;
-    this.round = makeBurgerRound(this.content, this.seed, index);
+    for (const layer of this.placed) {
+      if (layer.active) layer.destroy();
+    }
+    this.topBun?.destroy();
+    this.topBun = undefined;
+    this.placed = [];
     this.stack = [];
     this.combo = 0;
-    for (const rect of this.placed) rect.destroy();
-    this.placed = [];
-    // 베이스를 매 라운드 새로 그린다(이전 타워 제거).
-    this.buildBase();
+    this.roundIndex = index;
+    this.round = makeBurgerRound(this.content, this.seed, index);
     this.roundStartMs = this.time.now;
     this.phase = 'playing';
     this.refreshHud();
@@ -220,291 +151,284 @@ export class BurgerScene extends Phaser.Scene {
   }
 
   private spawnActive() {
-    const w = this.round.halfWidth * 2;
-    const rect = this.add
-      .rectangle(this.content.base.cx, SLIDER_Y, w, this.content.layerHeight, this.layerColor())
-      .setDepth(D.active);
-    rect.setStrokeStyle(3, BURGER_PROTO.activeRim, 1);
-    this.active = rect;
+    const ingredient = INGREDIENTS[this.stack.length % INGREDIENTS.length];
+    this.active = new BurgerLayerSprite(this, ingredient, this.sliderPosition(), SLIDER_Y,
+      this.round.halfWidth * 2, this.content.layerHeight).setDepth(D.active);
   }
 
-  private layerColor(): number {
-    const palette = BURGER_PROTO.layers;
-    return palette[this.stack.length % palette.length];
-  }
-
-  private roundTime(): number {
-    return (this.time.now - this.roundStartMs) / 1000;
+  private sliderPosition(): number {
+    return sliderX(this.round, (this.time.now - this.roundStartMs) / 1000);
   }
 
   update() {
-    if (this.phase === 'playing' && this.active) {
-      const x = sliderX(this.round, this.roundTime());
-      this.active.x = x;
-      this.drawGuide(x);
-    }
-  }
-
-  private drawGuide(x: number) {
+    if (this.phase !== 'playing' || !this.active) return;
+    const x = this.sliderPosition();
+    this.active.x = x;
     this.guide.clear();
-    if (this.reduceMotion) return;
-    const topStackY =
-      this.stack.length > 0 ? this.layerCenterY(this.stack.length - 1) - this.content.layerHeight / 2 : this.content.base.topY;
-    this.guide.lineStyle(2, BURGER_PROTO.ghost, 0.35);
-    this.guide.beginPath();
-    this.guide.moveTo(x, SLIDER_Y + this.content.layerHeight / 2);
-    this.guide.lineTo(x, topStackY);
-    this.guide.strokePath();
+    const y = this.content.base.topY - this.stack.length * this.content.layerHeight;
+    const topLayer = this.stack.at(-1);
+    const cx = topLayer?.cx ?? this.content.base.cx;
+    const halfWidth = topLayer?.halfW ?? this.content.base.halfWidth;
+    this.guide.lineStyle(3, toInt(MENU_COLOR.primaryEdge), 0.35);
+    this.guide.lineBetween(x, SLIDER_Y + this.content.layerHeight / 2, x, y);
+    this.guide.lineStyle(4, toInt(MENU_COLOR.white), 0.8);
+    this.guide.lineBetween(cx - halfWidth, y, cx + halfWidth, y);
   }
 
   private dropNow() {
-    if (!this.active) return;
-    const dropX = this.active.x;
-    const index = this.stack.length;
-    const res = resolveDrop(this.content, this.round, this.stack, dropX, this.combo, NEUTRAL_BURGER_MODS);
+    const falling = this.active;
+    if (!falling) return;
+    this.active = undefined;
     this.phase = 'resolving';
     this.hintText.setVisible(false);
+    this.hintPanel.setVisible(false);
     this.guide.clear();
-    const falling = this.active;
-    this.active = undefined;
-
-    if (res.miss) {
-      this.combo = 0;
-      this.animateFall(falling, dropX < this.content.base.cx ? -1 : 1);
-      this.flash(BURGER_TEXT.miss, BURGER_PROTO.textMiss, dropX);
-      this.afterDelay(this.reduceMotion ? 120 : 620, () => this.endRound());
-      return;
-    }
-
-    const placedLayer = res.placed as StackLayer;
-    this.stack.push(placedLayer);
-    this.totalScore += res.score;
-    if (res.perfect) this.combo += 1;
-    else this.combo = 0;
-
-    const targetY = this.layerCenterY(index);
-    const finalW = placedLayer.halfW * 2;
-
-    // 잘려나가는 조각(퍼펙트가 아니면)
-    if (!res.perfect) {
-      this.spawnScrap(falling, placedLayer, index);
-    }
-
-    const settle = () => {
-      falling.setPosition(placedLayer.cx, targetY);
-      falling.setSize(finalW, this.content.layerHeight);
-      falling.setStrokeStyle(3, BURGER_PROTO.layerRim, 1);
-      falling.setFillStyle(this.placedColor(index));
+    const { layerHeight, base } = this.content;
+    const y = base.topY - (this.stack.length + 0.5) * layerHeight;
+    const dropX = falling.x;
+    const res = resolveDrop(this.content, this.round, this.stack, dropX, this.combo);
+    const placedLayer = res.placed;
+    const impact = () => {
+      if (!placedLayer) {
+        this.topple(falling, y);
+        return;
+      }
+      const width = placedLayer.halfW * 2;
+      const x = placedLayer.cx;
+      falling.setX(x).setDepth(D.layer + this.stack.length / 10);
+      falling.resizeLayer(width, layerHeight);
       this.placed.push(falling);
-      this.onPlaced(res.perfect, res.score, placedLayer.cx, targetY);
+      this.stack.push(placedLayer);
+      this.totalScore += res.score;
+      this.combo = res.perfect ? this.combo + 1 : 0;
+      this.refreshHud();
+      burgerFeedback.fire('drop_place');
+      if (res.perfect) {
+        burgerFeedback.fire('perfect');
+        this.perfect(x, y - 62, width);
+        this.reactAthlete('happy');
+      } else {
+        this.trim(falling, dropX, placedLayer, y);
+      }
+      this.floatScore(res.score, x, y);
+      if (this.stack.length === this.content.rounds.layersPerRound) {
+        this.time.delayedCall(290, () => this.completeBurger(placedLayer, y - layerHeight / 2));
+      } else {
+        this.phase = 'playing';
+        this.spawnActive();
+      }
     };
-
     if (this.reduceMotion) {
-      settle();
+      falling.setY(y);
+      impact();
     } else {
+      this.tweens.add({ targets: falling, y, duration: 140, ease: 'Quad.easeIn', onComplete: impact });
+    }
+  }
+
+  private trim(source: BurgerLayerSprite, dropX: number, placed: StackLayer, y: number) {
+    const incomingLeft = dropX - this.round.halfWidth;
+    const incomingRight = dropX + this.round.halfWidth;
+    const leftCut = Phaser.Math.Clamp(placed.cx - placed.halfW, incomingLeft, incomingRight);
+    const rightCut = Phaser.Math.Clamp(placed.cx + placed.halfW, incomingLeft, incomingRight);
+    const cuts = [
+      { left: incomingLeft, right: leftCut, direction: -1 },
+      { left: rightCut, right: incomingRight, direction: 1 },
+    ];
+    if (cuts.every(({ left, right }) => right - left < 1)) return;
+    burgerFeedback.fire('trim');
+    if (this.reduceMotion) return;
+    for (const { left, right, direction } of cuts) {
+      if (right - left < 1) continue;
+      const scrap = new BurgerLayerSprite(this, source.ingredient, (left + right) / 2, y,
+        right - left, this.content.layerHeight).setDepth(D.scrap);
+      this.fall(scrap, direction, 0, 450);
+    }
+  }
+
+  private topple(falling: BurgerLayerSprite, y: number) {
+    this.combo = 0;
+    this.hidePerfect();
+    burgerFeedback.fire('miss_topple');
+    this.reactAthlete('sad');
+    const { cx } = this.content.base;
+    this.showReaction(COPY.miss, cx, Math.min(y - 92, 780));
+    if (!this.reduceMotion) {
+      this.fall(falling, Math.sign(falling.x - cx) || 1, 0, 380);
+      this.placed.slice().reverse().forEach((layer, index) => {
+        this.fall(layer, index % 2 ? -1 : 1, 22 * index, 390);
+      });
+      this.burst(cx, this.content.base.topY - 35, 165, false);
+    } else {
+      falling.destroy();
+    }
+    this.time.delayedCall(this.reduceMotion ? 360 : 620, () => this.endRound());
+  }
+
+  private fall(sprite: BurgerLayerSprite, direction: number, delay: number, duration: number) {
+    this.tweens.add({
+      targets: sprite, x: sprite.x + direction * 175,
+      y: this.content.world.height + 80, angle: direction * 70, alpha: 0.5,
+      delay, duration, ease: 'Quad.easeIn', onComplete: () => sprite.destroy(),
+    });
+  }
+
+  private completeBurger(layer: StackLayer, y: number) {
+    this.phase = 'rounddone';
+    this.hidePerfect();
+    const [width, height] = BURGER_ASSETS.burger_topbun.frameWorld;
+    const visibleWidth = layer.halfW * 2;
+    const visibleHeight = height * (0.40 + 0.60 * visibleWidth / width);
+    const bun = this.add.image(layer.cx, this.reduceMotion ? y : y - 96, 'burger_topbun')
+      .setOrigin(0.5, 1).setDisplaySize(visibleWidth, visibleHeight).setDepth(D.active);
+    this.topBun = bun;
+    const settle = () => {
+      burgerFeedback.fire('round_clear');
+      this.reactAthlete('happy');
+      this.showReaction(COPY.clear, this.content.world.width / 2, y - visibleHeight - 48);
+      this.burst(layer.cx, y - visibleHeight / 2, 120, true);
+      this.time.delayedCall(740, () => this.endRound());
+    };
+    if (this.reduceMotion) settle();
+    else this.tweens.add({ targets: bun, y, duration: 210, ease: 'Bounce.easeOut', onComplete: settle });
+  }
+
+  private floatScore(score: number, x: number, y: number) {
+    const scoreText = this.label(Phaser.Math.Clamp(x, 80, 640), y + 27, `+${score.toLocaleString('ko-KR')}`, 36, D.fx)
+      .setStroke(MENU_COLOR.paper, 8);
+    if (this.reduceMotion) this.time.delayedCall(400, () => scoreText.destroy());
+    else this.tweens.add({
+      targets: scoreText, y: y - 18, alpha: 0, delay: 170, duration: 420,
+      ease: 'Quad.easeOut', onComplete: () => scoreText.destroy(),
+    });
+  }
+
+  private hidePerfect() {
+    if (!this.perfectBadge) return;
+    this.tweens.killTweensOf(this.perfectBadge);
+    this.perfectBadge.destroy();
+    this.perfectBadge = undefined;
+  }
+
+  private perfect(x: number, y: number, width: number) {
+    this.hidePerfect();
+    const pop = this.add.image(Phaser.Math.Clamp(x, 132, 588), y, 'fx_perfect').setDepth(D.fx + 2);
+    this.perfectBadge = pop;
+    const scale = Math.min(244 / pop.width, 80 / pop.height);
+    pop.setScale(this.reduceMotion ? scale : scale * 0.76);
+    this.burst(x, y + 62, Math.min(150, width / 2), true);
+    if (!this.reduceMotion) this.tweens.add({ targets: pop, scale, duration: 150, ease: 'Back.easeOut' });
+    this.time.delayedCall(510, () => { if (this.perfectBadge === pop) this.hidePerfect(); });
+  }
+
+  private burst(x: number, y: number, width: number, celebration: boolean) {
+    if (this.reduceMotion) return;
+    const ring = this.add.ellipse(x, y, Math.max(36, width * 2), 30)
+      .setStrokeStyle(5, toInt(celebration ? MENU_COLOR.brass : MENU_COLOR.white), 0.86).setDepth(D.fx);
+    this.tweens.add({
+      targets: ring, scale: 1.45, alpha: 0, duration: 350,
+      ease: 'Quad.easeOut', onComplete: () => ring.destroy(),
+    });
+    for (let i = 0; i < 6; i++) {
+      const angle = i * Math.PI / 3;
+      const particle = celebration
+        ? this.add.image(x, y, 'fx_spark_01').setDisplaySize(26, 26)
+        : this.add.circle(x, y, 11, toInt(MENU_COLOR.paper), 0.76);
+      particle.setDepth(D.fx);
       this.tweens.add({
-        targets: falling,
-        x: placedLayer.cx,
-        y: targetY,
-        duration: 140,
-        ease: 'Quad.easeIn',
-        onComplete: settle,
+        targets: particle, x: x + Math.cos(angle) * (width + 38),
+        y: y + Math.sin(angle) * 63, alpha: 0, duration: 300 + 32 * i,
+        ease: 'Quad.easeOut', onComplete: () => particle.destroy(),
       });
     }
   }
 
-  private placedColor(index: number): number {
-    const palette = BURGER_PROTO.layers;
-    return palette[index % palette.length];
+  private setAthlete(pose: Pose) {
+    const id = this.athleteId;
+    const reaction = `char_${id}_face_${pose}`;
+    const useReaction = pose !== 'idle' && this.textures.exists(reaction) && ART[reaction];
+    const art = useReaction ? ART[reaction] : ART[`char_${id}_idle`];
+    if (!art) return;
+    this.athlete.setTexture(useReaction ? reaction : `char_${id}`)
+      .setOrigin(art.pivotPx[0] / art.framePx[0], art.pivotPx[1] / art.framePx[1])
+      .setDisplaySize(158, 158).setPosition(104, 1220);
   }
 
-  private spawnScrap(source: Phaser.GameObjects.Rectangle, placedLayer: StackLayer, index: number) {
-    const activeHalf = this.round.halfWidth;
-    const scrapHalf = Math.max(0, activeHalf - placedLayer.halfW);
-    if (scrapHalf < 2) return;
-    const dir = source.x >= placedLayer.cx ? 1 : -1;
-    const scrapX = placedLayer.cx + dir * (placedLayer.halfW + scrapHalf);
-    const scrap = this.add
-      .rectangle(scrapX, this.layerCenterY(index), scrapHalf * 2, this.content.layerHeight, this.placedColor(index))
-      .setDepth(D.scrap)
-      .setAlpha(0.95);
-    if (this.reduceMotion) {
-      scrap.destroy();
-      return;
+  private reactAthlete(pose: 'happy' | 'sad') {
+    this.athleteTimer?.remove();
+    this.setAthlete(pose);
+    this.athleteTimer = this.time.delayedCall(
+      pose === 'happy' ? MOTION.athlete.happyMs : MOTION.athlete.sadMs,
+      () => this.setAthlete('idle'),
+    );
+  }
+
+  private showReaction(text: string, x: number, y: number) {
+    const label = this.label(x, y, text, 62, D.fx + 2, MENU_COLOR.primaryEdge).setStroke(MENU_COLOR.paper, 10);
+    if (!this.reduceMotion) {
+      label.setScale(0.72);
+      this.tweens.add({ targets: label, scale: 1, duration: 160, ease: 'Back.easeOut' });
     }
-    this.tweens.add({
-      targets: scrap,
-      y: this.content.world.height + 120,
-      angle: dir * 60,
-      alpha: 0,
-      duration: 520,
-      ease: 'Quad.easeIn',
-      onComplete: () => scrap.destroy(),
-    });
-  }
-
-  private onPlaced(perfect: boolean, score: number, x: number, y: number) {
-    this.refreshHud();
-    this.floatScore(score, x, y, perfect);
-    if (perfect) this.flash(BURGER_TEXT.perfect, BURGER_PROTO.textDrop, x);
-
-    if (this.stack.length >= this.content.rounds.layersPerRound) {
-      this.afterDelay(this.reduceMotion ? 120 : 420, () => this.endRound());
-    } else {
-      this.phase = 'playing';
-      this.spawnActive();
-    }
-  }
-
-  private floatScore(score: number, x: number, y: number, perfect: boolean) {
-    const t = this.add
-      .text(x, y - 20, `+${this.fmt(score)}`, {
-        fontFamily: FONT,
-        fontSize: perfect ? '40px' : '32px',
-        color: perfect ? BURGER_PROTO.textDrop : PAL.text,
-      })
-      .setOrigin(0.5)
-      .setDepth(D.fx);
-    if (this.reduceMotion) {
-      this.afterDelay(400, () => t.destroy());
-      return;
-    }
-    this.tweens.add({
-      targets: t,
-      y: y - 90,
-      alpha: 0,
-      duration: 700,
-      ease: 'Quad.easeOut',
-      onComplete: () => t.destroy(),
-    });
-  }
-
-  private flash(text: string, color: string, x: number) {
-    const t = this.add
-      .text(x, SLIDER_Y + 40, text, { fontFamily: FONT, fontSize: '48px', color })
-      .setOrigin(0.5)
-      .setDepth(D.fx + 1);
-    if (this.reduceMotion) {
-      this.afterDelay(400, () => t.destroy());
-      return;
-    }
-    t.setScale(0.6);
-    this.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.easeOut' });
-    this.tweens.add({ targets: t, alpha: 0, delay: 360, duration: 260, onComplete: () => t.destroy() });
-  }
-
-  private animateFall(rect: Phaser.GameObjects.Rectangle, dir: number) {
-    if (this.reduceMotion) {
-      rect.destroy();
-      return;
-    }
-    this.tweens.add({
-      targets: rect,
-      y: this.content.world.height + 160,
-      x: rect.x + dir * 120,
-      angle: dir * 70,
-      alpha: 0,
-      duration: 560,
-      ease: 'Quad.easeIn',
-      onComplete: () => rect.destroy(),
-    });
-  }
-
-  private afterDelay(ms: number, fn: () => void) {
-    this.time.delayedCall(ms, fn);
+    this.time.delayedCall(590, () => label.destroy());
   }
 
   private endRound() {
-    this.phase = 'rounddone';
     const next = this.roundIndex + 1;
-    if (next >= this.content.rounds.count) {
-      this.showDone();
-    } else {
-      this.startRound(next);
-    }
+    if (next >= this.content.rounds.count) this.showDone();
+    else this.startRound(next);
   }
 
   private showDone() {
     this.phase = 'done';
     if (this.totalScore > this.best) {
       this.best = this.totalScore;
-      this.writeBest(this.best);
+      try { localStorage.setItem(BEST_KEY, String(this.best)); } catch { /* 세션 기록은 유지 */ }
     }
+    const { width, height } = this.content.world;
+    const x = width / 2;
     const medal = burgerMedal(this.content, this.totalScore);
-    const cx = this.content.world.width / 2;
-
-    const dim = this.add
-      .rectangle(cx, this.content.world.height / 2, this.content.world.width, this.content.world.height, toInt(MENU_COLOR.overlay), 0.78)
-      .setDepth(D.done);
-    dim.setData('ui', true);
-    this.doneObjects.push(dim);
-
-    this.doneObjects.push(this.panelText(cx, 360, BURGER_TEXT.resultTitle, 56, MENU_COLOR.white));
-    this.doneObjects.push(this.medalBadge(cx, 500, medal));
-    this.doneObjects.push(
-      this.panelText(cx, 640, `${BURGER_TEXT.score}  ${this.fmt(this.totalScore)}`, 44, PAL.text),
-    );
-    this.doneObjects.push(
-      this.panelText(cx, 710, `${BURGER_TEXT.best}  ${this.fmt(this.best)}`, 34, PAL.textDim),
-    );
-
-    this.doneButton(cx, 850, BURGER_TEXT.retry, MENU_COLOR.primary, () => {
-      this.clearDone();
-      this.scene.restart();
-    });
-    this.doneButton(cx, 980, BURGER_TEXT.hub, MENU_COLOR.secondary, () => {
-      this.clearDone();
-      this.scene.start('hub');
-    });
+    this.add.rectangle(x, height / 2, width, height, toInt(MENU_COLOR.overlay), 0.72)
+      .setDepth(D.done).setInteractive();
+    this.panel(x, 640, 628, 883, D.done + 1);
+    this.label(x, 289, COPY.resultTitle, 60, D.done + 2);
+    if (medal !== 'none') {
+      this.add.image(x, 477, `medal_${medal}`).setDisplaySize(206, 206).setDepth(D.done + 2);
+      this.label(x, 605, COPY.medal[medal], 38, D.done + 2, MENU_COLOR.secondary);
+    } else {
+      this.add.image(x, 490, 'hub_thumb_burger').setDisplaySize(202, 158).setDepth(D.done + 2);
+    }
+    this.label(x, 687, `${COPY.score} ${this.totalScore.toLocaleString('ko-KR')}`, 56, D.done + 2);
+    this.label(x, 753, `${COPY.best} ${this.best.toLocaleString('ko-KR')}`, 36, D.done + 2, MENU_COLOR.secondary);
+    this.action(x, 870, 514, 102, COPY.retry, D.done + 2, true,
+      () => this.scene.restart({ athleteId: this.athleteId }));
+    this.action(x, 992, 514, 100, COPY.hub, D.done + 2, false, () => this.scene.start('hub'));
   }
 
-  private panelText(x: number, y: number, text: string, size: number, color: string) {
-    return this.add
-      .text(x, y, text, { fontFamily: FONT, fontSize: `${size}px`, color })
-      .setOrigin(0.5)
-      .setDepth(D.done + 1);
+  private label(x: number, y: number, text: string, size: number, depth: number, color: string = MENU_COLOR.ink) {
+    return this.add.text(x, y, text, { fontFamily: FONT, fontSize: `${size}px`, color })
+      .setOrigin(0.5).setDepth(depth);
   }
 
-  private medalBadge(x: number, y: number, medal: MedalTier): Phaser.GameObjects.Graphics {
-    const g = this.add.graphics().setDepth(D.done + 1);
-    const color =
-      medal === 'gold'
-        ? PAL.medalGold
-        : medal === 'silver'
-          ? PAL.medalSilver
-          : medal === 'bronze'
-            ? PAL.medalBronze
-            : toInt(MENU_COLOR.inactive);
-    g.fillStyle(color, 1);
-    g.fillCircle(x, y, 62);
-    g.lineStyle(5, PAL.medalRim, 1);
-    g.strokeCircle(x, y, 62);
+  private panel(x: number, y: number, width: number, height: number, depth: number, primary = false) {
+    const radius = Math.min(32, height / 2);
+    const left = x - width / 2;
+    const top = y - height / 2;
+    const g = this.add.graphics().setDepth(depth);
+    g.fillStyle(toInt(MENU_COLOR.shadow), 0.25).fillRoundedRect(left, top + 5, width, height, radius);
+    g.fillStyle(toInt(primary ? MENU_COLOR.primary : MENU_COLOR.paper)).fillRoundedRect(left, top, width, height, radius);
+    g.lineStyle(3, toInt(primary ? MENU_COLOR.primaryEdge : MENU_COLOR.paperEdge))
+      .strokeRoundedRect(left, top, width, height, radius);
     return g;
   }
 
-  private doneButton(x: number, y: number, label: string, fill: string, action: () => void) {
-    const w = 420;
-    const h = 108;
-    const g = this.add.graphics().setDepth(D.done + 1);
-    g.fillStyle(toInt(fill), 1);
-    g.fillRoundedRect(x - w / 2, y - h / 2, w, h, 28);
-    g.lineStyle(3, toInt(MENU_COLOR.white), 0.6);
-    g.strokeRoundedRect(x - w / 2, y - h / 2, w, h, 28);
-    const text = this.add
-      .text(x, y, label, { fontFamily: FONT, fontSize: '40px', color: MENU_COLOR.white })
-      .setOrigin(0.5)
-      .setDepth(D.done + 2);
-    const zone = this.add
-      .zone(x, y, w, h)
-      .setDepth(D.done + 3)
-      .setInteractive({ useHandCursor: true });
-    zone.setData('ui', true);
-    zone.on('pointerup', action);
-    this.doneObjects.push(g, text, zone);
-  }
-
-  private clearDone() {
-    for (const o of this.doneObjects) o.destroy();
-    this.doneObjects = [];
+  private action(x: number, y: number, width: number, height: number, text: string, depth: number, primary: boolean, run: () => void) {
+    this.panel(x, y, width, height, depth, primary);
+    this.label(x, y, text, 35, depth + 1, primary ? MENU_COLOR.white : MENU_COLOR.primaryEdge);
+    this.add.zone(x, y, width, height).setDepth(depth + 2).setInteractive({ useHandCursor: true })
+      .on('pointerup', () => {
+        burgerFeedback.unlock();
+        burgerFeedback.fire('select');
+        run();
+      });
   }
 }

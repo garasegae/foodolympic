@@ -1,0 +1,15 @@
+{
+  "cues": {
+    "drop_place": { "freq": 228, "freqTo": 103, "dur": 0.10, "gain": 0.14, "sampleGain": 0.46 },
+    "perfect": { "freq": 784, "freqTo": 1175, "dur": 0.26, "gain": 0.15, "sampleGain": 0.56 },
+    "trim": { "freq": 930, "freqTo": 240, "dur": 0.09, "gain": 0.07, "sampleGain": 0.39 },
+    "miss_topple": { "freq": 208, "freqTo": 60, "dur": 0.30, "gain": 0.14, "sampleGain": 0.52 },
+    "round_clear": { "freq": 523, "freqTo": 1046, "dur": 0.40, "gain": 0.15, "sampleGain": 0.58 }
+  },
+  "haptics": {
+    "drop_place": 12,
+    "perfect": [14, 26, 18],
+    "miss_topple": [18, 30, 22],
+    "round_clear": [12, 34, 24]
+  }
+}

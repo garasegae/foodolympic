@@ -10,6 +10,7 @@ import { MENU_COLOR, PAL, plateColor } from './palette';
 import { medalFor, pointsToNextMedal, type MedalTier } from '../engine/medal';
 import { ART, AUDIO, AUDIO_MIX, COLOR, FONT, MOTION, TEX, WINDSOCK, originOf, plateScale, toInt } from './art';
 import { FeedbackBus, type AudioConfig } from './audio';
+import { burgerFeedback } from './burgerArt';
 import rawContent from '../content/sushi-toss.json';
 import rawChars from '../content/characters.json';
 import menu from '../content/menu.json';
@@ -38,6 +39,7 @@ export class GameScene extends Phaser.Scene {
   private content!: Content;
   private chars!: CharactersConfig;
   private selected?: Character;
+  private selectionEvent: 'sushi' | 'burger' = 'sushi';
   private featuredId?: string;
   private mods: CharacterMods = NEUTRAL_MODS;
   private selectObjects: Phaser.GameObjects.GameObject[] = [];
@@ -125,21 +127,33 @@ export class GameScene extends Phaser.Scene {
 
   constructor() { super('game'); }
 
-  init() {
+  init(data: { event?: 'burger' } = {}) {
+    this.selectionEvent = data.event ?? 'sushi';
     this.content = validateContent(rawContent);
     this.chars = validateCharacters(rawChars);
     this.best = this.readBest();
     this.seed = (Date.now() & 0xffffffff) >>> 0; // 세션 시드(렌더 입력 — 엔진 밖)
-    this.fb = new FeedbackBus(this.content.audio as AudioConfig | undefined, AUDIO, AUDIO_MIX);
+    this.fb = this.selectionEvent === 'burger' ? burgerFeedback
+      : new FeedbackBus(this.content.audio as AudioConfig | undefined, AUDIO, AUDIO_MIX);
+    this.fb.refreshPreferences();
+    this.athleteImg = undefined;
+    this.crowdSides = [];
+    this.crowdReturnTimer = undefined;
+    this.selectObjects = [];
   }
 
   preload() {
-    this.load.image('bg', TEX.bg);
+    const selectionKeys = ['bg_clean', 'icon_sound_on', 'icon_sound_off', 'icon_haptic_on', 'icon_haptic_off'];
+    for (const c of this.chars.roster) selectionKeys.push(`char_${c.id}`);
+    for (const key of selectionKeys) {
+      if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
+    }
+    if (this.selectionEvent === 'burger') return;
+    if (!this.textures.exists('bg')) this.load.image('bg', TEX.bg);
     this.load.image('launcher', TEX.launcher);
-    this.load.image('sushi', TEX.sushi);
+    if (!this.textures.exists('sushi')) this.load.image('sushi', TEX.sushi);
     this.load.image('panel', TEX.panel);
     for (const c of this.chars.roster) {
-      this.load.image(`char_${c.id}`, TEX[`char_${c.id}`]);
       // 던지기 포즈(조준/발사) — 보유한 선수만(현재 김밥 샘플). 없으면 idle 유지.
       for (const pose of ['aim', 'release']) {
         const key = `char_${c.id}_${pose}`;
@@ -149,16 +163,15 @@ export class GameScene extends Phaser.Scene {
     // ---- FOOD-A002 전체본 PNG(보유분만 로드) ----
     const a2keys: string[] = [
       'medal_gold', 'medal_silver', 'medal_bronze',
-      'obstacle_01', 'obstacle_02', 'bg_clean',
+      'obstacle_01', 'obstacle_02',
       'crowd_left_idle', 'crowd_left_cheer', 'crowd_left_boo',
       'crowd_right_idle', 'crowd_right_cheer', 'crowd_right_boo',
       'fx_perfect', 'fx_spark_01', 'fx_spark_02', 'fx_spark_03',
-      'icon_sound_on', 'icon_sound_off', 'icon_haptic_on', 'icon_haptic_off',
     ];
     for (const c of this.chars.roster) {
       for (const f of ['focus', 'happy', 'sad']) a2keys.push(`char_${c.id}_face_${f}`);
     }
-    for (const k of a2keys) { if (TEX[k]) this.load.image(k, TEX[k]); }
+    for (const k of a2keys) { if (TEX[k] && !this.textures.exists(k)) this.load.image(k, TEX[k]); }
     for (const m of [1, 2, 3]) {
       const a = ART[`plate_x${m}`];
       this.load.image(`plate_x${m}`, TEX[`plate_x${m}`]);
@@ -169,6 +182,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
+    if (this.selectionEvent === 'burger') {
+      const { width, height } = this.content.world;
+      this.add.image(width / 2, height / 2, 'bg_clean').setDisplaySize(width, height);
+      this.showCharacterSelect();
+      return;
+    }
     this.buildBackground();
 
     this.gfxShadow = this.add.graphics().setDepth(D.shadow);
@@ -326,11 +345,14 @@ export class GameScene extends Phaser.Scene {
   // ---- 캐릭터 선택 ----
   private showCharacterSelect() {
     this.phase = 'select';
-    this.setBackdropDim(false);
-    this.clearOnboard();
-    this.sushiImg.setVisible(false);
-    this.athleteImg?.setVisible(false);
-    this.setPlayVisuals(false);
+    const burger = this.selectionEvent === 'burger';
+    if (!burger) {
+      this.setBackdropDim(false);
+      this.clearOnboard();
+      this.sushiImg.setVisible(false);
+      this.athleteImg?.setVisible(false);
+      this.setPlayVisuals(false);
+    }
 
     for (const object of this.selectObjects) object.destroy();
     this.selectObjects = [];
@@ -346,7 +368,7 @@ export class GameScene extends Phaser.Scene {
     this.addToggleChip(500, 95, copy.haptics, 'icon_haptic', () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics(), items, D.hudPanel + 1);
     this.addToggleChip(630, 95, copy.sound, 'icon_sound', () => this.fb.isSoundOn(), () => this.fb.toggleSound(), items, D.hudPanel + 1);
 
-    const modes: Mode[] = ['normal', 'daily'];
+    const modes: Mode[] = burger ? [] : ['normal', 'daily'];
     modes.forEach((mode, index) => {
       this.addMenuAction(items, 194 + index * 332, 229, 324, 110, copy[mode], () => {
         if (mode === this.mode) return;
@@ -356,7 +378,11 @@ export class GameScene extends Phaser.Scene {
       }, D.hudPanel, this.mode === mode);
     });
 
-    items.push(this.menuPlate(center, 565, 656, 534, D.hudPanel));
+    if (burger) {
+      items.push(this.menuPlate(center, 229, 656, 104, D.hudPanel));
+      items.push(this.menuText(center, 229, menu.burger.title, 40));
+    }
+    items.push(this.menuPlate(center, burger ? 528 : 565, 656, burger ? 460 : 534, D.hudPanel));
     const podium = this.add.graphics().setDepth(D.hudPanel + 1);
     podium.fillStyle(toInt(MENU_COLOR.courtTint));
     podium.fillEllipse(center, 472, 382, 305);
@@ -370,10 +396,10 @@ export class GameScene extends Phaser.Scene {
     items.push(this.menuText(center, 643, featured.name, 55));
     const traits: Record<string, string> = copy.traits;
     const description = traits[featured.id] ?? featured.kind;
-    items.push(this.menuText(center, 700, description, 30, D.hud, MENU_COLOR.secondary));
+    if (!burger) items.push(this.menuText(center, 700, description, 30, D.hud, MENU_COLOR.secondary));
 
     const stats = [featured.stats.power, featured.stats.precision, featured.stats.stability];
-    stats.forEach((value, index) => {
+    if (!burger) stats.forEach((value, index) => {
       const x = 158 + index * 202;
       const color = [COLOR.power, COLOR.precision, COLOR.stability][index];
       const track = this.add.graphics().setDepth(D.hud);
@@ -404,8 +430,8 @@ export class GameScene extends Phaser.Scene {
     this.addMenuAction(items, center, 1125, 656, 116, copy.start, () => this.pickCharacter(featured), D.hudPanel, true);
     // 종목 선택 허브로 복귀(좌하단). 기존 요소와 x축 겹치지 않음.
     items.push(this.menuText(130, 1228, `‹ ${menu.hub.title}`, 30, D.hud, MENU_COLOR.secondary));
-    items.push(this.menuZone(130, 1228, 220, 90, D.hud, () => this.scene.start('hub')));
-    if (this.mode === 'daily') {
+    items.push(this.menuZone(130, 1228, 220, burger ? 100 : 90, D.hud, () => this.scene.start('hub')));
+    if (!burger && this.mode === 'daily') {
       const best = this.readDailyBest(this.todayKey());
       items.push(this.menuText(center, 1228, `${menu.result.dailyBest}  ${this.formatScore(best)}`, 31));
     }
@@ -490,8 +516,12 @@ export class GameScene extends Phaser.Scene {
   private pickCharacter(c: Character) {
     this.fb.unlock();
     this.fb.fire('select');
-    this.selected = c;
     this.featuredId = c.id;
+    if (this.selectionEvent === 'burger') {
+      this.scene.start('burger', { athleteId: c.id });
+      return;
+    }
+    this.selected = c;
     // 시드: 오늘의 도전=날짜 고정, 일반=매판 랜덤(렌더 입력 — 엔진 밖).
     if (this.mode === 'daily') {
       this.dateKey = this.todayKey();

@@ -163,6 +163,11 @@ export class FeedbackBus {
   }
 
   // ---- 설정(서버 0, localStorage) ----
+  refreshPreferences(): void {
+    this.soundOn = readPref(SOUND_KEY);
+    this.hapticsOn = readPref(HAPTICS_KEY);
+  }
+
   isSoundOn(): boolean { return this.soundOn; }
   isHapticsOn(): boolean { return this.hapticsOn; }
 
