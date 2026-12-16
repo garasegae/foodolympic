@@ -29,5 +29,25 @@
       "slice_round_clear": {"freq": 520, "freqTo": 1046, "dur": 0.36, "gain": 0.10, "sampleGain": 0.52}
     },
     "haptics": {"slice_clean": [12, 23, 15], "slice_ok": 12, "slice_botch": [22, 36, 18], "slice_round_clear": [12, 30, 24]}
+  },
+  "catch": {
+    "cues": {
+      "catch_good": {"freq": 390, "freqTo": 256, "dur": 0.14, "gain": 0.10, "sampleGain": 0.48},
+      "catch_perfect": {"freq": 740, "freqTo": 1175, "dur": 0.22, "gain": 0.10, "sampleGain": 0.56},
+      "catch_miss": {"freq": 485, "freqTo": 208, "dur": 0.17, "gain": 0.065, "sampleGain": 0.36},
+      "catch_bomb": {"freq": 175, "freqTo": 78, "dur": 0.25, "gain": 0.12, "sampleGain": 0.50},
+      "catch_round_clear": {"freq": 520, "freqTo": 1046, "dur": 0.31, "gain": 0.10, "sampleGain": 0.52}
+    },
+    "haptics": {"catch_good": 10, "catch_perfect": [12, 24, 16], "catch_bomb": [27, 20, 17], "catch_round_clear": [12, 28, 20]}
+  },
+  "serve": {
+    "cues": {
+      "serve_tap": {"freq": 520, "freqTo": 685, "dur": 0.08, "gain": 0.08, "sampleGain": 0.43},
+      "serve_complete": {"freq": 554, "freqTo": 831, "dur": 0.25, "gain": 0.10, "sampleGain": 0.51},
+      "serve_perfect": {"freq": 698, "freqTo": 1245, "dur": 0.28, "gain": 0.11, "sampleGain": 0.55},
+      "serve_mistake": {"freq": 245, "freqTo": 168, "dur": 0.16, "gain": 0.08, "sampleGain": 0.44},
+      "serve_timeout": {"freq": 440, "freqTo": 260, "dur": 0.23, "gain": 0.085, "sampleGain": 0.43}
+    },
+    "haptics": {"serve_tap": 8, "serve_complete": 17, "serve_perfect": [12, 24, 16], "serve_mistake": 15, "serve_timeout": [16, 26, 16]}
   }
 }

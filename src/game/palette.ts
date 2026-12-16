@@ -44,27 +44,17 @@ export const SLICE_FEEDBACK = {
   failureTint: 0xff8270,
 } as const;
 
-// 받기(Catch) 프로토 토큰. 확정 아트가 나오면 교체.
 export const CATCH_FEEDBACK = {
   perfect: '#8a5507',
   good: '#176a51',
   bad: '#a43c2e',
-  basket: 0xe6b264, // 바구니/접시 몸통
-  basketRim: 0xfff9e7,
-  goodItem: 0x6fcf97, // 좋은 재료(프로토 원형)
-  goodItemRim: 0x3f8a5e,
-  badItem: 0xeb5757, // 폭탄/상한 재료
-  badItemRim: 0x8a2f2f,
   failureTint: 0xff8270,
 } as const;
 
-// 서빙(Serve) 프로토 토큰. 재료 칩은 인덱스별 색(확정 아트 전 임시).
 export const SERVE_FEEDBACK = {
   perfect: '#8a5507',
   good: '#176a51',
   mistake: '#a43c2e',
-  failureTint: 0xff8270,
-  chips: [0xf2994a, 0xf2c94c, 0x6fcf97, 0xeb5757, 0x9b7bd4, 0x56ccf2, 0xbb6b3a, 0xf2a3c7] as number[],
 } as const;
 
 export const MENU_COLOR = {

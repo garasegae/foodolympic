@@ -2,6 +2,8 @@ import type Phaser from 'phaser';
 import pour from '../../art/_inbox/FOOD-C001/assets.json';
 import rhythm from '../../art/_inbox/FOOD-D001/assets.json';
 import slice from '../../art/_inbox/FOOD-E001/assets.json';
+import catchDrop from '../../art/_inbox/FOOD-F001/assets.json';
+import serve from '../../art/_inbox/FOOD-G001/assets.json';
 import feedback from '../content/festival-event-audio.json';
 import { AUDIO_MIX } from './art';
 import { FeedbackBus } from './audio';
@@ -9,14 +11,19 @@ import { COMBO_MIX } from './juice';
 
 const MIX = { ...AUDIO_MIX, ...COMBO_MIX };
 
-const items = { ...pour.items, ...rhythm.items, ...slice.items };
+const items = { ...pour.items, ...rhythm.items, ...slice.items, ...catchDrop.items, ...serve.items };
+const batches = { C001: pour, D001: rhythm, E001: slice, F001: catchDrop, G001: serve };
+const batchByKey = Object.fromEntries(Object.entries(batches).flatMap(
+  ([batch, manifest]) => Object.keys(manifest.items).map((key) => [key, batch]),
+));
 export const pourArt = pour.geometry;
 export const rhythmArt = rhythm.geometry;
 export const sliceArt = slice.geometry;
-const artUrls = import.meta.glob<string>('../../art/_inbox/FOOD-{C001,D001,E001}/assets/*.png', {
+export const catchArt = catchDrop.geometry;
+const artUrls = import.meta.glob<string>('../../art/_inbox/FOOD-{C001,D001,E001,F001,G001}/assets/*.png', {
   eager: true, import: 'default', query: '?url',
 });
-const sampleUrls = import.meta.glob<string>('../../art/_inbox/FOOD-{C001,D001,E001}/sfx/*.{ogg,mp3}', {
+const sampleUrls = import.meta.glob<string>('../../art/_inbox/FOOD-{C001,D001,E001,F001,G001}/sfx/*.{ogg,mp3}', {
   eager: true, import: 'default', query: '?url',
 });
 
@@ -24,8 +31,7 @@ export function loadFestivalArt(scene: Phaser.Scene, keys: readonly string[]) {
   for (const key of keys) {
     if (scene.textures.exists(key)) continue;
     const entry = items[key as keyof typeof items];
-    const batch = key in pour.items ? 'C001' : key in rhythm.items ? 'D001' : 'E001';
-    scene.load.image(key, artUrls[`../../art/_inbox/FOOD-${batch}/${entry.file}`]);
+    scene.load.image(key, artUrls[`../../art/_inbox/FOOD-${batchByKey[key]}/${entry.file}`]);
   }
 }
 
@@ -49,6 +55,12 @@ export const rhythmFeedback = new FeedbackBus(feedback.rhythm, Object.fromEntrie
 ), MIX);
 export const sliceFeedback = new FeedbackBus(feedback.slice, Object.fromEntries(
   Object.keys(feedback.slice.cues).map((cue) => [cue, samples('E001', cue)]),
+), MIX);
+export const catchFeedback = new FeedbackBus(feedback.catch, Object.fromEntries(
+  Object.keys(feedback.catch.cues).map((cue) => [cue, samples('F001', cue)]),
+), MIX);
+export const serveFeedback = new FeedbackBus(feedback.serve, Object.fromEntries(
+  Object.keys(feedback.serve.cues).map((cue) => [cue, samples('G001', cue)]),
 ), MIX);
 
 export function applyFestivalPivot(image: Phaser.GameObjects.Image, key: keyof typeof items) {

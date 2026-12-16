@@ -1,0 +1,22 @@
+{
+  "assets/catch_basket.png": "230a57b6d6f0f2f5235662afe5ea424edae67b0996a311ed36db541fa2e37181",
+  "assets/catch_fx_catch.png": "b352b51b03e0769fdb17862ea68910ed12a834aa222b477a340f43a9c39846d3",
+  "assets/catch_hazard.png": "00ba20dd4e913618cfde5211a65c7d0677d6def085edef2872d4a468b0531c21",
+  "assets/catch_item_apple.png": "ed6d972f2e07f607316142cc5a2910d93607cd23d9304d88a71f093da8534e5b",
+  "assets/catch_item_blueberry.png": "5a0ebc0a903256ca36b679212ebb91612615c564cf1b582592bcfa9197237ee5",
+  "assets/catch_item_bun.png": "1f05c71732631fbacf2f32fb6a88f7736c60931a9484e26669bf20ea1178f6bb",
+  "assets/catch_item_corn.png": "478005bb50564777efb9177bd174d5310254f33c218f577129704589835f475d",
+  "assets/catch_item_egg.png": "4d4ef8e51a1ffc2e337a07c5db31e83d76140c122878a2dfa5947f59afa1d211",
+  "assets/hub_thumb_catch.png": "049b06ceff47258986234c3aafac4583371aa24d9f4318b39b481d9a84c4d1f1",
+  "assets.json": "8e280319819a77e8a0c3d5dbb5b7b7aa6316acfd08f2375ee7556b3d9d48c782",
+  "sfx/catch_bomb.mp3": "5532bcf218baec06211407b3761910ceefb2e5cde2d732ccecfe88d978a731df",
+  "sfx/catch_bomb.ogg": "a5d6505fdbad5995b7eb04f9b8c8c97edaca01b0075dc39731b6b9ec5a761d35",
+  "sfx/catch_good.mp3": "cd398608ef962deee5fa3eb8f12f2677ba19e01c642fee6a9984c45a906bce80",
+  "sfx/catch_good.ogg": "be0e92756a90de991e139731145b73095e3396eaac1df9bef80004d43e36153f",
+  "sfx/catch_miss.mp3": "6b7b9aa3f7948e28af16b45e51709033906755da241c413e91c475ad25320289",
+  "sfx/catch_miss.ogg": "e8eaa8f2d163aab7c28b57a1607fecbcd274384a8517bb6f71ba7b72db8e9d10",
+  "sfx/catch_perfect.mp3": "ce4b124f551f17061251e4b6a7104c9f33d69ad380ddcda967c03bfea27ef020",
+  "sfx/catch_perfect.ogg": "a5509e8ec7631e19e2e72fb6e3623eed281708b7cf4ef7b6272a8c04ee9b4d28",
+  "sfx/catch_round_clear.mp3": "21e6b2935857606d497d6b8b41209492afc0eee0ad8b5664ed8d834adf87501d",
+  "sfx/catch_round_clear.ogg": "17cb5486fd448b73e99e1cad15b0bfb5185791e5ea4b2370984b36c010daf66e"
+}

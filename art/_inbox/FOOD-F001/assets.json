@@ -1,0 +1,114 @@
+{
+  "items": {
+    "catch_item_apple": {
+      "file": "assets/catch_item_apple.png",
+      "framePx": [
+        160,
+        160
+      ],
+      "pivotPx": [
+        80,
+        80
+      ]
+    },
+    "catch_item_corn": {
+      "file": "assets/catch_item_corn.png",
+      "framePx": [
+        160,
+        160
+      ],
+      "pivotPx": [
+        80,
+        80
+      ]
+    },
+    "catch_item_blueberry": {
+      "file": "assets/catch_item_blueberry.png",
+      "framePx": [
+        160,
+        160
+      ],
+      "pivotPx": [
+        80,
+        80
+      ]
+    },
+    "catch_item_bun": {
+      "file": "assets/catch_item_bun.png",
+      "framePx": [
+        160,
+        160
+      ],
+      "pivotPx": [
+        80,
+        80
+      ]
+    },
+    "catch_item_egg": {
+      "file": "assets/catch_item_egg.png",
+      "framePx": [
+        160,
+        160
+      ],
+      "pivotPx": [
+        80,
+        80
+      ]
+    },
+    "catch_hazard": {
+      "file": "assets/catch_hazard.png",
+      "framePx": [
+        160,
+        160
+      ],
+      "pivotPx": [
+        80,
+        80
+      ]
+    },
+    "catch_basket": {
+      "file": "assets/catch_basket.png",
+      "framePx": [
+        342,
+        199
+      ],
+      "pivotPx": [
+        174,
+        57
+      ]
+    },
+    "hub_thumb_catch": {
+      "file": "assets/hub_thumb_catch.png",
+      "framePx": [
+        300,
+        300
+      ],
+      "pivotPx": [
+        150,
+        150
+      ]
+    },
+    "catch_fx_catch": {
+      "file": "assets/catch_fx_catch.png",
+      "framePx": [
+        160,
+        160
+      ],
+      "pivotPx": [
+        80,
+        80
+      ]
+    }
+  },
+  "geometry": {
+    "ingredients": [
+      "catch_item_apple",
+      "catch_item_corn",
+      "catch_item_blueberry",
+      "catch_item_bun",
+      "catch_item_egg"
+    ],
+    "basketMouthWidthPx": 305,
+    "basketHeightWorld": 116
+  }
+}
