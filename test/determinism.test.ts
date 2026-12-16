@@ -100,58 +100,6 @@ describe('난이도 요소 효과', () => {
   });
 });
 
-describe('조준 느낌 — 세기=점수대, 각도=미세조정 (D-022 회귀)', () => {
-  // r0: 정적(바람0). 똑바로 당긴 길이(세기)만 바꿔 점수대를 본다.
-  const tierUp = (len: number) => {
-    const { velocity } = aimToVelocity(content, { x: 0, y: len }); // 아래로 당김 → 위로 발사
-    const l = simulateThrow(content, r0, velocity, 0).landing;
-    return l.kind === 'hit' ? (l.multiplier ?? 0) : 0;
-  };
-
-  it('horizontalScale 가로 민감도 knob이 있고 1보다 작다', () => {
-    expect(content.aim.horizontalScale).toBeLessThan(1);
-    expect(content.aim.horizontalScale).toBeGreaterThan(0);
-  });
-
-  it('똑바로 세게 던지면 중앙 코리더에서 반드시 잡힌다 (옛 빈틈 MISS 재발 방지)', () => {
-    const { velocity } = aimToVelocity(content, { x: 0, y: content.aim.maxDrag });
-    const res = simulateThrow(content, r0, velocity, 0);
-    expect(res.landing.kind).toBe('hit');
-  });
-
-  it('세기가 오르면 점수대는 단조 증가 (중간 하락·MISS 없음), ×1·×2·×3 모두 도달', () => {
-    const tiers: number[] = [];
-    let prev = -1;
-    for (let len = 165; len <= content.aim.maxDrag; len += 10) {
-      const t = tierUp(len);
-      expect(t).toBeGreaterThanOrEqual(prev); // 중간 하락·MISS 없음
-      tiers.push(t);
-      prev = t;
-    }
-    expect(Math.min(...tiers)).toBe(1); // 약하면 ×1
-    expect(Math.max(...tiers)).toBe(3); // 세면 ×3
-    expect(tiers).toContain(2);         // 중간 ×2 구간 존재
-  });
-
-  it('고파워에서 각도가 조금 틀려도 같은 점수대 — 중앙 밴드에 MISS 절벽이 없다', () => {
-    const len = 250;
-    for (const ax of [-15, 0, 15]) {
-      const ay = Math.sqrt(len * len - ax * ax);
-      const { velocity } = aimToVelocity(content, { x: ax, y: ay });
-      expect(simulateThrow(content, r0, velocity, 0).landing.kind).toBe('hit');
-    }
-  });
-
-  it('knob은 가로만 누른다 — 세로(도달 높이=점수대)는 그대로', () => {
-    const hs1 = validateContent({ ...rawContent, aim: { ...rawContent.aim, horizontalScale: 1 } });
-    const drag = { x: 60, y: 200 };
-    const a = aimToVelocity(content, drag).velocity; // hs<1
-    const b = aimToVelocity(hs1, drag).velocity;     // hs=1
-    expect(Math.abs(a.x)).toBeLessThan(Math.abs(b.x)); // 가로는 눌림
-    expect(a.y).toBeCloseTo(b.y);                      // 세로는 동일
-  });
-});
-
 describe('캐릭터 스탯', () => {
   it('JSON 스키마 통과 + 스탯 수평(합 일정)', () => {
     expect(() => validateCharacters(rawChars)).not.toThrow();

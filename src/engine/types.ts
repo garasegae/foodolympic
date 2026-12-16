@@ -18,9 +18,6 @@ export const ContentSchema = z.object({
     maxDrag: z.number().positive(),
     powerScale: z.number().positive(),
     maxSpeed: z.number().positive(),
-    // 가로(각도) 입력 민감도. 1=기존, <1이면 던지기가 수직 파워 위주가 되어
-    // 같은 세기면 각도가 조금 틀려도 같은 점수대(접시 높이)로 간다. 수직은 영향 없음.
-    horizontalScale: z.number().positive().default(1),
   }),
   sim: z.object({
     dt: z.number().positive(),
@@ -51,6 +48,12 @@ export const ContentSchema = z.object({
     }).optional(),
     // 착지 시 초밥을 '접시폭 × 이 비율'에 맞게 줄여 접시에 담기게(작게만, 키우지 않음).
     landedFitRatio: z.number().positive().optional(),
+    // 조준 예고선(렌더 전용·엔진 불변). 전체 궤적/착지 마커를 그리지 않고
+    // '무풍' 궤적의 앞부분만 그린다 → 바람은 플레이어가 직접 리드, 착지는 비노출(난이도↑).
+    aimPreview: z.object({
+      frac: z.number().positive().max(1).default(0.55),   // 전체 궤적길이의 이 비율까지만(세기↑=길이↑ 자동)
+      stepEvery: z.number().int().positive().default(3),  // 샘플 간격(점 밀도)
+    }).optional(),
     // 바람 세기 표시: |wind| 구간별 라벨. 윈드삭(FOOD-A003) 세기 그림 선택에도 사용.
     windDisplay: z.object({
       // 깃대 밑동 월드 좌표 [x,y](배치 SSOT). 없으면 에셋 기본 앵커 사용. 라벨 칩은 이 기준 상대 배치.

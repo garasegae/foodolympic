@@ -952,33 +952,37 @@ export class GameScene extends Phaser.Scene {
     const g = this.gfxAim;
     g.clear();
     if (velocity.x === 0 && velocity.y === 0) return;
-    const res = simulateThrow(this.content, this.round, velocity, t0, this.mods);
-    // 궤적선: 착지까지 전체를 '살짝 투명한 선'으로(점선 아님). 어두운 외곽선 + 밝은 코어 2겹(고대비).
-    // 약한 파워는 코어를 코랄로 경고.
+    // 예고선은 '무풍' 궤적으로 계산한다 → 바람이 불어도 선이 휘지 않는다.
+    // 바람 보정은 플레이어 몫: 바람자루를 보고 직접 리드각을 준다(난이도 유지).
+    const previewRound = this.round.wind === 0 ? this.round : { ...this.round, wind: 0 };
+    const res = simulateThrow(this.content, previewRound, velocity, t0, this.mods);
+    const pts = res.points;
+    if (pts.length < 2) return;
+    // 착지까지 전부 그리지 않고 '앞부분만' — 궤적 누적길이의 frac까지(세게 당길수록 전체가 길어
+    // 예고선도 자동으로 더 위로 뻗는다 = 강도=도달높이 체감). 착지점은 비노출 → 좀 더 어렵게.
+    const cfg = this.content.render?.aimPreview;
+    const frac = cfg?.frac ?? 0.55;
+    const stepEvery = cfg?.stepEvery ?? 3;
+    let total = 0;
+    for (let i = stepEvery; i < pts.length; i += stepEvery) {
+      total += Math.hypot(pts[i].x - pts[i - stepEvery].x, pts[i].y - pts[i - stepEvery].y);
+    }
+    const cap = total * frac;
+    // 어두운 외곽선 + 밝은 코어 2겹(고대비). 약한 파워는 코어를 코랄로 경고. 끝으로 갈수록 옅고 작게(혜성 꼬리).
     const outline = toInt(COLOR.outline);
     const core = power01 > 0.2 ? toInt(COLOR.cream) : toInt(COLOR.coral);
-    const pts = res.points;
-    if (pts.length >= 2) {
-      const stroke = (w: number, col: number, alpha: number) => {
-        g.lineStyle(w, col, alpha);
-        g.beginPath();
-        g.moveTo(pts[0].x, pts[0].y);
-        for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
-        g.strokePath();
-      };
-      stroke(9, outline, 0.3);  // 외곽(어두움, 반투명)
-      stroke(4.5, core, 0.62);  // 코어(밝음, 반투명)
+    let acc = 0;
+    for (let i = stepEvery; i < pts.length; i += stepEvery) {
+      acc += Math.hypot(pts[i].x - pts[i - stepEvery].x, pts[i].y - pts[i - stepEvery].y);
+      if (acc > cap) break;
+      const f = cap > 0 ? acc / cap : 0;           // 0(발사대) → 1(예고선 끝)
+      const a = 0.9 * (1 - f * 0.72);              // 끝으로 갈수록 옅게
+      const r = 6.2 * (1 - f * 0.48);              // 끝으로 갈수록 작게
+      g.fillStyle(outline, Math.min(1, a + 0.12));
+      g.fillCircle(pts[i].x, pts[i].y, r + 2.4);
+      g.fillStyle(core, a);
+      g.fillCircle(pts[i].x, pts[i].y, r);
     }
-    // 예측 착지 마커: 명중=옥색 / 퍼펙트=노랑 / 빗나감=코랄. 크림 링으로 배경과 분리.
-    const lp = res.landing.point;
-    const hit = res.landing.kind === 'hit';
-    const mkCol = hit ? (res.landing.perfect ? toInt(COLOR.yellow) : toInt(COLOR.jade)) : toInt(COLOR.coral);
-    g.lineStyle(5, toInt(COLOR.cream), 0.95);
-    g.strokeCircle(lp.x, lp.y, 17);
-    g.lineStyle(3, mkCol, 1);
-    g.strokeCircle(lp.x, lp.y, 17);
-    g.fillStyle(mkCol, 0.9);
-    g.fillCircle(lp.x, lp.y, 5);
   }
 
   private commitThrow(velocity: Vec2) {

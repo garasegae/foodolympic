@@ -5,7 +5,7 @@ import { NEUTRAL_MODS, type CharacterMods } from './characters';
 // 드래그 벡터(초밥 → 포인터, 아래로 당김)를 발사 속도로 변환.
 // 반대 방향으로 날아간다. 순수 함수 — 입력 같으면 출력 같다. mods.speed = 캐릭터 파워.
 export function aimToVelocity(content: Content, drag: Vec2, mods: CharacterMods = NEUTRAL_MODS): { velocity: Vec2; power01: number } {
-  const { minDrag, maxDrag, powerScale, maxSpeed, horizontalScale } = content.aim;
+  const { minDrag, maxDrag, powerScale, maxSpeed } = content.aim;
   const len = Math.hypot(drag.x, drag.y);
   if (len < minDrag) return { velocity: { x: 0, y: 0 }, power01: 0 };
   const clamped = Math.min(len, maxDrag);
@@ -14,9 +14,8 @@ export function aimToVelocity(content: Content, drag: Vec2, mods: CharacterMods 
   let speed = clamped * powerScale * mods.speed;
   if (speed > maxSpeed) speed = maxSpeed;
   const power01 = (clamped - minDrag) / (maxDrag - minDrag);
-  // 당긴 반대 방향으로 발사. 가로 성분은 horizontalScale로 눌러 수직 파워 위주로 만든다
-  // (세기=점수대, 각도=미세조정). 세로 성분은 그대로라 도달 높이(점수대)는 세기만 지배한다.
-  return { velocity: { x: -nx * speed * horizontalScale, y: -ny * speed }, power01 };
+  // 당긴 반대 방향으로 발사
+  return { velocity: { x: -nx * speed, y: -ny * speed }, power01 };
 }
 
 function scoreFor(content: Content, plate: PlateRuntime, plateCx: number, landX: number, perfectMult: number): { perfect: boolean; score: number } {

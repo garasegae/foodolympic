@@ -12,8 +12,7 @@
     "minDrag": 24,
     "maxDrag": 260,
     "powerScale": 9.0,
-    "maxSpeed": 2600,
-    "horizontalScale": 0.35
+    "maxSpeed": 2600
   },
   "sim": {
     "dt": 0.008333333,
@@ -42,6 +41,10 @@
       "farScale": 0.5
     },
     "landedFitRatio": 0.72,
+    "aimPreview": {
+      "frac": 0.55,
+      "stepEvery": 3
+    },
     "windDisplay": {
       "anchor": [
         608,
@@ -182,23 +185,23 @@
     "layout": [
       {
         "id": "p1",
-        "cx": 330,
+        "cx": 230,
         "cy": 760,
-        "halfWidth": 140,
+        "halfWidth": 96,
         "multiplier": 1
       },
       {
         "id": "p2",
-        "cx": 430,
+        "cx": 470,
         "cy": 560,
-        "halfWidth": 110,
+        "halfWidth": 66,
         "multiplier": 2
       },
       {
         "id": "p3",
-        "cx": 360,
+        "cx": 300,
         "cy": 360,
-        "halfWidth": 90,
+        "halfWidth": 44,
         "multiplier": 3
       }
     ]
