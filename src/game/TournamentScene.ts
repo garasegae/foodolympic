@@ -21,6 +21,13 @@ const EVENT_THUMB: Record<string, string> = {
   pour: 'hub_thumb_pour',
   rhythm: 'hub_thumb_rhythm',
   slice: 'hub_thumb_slice',
+  catch: 'hub_thumb_catch',
+  serve: 'hub_thumb_serve',
+};
+// 썸네일 원화가 아직 없는 종목(받기·서빙 프로토)은 컬러 도트로 폴백.
+const EVENT_DOT: Record<string, number> = {
+  catch: 0x6fcf97,
+  serve: 0xf2994a,
 };
 // 대회 로비: 선수 1회 선택 + 종목 순서 안내 + 대회 시작.
 export class TournamentScene extends Phaser.Scene {
@@ -80,7 +87,7 @@ export class TournamentScene extends Phaser.Scene {
     // 종목 순서
     this.text(x, 792, T.eventsLabel, 28, MENU_COLOR.secondary);
     const order = TOURNEY.order;
-    const span = 128;
+    const span = Math.min(128, 600 / Math.max(1, order.length - 1));
     const startX = x - (order.length - 1) * span / 2;
     order.forEach((ev, i) => {
       const ex = startX + i * span;
@@ -90,6 +97,8 @@ export class TournamentScene extends Phaser.Scene {
       if (this.textures.exists(thumb)) {
         const img = this.add.image(ex, 866, thumb).setDepth(6);
         img.setScale(Math.min(74 / img.width, 74 / img.height));
+      } else if (EVENT_DOT[ev] !== undefined) {
+        this.add.circle(ex, 866, 30, EVENT_DOT[ev]).setStrokeStyle(3, toInt(MENU_COLOR.white)).setDepth(6);
       }
       if (i < order.length - 1) {
         this.text(ex + span / 2, 866, '›', 34, MENU_COLOR.secondary);

@@ -9,13 +9,16 @@ import menu from '../content/menu.json';
 
 const HUB = menu.hub;
 
+// 초밥(sushi)은 던지기 손맛이 끝내 안 맞아 로스터에서 제외(D-025) — 코드/엔진은 보관, 허브·대회에서만 뺌.
+// 대체: 재료 받기(catch) · 주문 조립(serve).
 const EVENTS = [
   { texture: 'medal_gold', name: HUB.tourneyName, desc: HUB.tourneyDesc, color: MENU_COLOR.brass, target: 'tournament', data: {} },
-  { texture: 'sushi', name: HUB.sushiName, desc: HUB.sushiDesc, color: MENU_COLOR.courtTint, target: 'game', data: {} },
   { texture: 'hub_thumb_burger', name: HUB.burgerName, desc: HUB.burgerDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'burger' } },
   { texture: 'hub_thumb_pour', name: HUB.pourName, desc: HUB.pourDesc, color: MENU_COLOR.courtTint, target: 'game', data: { event: 'pour' } },
   { texture: 'hub_thumb_rhythm', name: HUB.rhythmName, desc: HUB.rhythmDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'rhythm' } },
   { texture: 'hub_thumb_slice', name: HUB.sliceName, desc: HUB.sliceDesc, color: MENU_COLOR.courtTint, target: 'game', data: { event: 'slice' } },
+  { texture: 'hub_thumb_catch', name: HUB.catchName, desc: HUB.catchDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'catch' } },
+  { texture: 'hub_thumb_serve', name: HUB.serveName, desc: HUB.serveDesc, color: MENU_COLOR.courtTint, target: 'game', data: { event: 'serve' } },
 ] as const;
 
 export class EventHubScene extends Phaser.Scene {
@@ -25,7 +28,6 @@ export class EventHubScene extends Phaser.Scene {
 
   preload() {
     if (!this.textures.exists('bg')) this.load.image('bg', TEX.bg);
-    if (!this.textures.exists('sushi')) this.load.image('sushi', TEX.sushi);
     if (!this.textures.exists('hub_thumb_burger')) this.load.image('hub_thumb_burger', burgerTexture('hub_thumb_burger'));
     loadFestivalArt(this, ['hub_thumb_pour', 'hub_thumb_rhythm', 'hub_thumb_slice']);
     if (!this.textures.exists('medal_gold')) this.load.image('medal_gold', TEX.medal_gold);

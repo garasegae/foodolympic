@@ -45,7 +45,7 @@ export class GameScene extends Phaser.Scene {
   private content!: Content;
   private chars!: CharactersConfig;
   private selected?: Character;
-  private selectionEvent: 'sushi' | 'burger' | 'pour' | 'rhythm' | 'slice' = 'sushi';
+  private selectionEvent: 'sushi' | 'burger' | 'pour' | 'rhythm' | 'slice' | 'catch' | 'serve' = 'sushi';
   private tournament?: TournamentCtx;
   private featuredId?: string;
   private mods: CharacterMods = NEUTRAL_MODS;
@@ -132,7 +132,7 @@ export class GameScene extends Phaser.Scene {
 
   constructor() { super('game'); }
 
-  init(data: { event?: 'sushi' | 'burger' | 'pour' | 'rhythm' | 'slice'; seed?: number; tournament?: TournamentCtx } = {}) {
+  init(data: { event?: 'sushi' | 'burger' | 'pour' | 'rhythm' | 'slice' | 'catch' | 'serve'; seed?: number; tournament?: TournamentCtx } = {}) {
     this.selectionEvent = data.event ?? 'sushi';
     this.tournament = data.tournament;
     this.content = validateContent(rawContent);
@@ -511,6 +511,14 @@ export class GameScene extends Phaser.Scene {
       sliceFeedback.refreshPreferences();
       if (sliceFeedback.isSoundOn()) sliceFeedback.unlock();
       this.scene.start('slice', { athleteId: c.id });
+      return;
+    }
+    if (this.selectionEvent === 'catch') {
+      this.scene.start('catch', { athleteId: c.id });
+      return;
+    }
+    if (this.selectionEvent === 'serve') {
+      this.scene.start('serve', { athleteId: c.id });
       return;
     }
     this.startSushiRun(c);

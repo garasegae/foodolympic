@@ -21,7 +21,7 @@ const rivals: RivalsConfig = validateRivals(rawRivals);
 
 describe('content 검증', () => {
   it('tournament.json/rivals.json 스키마 통과', () => {
-    expect(cfg.order.length).toBe(5);
+    expect(cfg.order.length).toBe(6);
     expect(rivals.roster.length).toBeGreaterThanOrEqual(2);
   });
   it('cuts는 gold>silver>bronze 순으로 내려간다', () => {

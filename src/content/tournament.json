@@ -1,5 +1,5 @@
 {
-  "order": ["sushi", "burger", "pour", "rhythm", "slice"],
+  "order": ["burger", "pour", "rhythm", "slice", "catch", "serve"],
   "medalPoints": { "gold": 3, "silver": 2, "bronze": 1, "none": 0 },
   "rivalSim": {
     "skillWeight": 0.62,

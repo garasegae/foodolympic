@@ -1,0 +1,25 @@
+{
+  "world": { "width": 720, "height": 1280 },
+  "ingredients": ["patty", "cheese", "lettuce", "tomato", "bun", "onion", "egg", "sauce"],
+  "scoring": {
+    "base": 60,
+    "perRecipe": 30,
+    "perfectBonus": 80,
+    "comboStep": 20,
+    "comboMax": 160,
+    "mistakePenalty": 40
+  },
+  "statMods": { "perfectBonusSpan": 40, "forgiveSpan": 0.5, "scoreMultSpan": 0.3 },
+  "medals": { "gold": 6200, "silver": 4400, "bronze": 2600 },
+  "timePerRecipe": 1.6,
+  "rounds": {
+    "count": 5,
+    "tiers": [
+      { "orders": 4, "lenMin": 2, "lenMax": 3, "palette": 3 },
+      { "orders": 5, "lenMin": 3, "lenMax": 4, "palette": 4 },
+      { "orders": 5, "lenMin": 3, "lenMax": 5, "palette": 4 },
+      { "orders": 6, "lenMin": 4, "lenMax": 5, "palette": 5 },
+      { "orders": 6, "lenMin": 4, "lenMax": 6, "palette": 6 }
+    ]
+  }
+}

@@ -23,6 +23,7 @@ export interface TournamentCtx {
 // 종목 키 → 씬 키. sushi는 GameScene('game'), 나머지는 전용 씬.
 const EVENT_SCENE: Record<string, string> = {
   sushi: 'game', burger: 'burger', pour: 'pour', rhythm: 'rhythm', slice: 'slice',
+  catch: 'catch', serve: 'serve',
 };
 
 // 종목별 고정 시드(대회 시드에서 유도) — 모두 같은 과제가 되게.

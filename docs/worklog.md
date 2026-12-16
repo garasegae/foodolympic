@@ -518,3 +518,14 @@
 - **적색선:** 좌표·물리 JSON SSOT / 엔진 순수·결정론(`Date.now` 無)·렌더 상태불변 / 세이브(`foodolympic.sushitoss.best.v1`) 불변 / 하드코딩 색 없음.
 - **게이트:** tsc0 / vitest **144** / build. 실기(Playwright, 정식 game 씬): 사이드뷰 계단 레이아웃 확인 · **원근 off(sushi scale 0.625 조준=예고선=비행 전 구간 일정)** · 조준 예고선=깨끗한 측면 포물선(좌하→우상 아크, ×1 위로 넘어 ×2/×3 향함) · 발사 nigiri 공중 비행(91점 궤적, mid 300,808) · 착지 ×2컵 명중 +200(관중 cheer·선수 happy) · 콘솔0(벤치 재시작 artifact "Texture already in use" 3건만 — 순차 내비게이션 미발생).
 - **미확인(마스터 판단 대기):** 난이도·던지는 손맛 체감 / 측면 접시·구도 정식 아트 발주(현 그래픽스 프로토) / 커밋·푸시·아티팩트 재배포 승인.
+
+## 2026-12-16 (44) — 초밥 제외 → 받기(Catch)+서빙(Serve) 2종 신규 대체
+- **무엇:** 초밥 종목을 로스터에서 빼고(코드·엔진·세이브 보관, 허브·대회에서만 제거), 발사체 없는 2종 신규 미니게임 **받기(catch)**·**서빙(serve)** 구현·와이어링·검증. decisions **D-025**.
+- **왜:** 마스터 "이것도 아닌 거 같네, 초밥 우선 빼자 — 다른 걸로 대체할 걸 찾아". 사이드뷰 재설계(D-024)도 미채택 → 두 차례 재설계가 걸린 공통 지점 = **던지는 발사체/조준 손맛 자체**. 그 코어를 접고 완전히 다른 축의 종목으로 교체(마스터 "추천·서빙 둘 다 하자").
+- **받기(Catch):** 코어축=좌우 이동+반응/추적. 등속 낙하(중력 적분 없음) 재료를 접시로 받고 폭탄은 피함. `engine/catch.ts`: `makeCatchRound`(시드 스폰 스케줄 t0/x/good·bad), `catchItemPos`(등속 선형), `resolveCatch`(받이선 통과 시 |basketX−x|≤reach 순수 판정, 가운데=퍼펙트), `simulateRound`(바구니위치 입력열), 메달·`hashCatch`. 스탯(안정→유효폭·정밀→퍼펙트창·파워→배수). content `catch-drop.json`(SSOT) 메달 금8800/은6400/동3800(완벽 천장 ~13.5k). `CatchScene`: 바구니=그래픽스 사다리꼴(포인터 추적), 재료=컬러 원(good 초록/bad 빨강), HUD·콤보·진행바·선수 반응·퍼펙트 반짝·폭탄 쉐이크. test 23.
+- **서빙(Serve):** 코어축=기억+속도 매칭. 주문 레시피 순서대로 재료 탭, 틀리면 실수 감점, **제한시간은 렌더 전용 긴장 장치**(엔진 점수 불참 — 초과=미완성 제출로 0점·콤보리셋). `engine/serve.ts`: `makeServeRound`(시드 레시피 — 길이·재료 인덱스), `resolveOrder`(탭열 순수 판정, 전진/실수/완성/퍼펙트), `simulateRound`(주문별 탭열), 메달·`hashServe`. 스탯(정밀→퍼펙트보너스·안정→실수경감·파워→배수). content `serve-order.json`(SSOT, ingredients 목록) 메달 금6200/은4400/동2600(완벽 천장 ~7.9k). `ServeScene`: 주문행=컬러 칩(맞춘 칸 체크·다음 칸 링), 하단 재료 버튼(팔레트), 타이머 바, 선수 반응. test 21.
+- **와이어링:** `EventHubScene` 6카드(초밥 카드 제거·받기/서빙 추가, 썸네일 미보유→컬러 원 폴백), `GameScene` 선택 디스패치+이벤트 유니온에 catch/serve 추가(초밥은 디스패처로 유지·`startSushiRun` 보존), `main.ts` 씬 등록, `tournament.json` order=["burger","pour","rhythm","slice","catch","serve"] 6종목, `tournamentFlow` EVENT_SCENE, `TournamentScene` 썸네일 폴백 도트+종목 간격 적응(6개 화면 내), `pause.ts` 이벤트 유니온, menu.json 카피(허브 이름/설명·catch/serve 블록·"6종목"), palette 토큰 `CATCH_FEEDBACK`/`SERVE_FEEDBACK`.
+- **적색선:** 엔진 순수·결정론(`Date.now` 無 — 씬 시드만 렌더 입력)·sim/render 분리 / 수치·텍스트 JSON SSOT / 색 팔레트 토큰 / 신규 세이브 키(`foodolympic.catch/serve.best.v1`), 기존 세이브 불변 / 이모지 UI 아이콘 없음.
+- **게이트:** tsc0 / vitest **188**(+catch 23·+serve 21·tournament order 5→6) / vite build. 실기(Playwright, --base=./): 허브 6카드·초밥 제거·대회모드 "6종목" / 받기 HUD·바구니·낙하 재료 렌더·강제 받기 160점·resolvedGood 1·콘솔0 / 서빙 주문행(레시피 색 일치)·재료 버튼·타이머·레시피대로 탭 퍼펙트 서빙 200점·콤보 1·콘솔0.
+- **아트:** 전부 코드 그래픽스/컬러 프로토. 정식 발주 **FOOD-F001(받기: 떨어지는 재료·바구니/접시·받기 FX·썸네일·SFX)**·**FOOD-G001(서빙: 재료 칩 세트·주문표·완성/실패 FX·썸네일·SFX)** 큐.
+- **마스터 미확인(판단 대기):** 두 종목 난이도·손맛 체감(직접 플레이), 대회 6종목 길이 적정 여부, 커밋/푸시/아티팩트 재배포 승인.
