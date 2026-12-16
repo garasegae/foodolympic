@@ -1,8 +1,6 @@
 {
   "selection": {
     "title": "선수 선택",
-    "normal": "일반",
-    "daily": "오늘의 도전",
     "start": "경기 시작",
     "sound": "소리",
     "haptics": "진동",
@@ -28,7 +26,6 @@
     "title": "경기 결과",
     "score": "이번 점수",
     "best": "최고 기록",
-    "dailyBest": "오늘 최고",
     "retry": "같은 선수로 다시",
     "back": "선수 선택"
   },
