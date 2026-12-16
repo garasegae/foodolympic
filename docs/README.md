@@ -37,6 +37,7 @@
 | 디자인·SFX 발주(음료 따르기) | [design/asset-brief-c001-pour.md](design/asset-brief-c001-pour.md) — FOOD-C001 · **게임 적용 완료**(워홀 PR #13) |
 | 디자인·SFX 발주(리듬 떡메) | [design/asset-brief-d001-rhythm.md](design/asset-brief-d001-rhythm.md) — FOOD-D001 · **게임 적용 완료**(워홀 PR #13) |
 | 디자인·SFX 발주(재료 썰기) | [design/asset-brief-e001-slice.md](design/asset-brief-e001-slice.md) — FOOD-E001 · **게임 적용 완료** |
+| 디자인 발주(초밥 측면뷰 재설계) | [design/asset-brief-a004-sushi-sideview.md](design/asset-brief-a004-sushi-sideview.md) — FOOD-A004: 측면 그릇 ×1/×2/×3·측면 슬링샷 구도·배경·비행 초밥 (D-024, 프로토=코드 플레이스홀더) |
 | FOOD-C001·D001 통합 결과·워홀 회신 | [design/food-c001-d001-response.md](design/food-c001-d001-response.md) |
 | FOOD-E001 통합 결과·워홀 회신 | [design/food-e001-slice-response.md](design/food-e001-slice-response.md) |
 | 발주 현황 한곳(무엇 발주/납품/다음) | [design/order-queue.md](design/order-queue.md) — 발주 큐·예정 목록 |
