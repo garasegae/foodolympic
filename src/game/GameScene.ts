@@ -961,7 +961,7 @@ export class GameScene extends Phaser.Scene {
     // 착지까지 전부 그리지 않고 '앞부분만' — 궤적 누적길이의 frac까지(세게 당길수록 전체가 길어
     // 예고선도 자동으로 더 위로 뻗는다 = 강도=도달높이 체감). 착지점은 비노출 → 좀 더 어렵게.
     const cfg = this.content.render?.aimPreview;
-    const frac = cfg?.frac ?? 0.55;
+    const frac = cfg?.frac ?? 0.9;
     const stepEvery = cfg?.stepEvery ?? 3;
     let total = 0;
     for (let i = stepEvery; i < pts.length; i += stepEvery) {

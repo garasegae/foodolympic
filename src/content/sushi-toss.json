@@ -42,7 +42,7 @@
     },
     "landedFitRatio": 0.72,
     "aimPreview": {
-      "frac": 0.55,
+      "frac": 0.9,
       "stepEvery": 3
     },
     "windDisplay": {
