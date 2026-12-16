@@ -20,7 +20,7 @@ import { burgerFeedback } from './burgerArt';
 import { applyFestivalPivot, loadFestivalArt, sliceArt, sliceFeedback } from './festivalEventArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
 import { bindMenuPress } from './menuPress';
-import { installPauseButton } from './pause';
+import { EVENT_HEADER, installPauseButton } from './pause';
 import rawSlice from '../content/slice-cut.json';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
@@ -166,8 +166,8 @@ export class SliceScene extends Phaser.Scene {
 
   private buildHud() {
     const x = this.content.world.width / 2;
-    const titlePanel = this.panel(x, 79, 656, 100, D.hud);
-    const title = this.label(56, 79, COPY.title, 44, D.hud + 1).setOrigin(0, 0.5);
+    const titlePanel = this.panel(x, EVENT_HEADER.y, EVENT_HEADER.width, EVENT_HEADER.height, D.hud);
+    const title = this.label(56, EVENT_HEADER.y, COPY.title, 44, D.hud + 1).setOrigin(0, 0.5);
     const pause = installPauseButton(this, {
       event: 'slice', fb: sliceFeedback,
       athleteId: () => this.athleteId, canPause: () => this.phase === 'playing',

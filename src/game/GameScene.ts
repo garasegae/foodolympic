@@ -13,6 +13,7 @@ import { FeedbackBus, type AudioConfig } from './audio';
 import { burgerFeedback } from './burgerArt';
 import { pourFeedback, rhythmFeedback, sliceFeedback } from './festivalEventArt';
 import { bindMenuPress } from './menuPress';
+import { createPauseButton } from './pause';
 import rawContent from '../content/sushi-toss.json';
 import rawChars from '../content/characters.json';
 import menu from '../content/menu.json';
@@ -365,11 +366,11 @@ export class GameScene extends Phaser.Scene {
     const eventName = (menu.hub as Record<string, string>)[`${this.selectionEvent}Name`] ?? '';
 
     // 헤더: 제목 + 종목명 서브타이틀 + 소리/진동 토글(전 종목 동일).
-    items.push(this.menuPlate(360, 104, 656, 152, D.hudPanel));
+    items.push(this.menuPlate(center, 104, 656, 152, D.hudPanel));
     items.push(this.menuText(58, 81, copy.title, 49).setOrigin(0, 0.5));
     items.push(this.menuText(60, 132, eventName, 32, D.hud, MENU_COLOR.secondary).setOrigin(0, 0.5));
-    this.addToggleChip(500, 104, copy.haptics, 'icon_haptic', () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics(), items, D.hudPanel + 1);
-    this.addToggleChip(630, 104, copy.sound, 'icon_sound', () => this.fb.isSoundOn(), () => this.fb.toggleSound(), items, D.hudPanel + 1);
+    this.addToggleChip(center + 114, 104, copy.haptics, 'icon_haptic', () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics(), items, D.hudPanel + 1);
+    this.addToggleChip(center + 248, 104, copy.sound, 'icon_sound', () => this.fb.isSoundOn(), () => this.fb.toggleSound(), items, D.hudPanel + 1);
 
     items.push(this.menuPlate(center, 565, 656, 534, D.hudPanel));
     const podium = this.add.graphics().setDepth(D.hudPanel + 1);
@@ -854,13 +855,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private buildPauseButton() {
-    const x = 629, y = 104, size = 112;
-    const plate = this.menuPlate(x, y, size, size, D.hudPanel + 1, true);
-    const icon = this.add.image(x, y, 'icon_pause').setDisplaySize(45, 45).setDepth(D.hud);
-    const zone = this.add.zone(x, y, MIN_TOUCH_WORLD, MIN_TOUCH_WORLD).setInteractive();
-    zone.setData('ui', true);
-    zone.on('pointerdown', () => { this.fb.unlock(); this.openPause(); });
-    this.pauseBtn = [plate, icon, zone];
+    this.pauseBtn = createPauseButton(this, 104, D.hudPanel + 1, () => {
+      this.fb.unlock();
+      this.openPause();
+    });
   }
 
   private setPauseButtonVisible(v: boolean) {
