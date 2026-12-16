@@ -18,6 +18,9 @@ export const ContentSchema = z.object({
     maxDrag: z.number().positive(),
     powerScale: z.number().positive(),
     maxSpeed: z.number().positive(),
+    // 가로(각도) 입력 민감도. 1=기존, <1이면 던지기가 수직 파워 위주가 되어
+    // 같은 세기면 각도가 조금 틀려도 같은 점수대(접시 높이)로 간다. 수직은 영향 없음.
+    horizontalScale: z.number().positive().default(1),
   }),
   sim: z.object({
     dt: z.number().positive(),
