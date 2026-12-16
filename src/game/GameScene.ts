@@ -21,13 +21,11 @@ import { COMBO_MIX, JUICE, flawlessFinale } from './juice';
 
 const BEST_KEY = 'foodolympic.sushitoss.best.v1';
 const ONBOARD_KEY = 'foodolympic.onboarded.v1';
-const DAILY_KEY = 'foodolympic.daily.v1'; // 날짜별 최고기록 { "YYYYMMDD": score }
 const PLAY_HUD_BOTTOM = 245;
 // The 1280-unit canvas needs 126 units for a 44px target at 450px viewport height.
 const MIN_TOUCH_WORLD = 126;
 
 type Phase = 'select' | 'aiming' | 'flying' | 'resolved' | 'paused' | 'done';
-type Mode = 'normal' | 'daily';
 // 선수 전신 교체 상태(포즈+표정). 전부 whole-body 교체, 기존 얼굴 위 오버레이 금지.
 type AthletePose = 'idle' | 'aim' | 'release' | 'focus' | 'happy' | 'sad';
 
@@ -106,10 +104,6 @@ export class GameScene extends Phaser.Scene {
   private judged = 0;         // 손맛: 판정한 던지기 수
   private flawed = false;     // 손맛: 퍼펙트가 아닌 판정이 하나라도 있었는가
 
-  private mode: Mode = 'normal';     // 일반 / 오늘의 도전(날짜 시드)
-  private dateKey = '';              // 오늘의 도전 날짜키(YYYYMMDD)
-  private dailyBest = 0;             // 오늘의 도전 당일 최고기록
-
   private onboardHint?: Phaser.GameObjects.Text;
   private onboardPanel?: Phaser.GameObjects.Graphics;
   private trailAccum = 0;
@@ -137,7 +131,6 @@ export class GameScene extends Phaser.Scene {
 
   init(data: { event?: 'sushi' | 'burger' | 'pour' | 'rhythm' | 'slice'; seed?: number; tournament?: TournamentCtx } = {}) {
     this.selectionEvent = data.event ?? 'sushi';
-    if (this.selectionEvent !== 'sushi') this.mode = 'normal'; // 오늘의 도전은 sushi 전용.
     this.tournament = data.tournament;
     this.content = validateContent(rawContent);
     this.chars = validateCharacters(rawChars);
@@ -369,8 +362,6 @@ export class GameScene extends Phaser.Scene {
     const active = Math.max(0, roster.findIndex((character) => character.id === this.featuredId));
     const featured = roster[active];
     const center = this.content.world.width / 2;
-    // 종목 선택 모드는 sushi만(날짜 시드 '오늘의 도전' 구현 종목). 나머지는 자유 플레이 단일.
-    const hasDaily = this.selectionEvent === 'sushi';
     const eventName = (menu.hub as Record<string, string>)[`${this.selectionEvent}Name`] ?? '';
 
     // 헤더: 제목 + 종목명 서브타이틀 + 소리/진동 토글(전 종목 동일).
@@ -379,16 +370,6 @@ export class GameScene extends Phaser.Scene {
     items.push(this.menuText(60, 132, eventName, 32, D.hud, MENU_COLOR.secondary).setOrigin(0, 0.5));
     this.addToggleChip(500, 104, copy.haptics, 'icon_haptic', () => this.fb.isHapticsOn(), () => this.fb.toggleHaptics(), items, D.hudPanel + 1);
     this.addToggleChip(630, 104, copy.sound, 'icon_sound', () => this.fb.isSoundOn(), () => this.fb.toggleSound(), items, D.hudPanel + 1);
-
-    const modes: Mode[] = hasDaily ? ['normal', 'daily'] : [];
-    modes.forEach((mode, index) => {
-      this.addMenuAction(items, 194 + index * 332, 229, 324, 110, copy[mode], () => {
-        if (mode === this.mode) return;
-        this.mode = mode;
-        this.fb.fire('select');
-        this.showCharacterSelect();
-      }, D.hudPanel, this.mode === mode);
-    });
 
     items.push(this.menuPlate(center, 565, 656, 534, D.hudPanel));
     const podium = this.add.graphics().setDepth(D.hudPanel + 1);
@@ -439,10 +420,6 @@ export class GameScene extends Phaser.Scene {
     this.addMenuAction(items, center, 1125, 656, 116, copy.start, () => this.pickCharacter(featured), D.hudPanel, true);
     items.push(this.menuText(130, 1228, `‹ ${menu.hub.title}`, 30, D.hud, MENU_COLOR.secondary));
     items.push(this.menuZone(130, 1228, 220, 90, D.hud, openHub));
-    if (hasDaily && this.mode === 'daily') {
-      const best = this.readDailyBest(this.todayKey());
-      items.push(this.menuText(center, 1228, `${menu.result.dailyBest}  ${this.formatScore(best)}`, 31));
-    }
   }
 
   private lineupPortrait(character: Character, x: number, y: number, visibleHeight: number) {
@@ -547,16 +524,8 @@ export class GameScene extends Phaser.Scene {
 
   private startSushiRun(c: Character) {
     this.selected = c;
-    // 시드: 대회=주입 고정, 오늘의 도전=날짜 고정, 일반=매판 랜덤(렌더 입력 — 엔진 밖).
-    if (this.tournament) {
-      // this.seed는 init에서 대회 고정 시드로 주입됨 — 그대로 둔다.
-    } else if (this.mode === 'daily') {
-      this.dateKey = this.todayKey();
-      this.seed = Number(this.dateKey) >>> 0;
-      this.dailyBest = this.readDailyBest(this.dateKey);
-    } else {
-      this.seed = (Date.now() & 0xffffffff) >>> 0;
-    }
+    // 시드: 대회=주입 고정(init에서 주입), 자유 플레이=매판 랜덤(렌더 입력 — 엔진 밖).
+    if (!this.tournament) this.seed = (Date.now() & 0xffffffff) >>> 0;
     this.mods = resolveMods(this.chars, c);
     for (const o of this.selectObjects) o.destroy();
     this.selectObjects = [];
@@ -908,9 +877,7 @@ export class GameScene extends Phaser.Scene {
     const throws = this.content.rounds.sushiPerRound;
     this.hudRound.setText(`${round} / ${rounds}`);
     this.hudScore.setText(this.formatScore(this.totalScore));
-    const daily = this.mode === 'daily';
-    const bestLabel = daily ? menu.result.dailyBest : menu.result.best;
-    this.hudBest.setText(`${bestLabel} ${this.formatScore(daily ? this.dailyBest : this.best)}`);
+    this.hudBest.setText(`${menu.result.best} ${this.formatScore(this.best)}`);
     this.hudSushi.setText(String(this.sushiLeftInRound));
     this.fitText(this.hudRound, 150, 43);
     this.fitText(this.hudScore, 188, 51);
@@ -921,8 +888,7 @@ export class GameScene extends Phaser.Scene {
     if (rounds <= 8) this.drawHudPips(118, rounds, round, MENU_COLOR.secondary);
     if (throws <= 8) this.drawHudPips(502, throws, this.sushiLeftInRound, MENU_COLOR.primary);
 
-    const mode = menu.selection[this.mode];
-    this.hudContext.setText(this.selected ? `${this.selected.name}  ·  ${mode}` : mode);
+    this.hudContext.setText(this.selected ? this.selected.name : '');
     this.fitText(this.hudContext, 480, 28);
     const w = Math.ceil(this.hudContext.width + 44);
     const x = (this.content.world.width - w) / 2;
@@ -1073,10 +1039,6 @@ export class GameScene extends Phaser.Scene {
     if (perfectHit) this.perfectCombo += 1;
     else { this.perfectCombo = 0; this.flawed = true; }
     if (this.totalScore > this.best) { this.best = this.totalScore; this.writeBest(this.best); }
-    if (this.mode === 'daily' && this.totalScore > this.dailyBest) {
-      this.dailyBest = this.totalScore;
-      this.writeDailyBest(this.dateKey, this.dailyBest);
-    }
     this.refreshHud();
     // 착지: 각도 0 정착. 명중이면 '담기듯' — 접시폭에 맞게 줄이며 접시 안에 안착.
     this.sushiImg.setRotation(0);
@@ -1408,9 +1370,7 @@ export class GameScene extends Phaser.Scene {
     items.push(dim, this.menuPlate(cx, 660, 632, 930, depth + 1));
 
     items.push(this.menuText(cx, 278, copy.title, 54, depth + 2));
-    const mode = menu.selection[this.mode];
-    const subtitle = this.selected ? `${this.selected.name}  ·  ${mode}` : mode;
-    items.push(this.menuText(cx, 338, subtitle, 31, depth + 2, MENU_COLOR.secondary));
+    items.push(this.menuText(cx, 338, this.selected?.name ?? '', 31, depth + 2, MENU_COLOR.secondary));
     this.drawMedalBadge(cx, 446, tier);
 
     items.push(this.menuText(cx, 588, copy.score, 30, depth + 2, MENU_COLOR.secondary));
@@ -1419,7 +1379,6 @@ export class GameScene extends Phaser.Scene {
     items.push(score);
 
     const records: [string, number][] = [[copy.best, this.best]];
-    if (this.mode === 'daily') records.push([copy.dailyBest, this.dailyBest]);
     const recordWidth = 544 / records.length - 8;
     records.forEach(([label, value], index) => {
       const x = cx + (index - (records.length - 1) / 2) * (recordWidth + 16);
@@ -1501,27 +1460,4 @@ export class GameScene extends Phaser.Scene {
     try { localStorage.setItem(BEST_KEY, String(v)); } catch { /* 무시 */ }
   }
 
-  // 오늘의 도전: 로컬 날짜(YYYYMMDD). Date는 렌더 레이어라 허용(엔진 시드로만 전달).
-  private todayKey(): string {
-    const d = new Date();
-    const mm = `${d.getMonth() + 1}`.padStart(2, '0');
-    const dd = `${d.getDate()}`.padStart(2, '0');
-    return `${d.getFullYear()}${mm}${dd}`;
-  }
-  private readDailyBest(key: string): number {
-    try {
-      const raw = localStorage.getItem(DAILY_KEY);
-      if (!raw) return 0;
-      const map = JSON.parse(raw) as Record<string, number>;
-      return Number(map[key]) || 0;
-    } catch { return 0; }
-  }
-  private writeDailyBest(key: string, v: number) {
-    try {
-      const raw = localStorage.getItem(DAILY_KEY);
-      const map = raw ? (JSON.parse(raw) as Record<string, number>) : {};
-      map[key] = v;
-      localStorage.setItem(DAILY_KEY, JSON.stringify(map));
-    } catch { /* 무시 */ }
-  }
 }
