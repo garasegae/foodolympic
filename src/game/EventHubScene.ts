@@ -37,17 +37,36 @@ export class EventHubScene extends Phaser.Scene {
     const x = this.scale.width / 2;
     this.add.text(x, 222, HUB.title, { fontFamily: FONT, fontSize: '76px', color: MENU_COLOR.white })
       .setOrigin(0.5).setShadow(0, 4, MENU_COLOR.shadow, 8, false, true);
-    // 카드 수에 맞춰 높이·간격 자동 분배(종목이 늘어도 한 화면에 들어오게).
-    const N = EVENTS.length;
+    // 상단: 대회모드 = 가로 전체 와이드 카드(기존 그대로). 하단: 나머지 미니게임 = 2열 그리드.
+    // 2열 전체 폭은 대회 카드 가로(fullW)에 맞춘다(좌우 라인 정렬).
+    const fullW = 648;
     const top = 338;
     const bottom = 1240;
-    const gap = 20;
-    const h = Math.min(248, (bottom - top - gap * (N - 1)) / N);
-    EVENTS.forEach((card, i) => this.buildCard(x, top + h / 2 + i * (h + gap), card, h));
+    const rowGap = 20;
+    const colGap = 20;
+
+    const tourH = 208;
+    this.buildWideCard(x, top + tourH / 2, EVENTS[0], fullW, tourH);
+
+    const games = EVENTS.slice(1);
+    const colW = (fullW - colGap) / 2;
+    const rows = Math.ceil(games.length / 2);
+    const gridTop = top + tourH + rowGap + 8;
+    const tileH = Math.min(214, (bottom - gridTop - rowGap * (rows - 1)) / rows);
+    const leftColX = x - fullW / 2 + colW / 2;
+    const rightColX = x + fullW / 2 - colW / 2;
+    games.forEach((card, i) => {
+      const row = Math.floor(i / 2);
+      const col = i % 2;
+      const lone = i === games.length - 1 && games.length % 2 === 1; // 홀수 마지막 1장은 가운데
+      const cx = lone ? x : (col === 0 ? leftColX : rightColX);
+      const cy = gridTop + tileH / 2 + row * (tileH + rowGap);
+      this.buildTileCard(cx, cy, card, colW, tileH);
+    });
   }
 
-  private buildCard(x: number, y: number, card: (typeof EVENTS)[number], h: number) {
-    const w = 648;
+  // 와이드 카드(썸네일 왼쪽 + 텍스트 + 화살표): 대회모드 전용, 가로 전체.
+  private buildWideCard(x: number, y: number, card: (typeof EVENTS)[number], w: number, h: number) {
     const left = x - w / 2;
     const top = y - h / 2;
     const radius = Math.min(38, h * 0.18);
@@ -78,6 +97,43 @@ export class EventHubScene extends Phaser.Scene {
     const arrowX = left + w - 53;
     g.fillStyle(toInt(MENU_COLOR.courtTint)).fillCircle(arrowX, y, 30);
     this.add.image(arrowX, y, 'icon_back').setDisplaySize(32, 32).setFlipX(true).setDepth(6);
+    const zone = this.add.zone(x, y, w, h).setDepth(7).setInteractive({ useHandCursor: true });
+    bindMenuPress(zone, () => {
+      burgerFeedback.refreshPreferences();
+      burgerFeedback.unlock();
+      burgerFeedback.fire('select');
+      this.scene.start(card.target, card.data);
+    });
+  }
+
+  // 컴팩트 타일(썸네일 위 + 이름/설명 가운데): 2열 그리드용 미니게임 카드.
+  private buildTileCard(x: number, y: number, card: (typeof EVENTS)[number], w: number, h: number) {
+    const left = x - w / 2;
+    const top = y - h / 2;
+    const radius = Math.min(34, h * 0.16);
+    const g = this.add.graphics().setDepth(5);
+    g.fillStyle(toInt(MENU_COLOR.shadow), 0.33).fillRoundedRect(left, top + 9, w, h, radius);
+    g.fillStyle(toInt(MENU_COLOR.paper)).fillRoundedRect(left, top, w, h, radius);
+    g.lineStyle(3, toInt(MENU_COLOR.paperEdge)).strokeRoundedRect(left, top, w, h, radius);
+
+    const r = Math.min(h * 0.24, w * 0.22);
+    const thumbY = top + h * 0.30;
+    g.fillStyle(toInt(card.color)).fillCircle(x, thumbY, r);
+    g.lineStyle(3, toInt(MENU_COLOR.white)).strokeCircle(x, thumbY, r);
+    if (this.textures.exists(card.texture)) {
+      const thumb = this.add.image(x, thumbY, card.texture).setDepth(6);
+      thumb.setScale(Math.min(r * 1.86 / thumb.width, r * 1.73 / thumb.height));
+    }
+
+    const nameSize = Math.round(Math.min(h * 0.135, w * 0.11));
+    const descSize = Math.round(Math.min(h * 0.088, w * 0.072));
+    this.add.text(x, top + h * 0.62, card.name, { fontFamily: FONT, fontSize: `${nameSize}px`, color: MENU_COLOR.ink })
+      .setOrigin(0.5).setDepth(6);
+    this.add.text(x, top + h * 0.80, card.desc, {
+      fontFamily: FONT, fontSize: `${descSize}px`, color: MENU_COLOR.secondary,
+      align: 'center', wordWrap: { width: w * 0.84 },
+    }).setOrigin(0.5).setDepth(6);
+
     const zone = this.add.zone(x, y, w, h).setDepth(7).setInteractive({ useHandCursor: true });
     bindMenuPress(zone, () => {
       burgerFeedback.refreshPreferences();
