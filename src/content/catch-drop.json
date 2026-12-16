@@ -1,6 +1,6 @@
 {
   "world": { "width": 720, "height": 1280 },
-  "physics": { "spawnY": -60, "catchY": 1120, "itemRadius": 40, "basketHalfWidth": 96 },
+  "physics": { "spawnY": -60, "catchY": 1120, "itemRadius": 40, "basketHalfWidth": 96, "pairMinGap": 300 },
   "spawnMarginRatio": 0.11,
   "scoring": {
     "base": 100,
@@ -15,11 +15,11 @@
   "rounds": {
     "count": 5,
     "tiers": [
-      { "fallSpeed": 420, "gapMin": 0.9,  "gapMax": 1.2,  "badChance": 0.0,  "count": 10 },
-      { "fallSpeed": 480, "gapMin": 0.8,  "gapMax": 1.1,  "badChance": 0.10, "count": 12 },
-      { "fallSpeed": 560, "gapMin": 0.7,  "gapMax": 1.0,  "badChance": 0.15, "count": 14 },
-      { "fallSpeed": 640, "gapMin": 0.6,  "gapMax": 0.9,  "badChance": 0.20, "count": 15 },
-      { "fallSpeed": 720, "gapMin": 0.55, "gapMax": 0.85, "badChance": 0.25, "count": 16 }
+      { "fallSpeed": 420, "gapMin": 0.9,  "gapMax": 1.2,  "badChance": 0.0,  "count": 10, "basketHalfWidth": 96 },
+      { "fallSpeed": 480, "gapMin": 0.8,  "gapMax": 1.1,  "badChance": 0.10, "count": 12, "basketHalfWidth": 88 },
+      { "fallSpeed": 560, "gapMin": 0.7,  "gapMax": 1.0,  "badChance": 0.15, "count": 14, "basketHalfWidth": 80 },
+      { "fallSpeed": 640, "gapMin": 0.6,  "gapMax": 0.9,  "badChance": 0.20, "count": 15, "basketHalfWidth": 72, "doubleChance": 0.20 },
+      { "fallSpeed": 720, "gapMin": 0.55, "gapMax": 0.85, "badChance": 0.25, "count": 16, "basketHalfWidth": 64, "doubleChance": 0.30 }
     ]
   }
 }

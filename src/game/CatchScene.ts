@@ -186,6 +186,9 @@ export class CatchScene extends Phaser.Scene {
     this.resolvedGood = 0;
     this.round = makeCatchRound(this.content, this.seed, index);
     this.totalGood = this.round.spawns.filter((s) => s.kind === 'good').length;
+    // 라운드마다 바구니 폭이 바뀐다 → 재클램프 후 다시 그린다.
+    this.basketX = Phaser.Math.Clamp(this.basketX, this.roundHalf(), this.content.world.width - this.roundHalf());
+    this.drawBasket();
     this.phase = 'playing';
     this.refreshHud();
     this.hintText.setVisible(true);
@@ -204,8 +207,13 @@ export class CatchScene extends Phaser.Scene {
     this.moveBasket(p.worldX);
   }
 
+  private roundHalf(): number {
+    // 라운드별 바구니 반폭(난이도 축). create() 첫 호출 등 round 미설정 시 기본값.
+    return this.round?.basketHalfWidth ?? this.content.physics.basketHalfWidth;
+  }
+
   private moveBasket(x: number) {
-    const half = this.content.physics.basketHalfWidth;
+    const half = this.roundHalf();
     const w = this.content.world.width;
     this.basketX = Phaser.Math.Clamp(x, half, w - half);
     this.drawBasket();
@@ -214,7 +222,7 @@ export class CatchScene extends Phaser.Scene {
   private drawBasket() {
     const g = this.gfxBasket.clear();
     const y = this.content.physics.catchY;
-    const half = this.content.physics.basketHalfWidth;
+    const half = this.roundHalf();
     // 바구니: 둥근 받이(사다리꼴 느낌). 유효폭(basketHalf)이 아니라 몸통폭(half)으로 그린다.
     g.fillStyle(toInt(MENU_COLOR.shadow), 0.28).fillEllipse(this.basketX, y + 60, half * 2.1, 40);
     g.fillStyle(CATCH_FEEDBACK.basket).fillRoundedRect(this.basketX - half, y, half * 2, 70, 16);
@@ -267,7 +275,7 @@ export class CatchScene extends Phaser.Scene {
 
   private judge(it: LiveItem) {
     it.judged = true;
-    const res = resolveCatch(this.content, it.sp, this.basketX, this.combo, this.mods);
+    const res = resolveCatch(this.content, this.round, it.sp, this.basketX, this.combo, this.mods);
     const x = it.obj.x;
     const y = this.content.physics.catchY;
 

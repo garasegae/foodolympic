@@ -41,6 +41,8 @@ export const ServeContentSchema = z.object({
   medals: z.object({ gold: z.number(), silver: z.number(), bronze: z.number() }).optional(),
   /** 제한시간 표시용(렌더 전용, 엔진 점수 불참여). 초 단위. */
   timePerRecipe: z.number().positive().optional(),
+  /** 이 라운드(0-base) 이상부터 재료 버튼 위치를 셔플한다(근육기억 봉인 → 기억+탐색 난이도). */
+  shuffleFromRound: z.number().int().nonnegative().optional(),
   rounds: z.object({
     count: z.number().int().positive(),
     tiers: z
@@ -50,6 +52,8 @@ export const ServeContentSchema = z.object({
           lenMin: z.number().int().positive(), // 레시피 길이 하한
           lenMax: z.number().int().positive(), // 레시피 길이 상한
           palette: z.number().int().min(2), // 쓰는 재료 버튼 수(ingredients 앞에서부터)
+          /** 이 라운드의 레시피 1칸당 제한시간(초). 생략 시 content.timePerRecipe. 후반일수록 짧혀 압박↑. */
+          timePerRecipe: z.number().positive().optional(),
         }),
       )
       .min(1),
@@ -71,6 +75,10 @@ export interface ServeRound {
   index: number;
   palette: number;
   orders: ServeOrder[];
+  /** 화면 버튼 배치 → 재료 id 매핑. 표시 위치 p 의 버튼은 재료 buttonOrder[p]. 셔플 난이도 축. */
+  buttonOrder: number[];
+  /** 이 라운드 레시피 1칸당 제한시간(초, 렌더 전용 압박). */
+  timePerRecipe: number;
 }
 
 /** 캐릭터 능력치가 바꾸는 플레이 보정값. */
@@ -116,7 +124,19 @@ export function makeServeRound(content: ServeContent, seed: number, roundIndex: 
     for (let k = 0; k < len; k++) recipe.push(rng.int(palette));
     orders.push({ index: o, recipe });
   }
-  return { index: roundIndex, palette, orders };
+  // ⚠ 레시피 드로우를 먼저 끝낸 뒤 셔플을 뽑는다 → 셔플을 켜도 레시피 수열은 이전과 동일(결정론 보존).
+  const buttonOrder = [...Array(palette).keys()];
+  const shuffleFrom = content.shuffleFromRound ?? Number.POSITIVE_INFINITY;
+  if (roundIndex >= shuffleFrom) {
+    for (let i = palette - 1; i > 0; i--) {
+      const j = rng.int(i + 1); // Fisher–Yates(시드 결정론)
+      const tmp = buttonOrder[i];
+      buttonOrder[i] = buttonOrder[j];
+      buttonOrder[j] = tmp;
+    }
+  }
+  const timePerRecipe = tier.timePerRecipe ?? content.timePerRecipe ?? 1.6;
+  return { index: roundIndex, palette, orders, buttonOrder, timePerRecipe };
 }
 
 export interface ServeResult {
@@ -259,5 +279,6 @@ export function hashServe(round: ServeRound): number {
     push(o.recipe.length);
     for (const step of o.recipe) push(step + 1);
   }
+  for (const b of round.buttonOrder) push(b + 1); // 버튼 셔플도 결정론 상태의 일부
   return h >>> 0;
 }

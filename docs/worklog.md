@@ -529,3 +529,13 @@
 - **게이트:** tsc0 / vitest **188**(+catch 23·+serve 21·tournament order 5→6) / vite build. 실기(Playwright, --base=./): 허브 6카드·초밥 제거·대회모드 "6종목" / 받기 HUD·바구니·낙하 재료 렌더·강제 받기 160점·resolvedGood 1·콘솔0 / 서빙 주문행(레시피 색 일치)·재료 버튼·타이머·레시피대로 탭 퍼펙트 서빙 200점·콤보 1·콘솔0.
 - **아트:** 전부 코드 그래픽스/컬러 프로토. 정식 발주 **FOOD-F001(받기: 떨어지는 재료·바구니/접시·받기 FX·썸네일·SFX)**·**FOOD-G001(서빙: 재료 칩 세트·주문표·완성/실패 FX·썸네일·SFX)** 큐.
 - **마스터 미확인(판단 대기):** 두 종목 난이도·손맛 체감(직접 플레이), 대회 6종목 길이 적정 여부, 커밋/푸시/아티팩트 재배포 승인.
+
+## (45) 받기·조립 난이도 축 추가 — 바구니 폭 가변·동시낙하 / 버튼 셔플·시간 단축·양 증가 (D-026)
+마스터: "받기는 난이도 올라가면 받는 부분이 짧아지나?"(당시엔 아님) → "2번(폭 축소)인데 난이도 올라가면 뭔가 어려움이 있어야지. 조립도 난이도에 따라 달라지는 게 뭔지 같이 고민. 조립은 맞추는 게 더 많아져도 될 것 같네. 너가 얘기한 거 포함 기획해서 발주 넣어." 코어 불변·같은 코어 심화 축만 추가.
+- **받기(Catch) 엔진(`engine/catch.ts`):** ① tier별 `basketHalfWidth`(96→88→80→72→64) + `CatchRound.basketHalfWidth`; `resolveCatch(content, round, spawn, …)`가 라운드 반폭으로 판정(퍼펙트창도 라운드 반폭 기준). ② tier `doubleChance`(R4 0.20·R5 0.30) + physics `pairMinGap`(300). 한 슬롯이 쌍이면 **좋은1+폭탄1**을 pairMinGap 이상 떨어뜨려 같은 t0에 push(접시 하나로 둘 다 못 받음 → "골라 받고 피하기"). ⚠ doubleChance 0이면 rng.next() 미호출(단축평가) → R1~R3 스폰 이전과 완전 동일. 금컷 유지(8800) — 폭 축소는 이론 천장 불변(완벽=정중앙 항상 퍼펙트), 실플레이만 상향.
+- **조립(Serve) 엔진(`engine/serve.ts`):** ① `shuffleFromRound`(1) + `ServeRound.buttonOrder`(시드 Fisher–Yates 순열, 레시피 드로우 뒤 추출→레시피 수열 불변) — 화면 위치 p의 버튼 = 재료 `buttonOrder[p]`, 색은 재료 id 기준이라 셔플해도 일관. ② tier `timePerRecipe`(1.8→1.6→1.4→1.3→1.15) + `ServeRound.timePerRecipe`. ③ content 양 증가(주문 최대 7·레시피 2~3→6~8·팔레트 3→7). `hashServe`에 buttonOrder 포함(결정론 상태). 양 증가로 완벽 천장 7.9k→**9.35k**(측정 400시드 평균) → 금 6200→**7400**/은 4400→5200/동 2600→3100 재튜닝(~0.79×평균).
+- **씬:** `CatchScene` — `roundHalf()`로 라운드 반폭 사용(바구니 그리기·클램프·판정), startRound마다 재클램프+재draw; 동시낙하는 update 루프가 이미 다중 라이브 처리(추가 변경 없음). `ServeScene` — 버튼을 표시 위치 p→재료 id(`buttonOrder[p]`)로 배치(색/라벨/탭 모두 id 기준), 제한시간 `round.timePerRecipe`. **`✓` 글리프 제거 → 도형 체크(코드 선)**(특수문자 UI 아이콘 금지 준수), 정식 `serve_check` 에셋 발주 추가.
+- **적색선:** 엔진 순수·결정론·`Date.now` 無·sim/render 분리 / 수치 JSON SSOT / 색 토큰 / 세이브 스키마 불변(migration 불요).
+- **게이트:** tsc0 / vitest **195**(+catch 3: 폭 비증가·동시낙하 쌍 규칙·좁은라운드 판정 ; +serve 4: 셔플 게이팅·순열·결정론·시간 비증가) / vite build. 실기(Playwright, --base=./): 받기 R5 바구니 반폭 96→**64**·스폰 21(동시낙하)·쌍=good+bad·간격 321px(≥300)·받기 득점·콘솔0 / 조립 R2 `buttonOrder=[2,3,0,1]`·화면 버튼(lettuce·tomato·patty·cheese) 일치·퍼펙트 주문 완성→진행·콘솔0. 깨끗한 스크린샷으로 좁은 바구니·셔플 버튼 눈 확인.
+- **아트 발주 갱신:** FOOD-F001(폭 가변 접시 192→128 — 코드 scaleX 1컷 권장 Q2·동시낙하 구분성)·FOOD-G001(재료 7종·주문표 8칸·완료 체크 `serve_check`). order-queue/README 반영.
+- **마스터 미확인(판단 대기):** 두 종목 난이도 체감(직접 플레이), 커밋/푸시/아티팩트 재배포 승인.

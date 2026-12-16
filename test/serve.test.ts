@@ -91,6 +91,34 @@ describe('결정론 — 주문 레시피', () => {
   });
 });
 
+describe('난이도 축 — 버튼 셔플 + 제한시간 단축', () => {
+  it('shuffleFromRound 이전 라운드는 버튼 배치가 그대로(0..palette-1)', () => {
+    const from = content.shuffleFromRound ?? Number.POSITIVE_INFINITY;
+    for (let r = 0; r < Math.min(from, content.rounds.count); r++) {
+      const round = makeServeRound(content, 7, r);
+      expect(round.buttonOrder).toEqual([...Array(round.palette).keys()]);
+    }
+  });
+  it('shuffleFromRound 이후 라운드는 buttonOrder가 팔레트의 순열', () => {
+    const from = content.shuffleFromRound ?? 0;
+    expect(from).toBeLessThan(content.rounds.count); // 셔플이 실제로 켜지긴 해야 함
+    for (let r = from; r < content.rounds.count; r++) {
+      const round = makeServeRound(content, 7, r);
+      expect([...round.buttonOrder].sort((a, b) => a - b)).toEqual([...Array(round.palette).keys()]);
+      expect(round.buttonOrder.length).toBe(round.palette);
+    }
+  });
+  it('buttonOrder는 시드의 순수 함수(같은 시드 → 같은 셔플)', () => {
+    const r = content.rounds.count - 1;
+    expect(makeServeRound(content, 321, r).buttonOrder).toEqual(makeServeRound(content, 321, r).buttonOrder);
+  });
+  it('라운드별 제한시간이 티어값과 일치하고 후반이 더 짧다(비증가)', () => {
+    const times = Array.from({ length: content.rounds.count }, (_, r) => makeServeRound(content, 1, r).timePerRecipe);
+    for (let i = 1; i < times.length; i++) expect(times[i]).toBeLessThanOrEqual(times[i - 1]);
+    expect(times[times.length - 1]).toBeLessThan(times[0]);
+  });
+});
+
 describe('판정(resolveOrder) — 순수', () => {
   const round = makeServeRound(content, 1, 2);
 

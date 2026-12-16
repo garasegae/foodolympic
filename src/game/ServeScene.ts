@@ -185,23 +185,25 @@ export class ServeScene extends Phaser.Scene {
     const bh = 128;
     const gap = 22;
     const topY = 1248 - rows * bh - (rows - 1) * gap;
-    for (let i = 0; i < palette; i++) {
-      const row = Math.floor(i / perRow);
+    for (let p = 0; p < palette; p++) {
+      const row = Math.floor(p / perRow);
       const inRow = Math.min(perRow, palette - row * perRow);
-      const col = i % perRow;
+      const col = p % perRow;
       const rowW = inRow * bw + (inRow - 1) * gap;
       const cx = x - rowW / 2 + bw / 2 + col * (bw + gap);
       const cy = topY + bh / 2 + row * (bh + gap);
+      // 표시 위치 p 에 올 재료 id(라운드별 셔플). 색/라벨/탭은 모두 재료 id 기준이라 셔플해도 색은 일관.
+      const id = this.round.buttonOrder[p];
       const g = this.add.graphics();
-      this.drawButton(g, cx, cy, bw, bh, i, false);
-      const txt = this.add.text(cx, cy, this.content.ingredients[i], {
+      this.drawButton(g, cx, cy, bw, bh, id, false);
+      const txt = this.add.text(cx, cy, this.content.ingredients[id], {
         fontFamily: FONT, fontSize: '28px', color: MENU_COLOR.white,
       }).setOrigin(0.5).setStroke(MENU_COLOR.shadow, 5);
       const zone = this.add.zone(cx, cy, bw, bh).setInteractive({ useHandCursor: true });
       zone.setData('ui', true);
-      bindMenuPress(zone, () => this.onTap(i));
+      bindMenuPress(zone, () => this.onTap(id));
       this.buttonLayer.add([g, txt, zone]);
-      this.buttons.push({ idx: i, cx, cy, g });
+      this.buttons.push({ idx: id, cx, cy, g });
     }
   }
 
@@ -219,7 +221,7 @@ export class ServeScene extends Phaser.Scene {
     this.taps = [];
     this.matched = 0;
     const order = this.round.orders[this.orderIndex];
-    this.orderTime = order.recipe.length * (this.content.timePerRecipe ?? 1.6);
+    this.orderTime = order.recipe.length * this.round.timePerRecipe;
     this.timeLeft = this.orderTime;
     this.orderLabel.setText(`${COPY.orderLabel} ${this.orderIndex + 1}/${this.round.orders.length} · ${COPY.tap}`);
     this.drawOrder();
@@ -248,7 +250,14 @@ export class ServeScene extends Phaser.Scene {
       g.lineStyle(4, toInt(done ? MENU_COLOR.primary : MENU_COLOR.white), 0.95).strokeRoundedRect(cx - size / 2, y - size / 2, size, size, 18);
       this.orderLayer.add(g);
       if (done) {
-        const chk = this.add.text(cx, y, '✓', { fontFamily: FONT, fontSize: '46px', color: MENU_COLOR.primary }).setOrigin(0.5);
+        // 완료 체크(도형) — 특수문자 아이콘 금지 규칙 준수. 발주 시 전용 체크 에셋으로 교체.
+        const chk = this.add.graphics();
+        chk.lineStyle(9, toInt(MENU_COLOR.primary), 1);
+        chk.beginPath();
+        chk.moveTo(cx - 20, y + 2);
+        chk.lineTo(cx - 5, y + 18);
+        chk.lineTo(cx + 22, y - 18);
+        chk.strokePath();
         this.orderLayer.add(chk);
       } else if (i === this.matched) {
         // 다음에 넣을 칸 강조

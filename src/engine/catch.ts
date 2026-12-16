@@ -25,7 +25,9 @@ export const CatchContentSchema = z.object({
     spawnY: z.number(), // 재료가 나타나는 y(화면 위, 보통 음수)
     catchY: z.number().positive(), // 받이선 y(바구니가 선 높이)
     itemRadius: z.number().positive(),
-    basketHalfWidth: z.number().positive(),
+    basketHalfWidth: z.number().positive(), // 기본 바구니 반폭(티어가 덮어쓸 수 있음)
+    /** 동시 낙하 쌍의 최소 중심 간격(px). 한 쌍은 바구니로 둘 다 받을 수 없게 떨어뜨린다. */
+    pairMinGap: z.number().positive().optional(),
   }),
   /** 스폰 x 범위를 안쪽으로 당기는 비율(0=가장자리까지, 0.1=양쪽 10% 안쪽). */
   spawnMarginRatio: z.number().min(0).max(0.4),
@@ -55,7 +57,11 @@ export const CatchContentSchema = z.object({
           gapMin: z.number().positive(), // 스폰 간격 하한(초)
           gapMax: z.number().positive(), // 스폰 간격 상한(초)
           badChance: z.number().min(0).max(1), // 폭탄/상한 재료 확률
-          count: z.number().int().positive(), // 라운드당 재료 수
+          count: z.number().int().positive(), // 라운드당 낙하 슬롯 수(동시낙하면 슬롯당 2개)
+          /** 이 라운드의 바구니 반폭(px). 생략 시 physics.basketHalfWidth. 후반일수록 좁혀 난이도↑. */
+          basketHalfWidth: z.number().positive().optional(),
+          /** 이 슬롯이 '동시 낙하 쌍'(좋은 1 + 폭탄 1, 멀리 떨어져 동시 낙하)이 될 확률. */
+          doubleChance: z.number().min(0).max(1).optional(),
         }),
       )
       .min(1),
@@ -80,6 +86,7 @@ export interface CatchSpawn {
 export interface CatchRound {
   index: number;
   fallSpeed: number;
+  basketHalfWidth: number; // 이 라운드의 유효 바구니 반폭(난이도 축)
   duration: number; // 라운드 길이(초) — 마지막 재료가 받이선을 지나고 여유까지
   spawns: CatchSpawn[];
 }
@@ -131,17 +138,44 @@ export function makeCatchRound(content: CatchContent, seed: number, roundIndex: 
   const lo = margin;
   const hi = width - margin;
 
+  const half = tier.basketHalfWidth ?? content.physics.basketHalfWidth;
+  const doubleChance = tier.doubleChance ?? 0;
+  // 쌍 최소 간격: 명시값 없으면 '유효폭+재료반경'의 2.5배(한 위치에서 둘 다 못 받는 거리).
+  const pairGap = content.physics.pairMinGap ?? (half + content.physics.itemRadius) * 2.5;
+
   const spawns: CatchSpawn[] = [];
+  let idx = 0;
   let t = tier.gapMin; // 첫 재료는 살짝 뒤에
-  for (let i = 0; i < tier.count; i++) {
-    const x = rng.range(lo, hi);
-    const kind: CatchKind = rng.next() < tier.badChance ? 'bad' : 'good';
-    spawns.push({ index: i, t0: t, x, kind });
+  for (let slot = 0; slot < tier.count; slot++) {
+    // ⚠ 드로우 순서 보존: doubleChance가 0이면 rng.next()를 호출하지 않아(단축평가)
+    //    동시낙하 없는 라운드의 스폰은 이전 버전과 완전히 동일하다.
+    const isDouble = doubleChance > 0 && rng.next() < doubleChance;
+    if (isDouble) {
+      const a = rng.range(lo, hi);
+      const leftRoom = a - lo;
+      const rightRoom = hi - a;
+      let b: number;
+      if (rightRoom >= pairGap && (leftRoom < pairGap || rng.next() < 0.5)) {
+        b = rng.range(a + pairGap, hi);
+      } else if (leftRoom >= pairGap) {
+        b = rng.range(lo, a - pairGap);
+      } else {
+        b = a + pairGap <= hi ? a + pairGap : a - pairGap; // 범위가 좁으면 끝으로 강제
+      }
+      // 한 쌍 = 좋은 재료 1 + 폭탄 1(멀리). 어느 쪽이 좋은지 랜덤 → "골라 받고 피하기".
+      const goodIsA = rng.next() < 0.5;
+      spawns.push({ index: idx++, t0: t, x: goodIsA ? a : b, kind: 'good' });
+      spawns.push({ index: idx++, t0: t, x: goodIsA ? b : a, kind: 'bad' });
+    } else {
+      const x = rng.range(lo, hi);
+      const kind: CatchKind = rng.next() < tier.badChance ? 'bad' : 'good';
+      spawns.push({ index: idx++, t0: t, x, kind });
+    }
     t += rng.range(tier.gapMin, tier.gapMax);
   }
   const crossTau = (content.physics.catchY - content.physics.spawnY) / tier.fallSpeed;
   const duration = t + crossTau + 0.4;
-  return { index: roundIndex, fallSpeed: tier.fallSpeed, duration, spawns };
+  return { index: roundIndex, fallSpeed: tier.fallSpeed, basketHalfWidth: half, duration, spawns };
 }
 
 /** 모든 재료 공통: 받이선을 지나기까지 걸리는 시간(등속이므로 상수). */
@@ -183,6 +217,7 @@ export interface CatchResult {
  */
 export function resolveCatch(
   content: CatchContent,
+  round: CatchRound,
   spawn: CatchSpawn,
   basketX: number,
   combo: number,
@@ -190,10 +225,11 @@ export function resolveCatch(
 ): CatchResult {
   const p = content.physics;
   const s = content.scoring;
+  const half = round.basketHalfWidth; // 라운드별 유효 반폭(난이도 축)
   const offset = basketX - spawn.x;
-  const reach = p.basketHalfWidth + p.itemRadius + mods.reach;
+  const reach = half + p.itemRadius + mods.reach;
   const caught = Math.abs(offset) <= reach;
-  const perfectReach = p.basketHalfWidth * s.perfectReachRatio + mods.perfectReach;
+  const perfectReach = half * s.perfectReachRatio + mods.perfectReach;
 
   if (spawn.kind === 'bad') {
     const score = caught ? -s.badPenalty : 0;
@@ -249,7 +285,7 @@ export function simulateRound(
 
   const n = Math.min(basketXs.length, round.spawns.length);
   for (let i = 0; i < n; i++) {
-    const r = resolveCatch(content, round.spawns[i], basketXs[i], combo, mods);
+    const r = resolveCatch(content, round, round.spawns[i], basketXs[i], combo, mods);
     results.push(r);
     score = Math.max(0, score + r.score);
     if (r.kind === 'bad') {
