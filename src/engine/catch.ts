@@ -60,8 +60,14 @@ export const CatchContentSchema = z.object({
           count: z.number().int().positive(), // 라운드당 낙하 슬롯 수(동시낙하면 슬롯당 2개)
           /** 이 라운드의 바구니 반폭(px). 생략 시 physics.basketHalfWidth. 후반일수록 좁혀 난이도↑. */
           basketHalfWidth: z.number().positive().optional(),
-          /** 이 슬롯이 '동시 낙하 쌍'(좋은 1 + 폭탄 1, 멀리 떨어져 동시 낙하)이 될 확률. */
+          /** 이 슬롯이 '동시 낙하 쌍'(멀리 떨어져 동시 낙하)이 될 확률. */
           doubleChance: z.number().min(0).max(1).optional(),
+          /**
+           * 동시 낙하 쌍이 '둘 다 좋은 재료'일 확률(기본 0 = 항상 좋은1+폭탄1).
+           * 둘 다 좋으면 바구니는 한 곳에만 있을 수 있어 반드시 하나는 포기해야 한다
+           *  → 즉시추적으로도 못 푸는 '희생 선택' 난이도 축(후반일수록↑).
+           */
+          pairBothGood: z.number().min(0).max(1).optional(),
         }),
       )
       .min(1),
@@ -162,10 +168,20 @@ export function makeCatchRound(content: CatchContent, seed: number, roundIndex: 
       } else {
         b = a + pairGap <= hi ? a + pairGap : a - pairGap; // 범위가 좁으면 끝으로 강제
       }
-      // 한 쌍 = 좋은 재료 1 + 폭탄 1(멀리). 어느 쪽이 좋은지 랜덤 → "골라 받고 피하기".
-      const goodIsA = rng.next() < 0.5;
-      spawns.push({ index: idx++, t0: t, x: goodIsA ? a : b, kind: 'good' });
-      spawns.push({ index: idx++, t0: t, x: goodIsA ? b : a, kind: 'bad' });
+      // ⚠ 드로우 순서 보존: pairBothGood가 0/미설정이면 rng.next()를 호출하지 않아
+      //    기존 '좋은1+폭탄1' 쌍의 스폰 스트림이 그대로 유지된다.
+      const pairBothGood = tier.pairBothGood ?? 0;
+      const bothGood = pairBothGood > 0 && rng.next() < pairBothGood;
+      if (bothGood) {
+        // 둘 다 좋은 재료(멀리) → 한 번에 하나만 받을 수 있어 하나는 포기(콤보 끊김).
+        spawns.push({ index: idx++, t0: t, x: a, kind: 'good' });
+        spawns.push({ index: idx++, t0: t, x: b, kind: 'good' });
+      } else {
+        // 한 쌍 = 좋은 재료 1 + 폭탄 1(멀리). 어느 쪽이 좋은지 랜덤 → "골라 받고 피하기".
+        const goodIsA = rng.next() < 0.5;
+        spawns.push({ index: idx++, t0: t, x: goodIsA ? a : b, kind: 'good' });
+        spawns.push({ index: idx++, t0: t, x: goodIsA ? b : a, kind: 'bad' });
+      }
     } else {
       const x = rng.range(lo, hi);
       const kind: CatchKind = rng.next() < tier.badChance ? 'bad' : 'good';

@@ -32,6 +32,30 @@ function perfectCeiling(seed: number): number {
   return total;
 }
 
+/**
+ * 현실적 바구니 위치열: 같은 t0에는 바구니가 한 곳에만 있을 수 있다.
+ * → '둘 다 좋은' 쌍은 먼저 나온 하나만 받고 나머지는 포기(먼 곳). 폭탄은 항상 회피.
+ */
+function realisticBasketXs(round: CatchRound): number[] {
+  const seenT0 = new Set<number>();
+  return round.spawns.map((s) => {
+    if (s.kind !== 'good') return s.x + 1e6; // 폭탄 회피
+    const key = Math.round(s.t0 * 1000);
+    if (seenT0.has(key)) return s.x + 1e6; // 같은 t0에 이미 한 좋은 재료를 받는 중 → 포기
+    seenT0.add(key);
+    return s.x; // 이 t0의 첫 좋은 재료를 정중앙으로 받음
+  });
+}
+
+function realisticCeiling(seed: number): number {
+  let total = 0;
+  for (let r = 0; r < content.rounds.count; r++) {
+    const round = makeCatchRound(content, seed, r);
+    total += simulateRound(content, seed, r, realisticBasketXs(round)).score;
+  }
+  return total;
+}
+
 describe('catch-drop content', () => {
   it('스키마를 통과한다', () => {
     expect(content.rounds.tiers.length).toBeGreaterThanOrEqual(1);
@@ -49,9 +73,12 @@ describe('catch-drop content', () => {
     expect(first.badChance).toBe(0); // 첫 라운드는 학습(폭탄 없음)
   });
 
-  it('금메달컷은 전-재료 완벽 천장보다 낮다(도달 가능해야 한다)', () => {
-    const ceiling = perfectCeiling(2024);
-    expect(content.medals!.gold).toBeLessThan(ceiling);
+  it('금메달컷은 현실적 천장(한 바구니 제약)보다 낮다(도달 가능해야 한다)', () => {
+    // 여러 시드의 현실적 천장 최소값보다도 금메달컷이 낮아야 어떤 시드에서도 도달 가능.
+    let minReal = Infinity;
+    for (let s = 1; s <= 24; s++) minReal = Math.min(minReal, realisticCeiling(s * 1337));
+    expect(content.medals!.gold).toBeLessThan(minReal);
+    expect(content.medals!.gold).toBeLessThan(perfectCeiling(2024));
     expect(content.medals!.bronze).toBeLessThan(content.medals!.silver);
     expect(content.medals!.silver).toBeLessThan(content.medals!.gold);
   });
@@ -97,15 +124,16 @@ describe('난이도 축 — 바구니 폭 축소 + 동시낙하', () => {
     for (let i = 1; i < widths.length; i++) expect(widths[i]).toBeLessThanOrEqual(widths[i - 1]);
     expect(widths[widths.length - 1]).toBeLessThan(widths[0]); // 실제로 좁아지긴 해야 함
   });
-  it('동시낙하 쌍은 같은 t0·좋은1+폭탄1·간격이 pairMinGap 이상', () => {
+  it('동시낙하 쌍은 같은 t0·2개·간격이 pairMinGap 이상(좋은1+폭탄1 또는 둘다좋음)', () => {
     const tiers = content.rounds.tiers;
     const dblRound = tiers.findIndex((t) => (t.doubleChance ?? 0) > 0);
     expect(dblRound).toBeGreaterThanOrEqual(0);
     const pairGap = content.physics.pairMinGap ?? 0;
     expect(pairGap).toBeGreaterThan(0);
-    // 여러 시드를 돌려 적어도 한 번은 동시낙하 쌍이 생기는지 + 생겼다면 규칙을 지키는지 확인.
-    let sawPair = false;
-    for (let seed = 1; seed <= 40; seed++) {
+    // 여러 시드를 돌려 쌍이 생기는지 + 규칙(2개·간격·허용 종류조합)을 지키는지 확인.
+    let sawGoodBad = false;
+    let sawBothGood = false;
+    for (let seed = 1; seed <= 60; seed++) {
       const round = makeCatchRound(content, seed * 101, dblRound);
       const byT0 = new Map<number, typeof round.spawns>();
       for (const s of round.spawns) {
@@ -114,14 +142,42 @@ describe('난이도 축 — 바구니 폭 축소 + 동시낙하', () => {
       }
       for (const group of byT0.values()) {
         if (group.length < 2) continue;
-        sawPair = true;
         expect(group.length).toBe(2);
-        const kinds = group.map((g) => g.kind).sort();
-        expect(kinds).toEqual(['bad', 'good']);
         expect(Math.abs(group[0].x - group[1].x)).toBeGreaterThanOrEqual(pairGap - 1e-6);
+        const kinds = group.map((g) => g.kind).sort().join('+');
+        expect(['bad+good', 'good+good']).toContain(kinds);
+        if (kinds === 'bad+good') sawGoodBad = true;
+        else sawBothGood = true;
       }
     }
-    expect(sawPair).toBe(true);
+    expect(sawGoodBad).toBe(true); // 골라받고 피하기 쌍
+    expect(sawBothGood).toBe(true); // 둘 다 좋은(희생 선택) 쌍
+  });
+
+  it('둘 다 좋은 쌍은 즉시추적으로도 하나는 반드시 놓친다(희생)', () => {
+    // pairBothGood가 가장 높은 라운드에서, 같은 t0의 두 좋은 재료는 한 바구니 위치로 동시에 못 받는다.
+    const lastTier = content.rounds.tiers[content.rounds.tiers.length - 1];
+    expect(lastTier.pairBothGood ?? 0).toBeGreaterThan(0);
+    const r = content.rounds.count - 1;
+    const reach = makeCatchRound(content, 1, r).basketHalfWidth + content.physics.itemRadius;
+    let checked = false;
+    for (let seed = 1; seed <= 60 && !checked; seed++) {
+      const round = makeCatchRound(content, seed * 7, r);
+      const byT0 = new Map<number, typeof round.spawns>();
+      for (const s of round.spawns) {
+        const key = Math.round(s.t0 * 1000);
+        (byT0.get(key) ?? byT0.set(key, []).get(key)!).push(s);
+      }
+      for (const group of byT0.values()) {
+        if (group.length === 2 && group.every((g) => g.kind === 'good')) {
+          // 한 재료를 정확히 받는 바구니 위치에선 다른 재료는 유효폭 밖(간격 > 2·reach).
+          expect(Math.abs(group[0].x - group[1].x)).toBeGreaterThan(2 * reach);
+          checked = true;
+          break;
+        }
+      }
+    }
+    expect(checked).toBe(true);
   });
 });
 
