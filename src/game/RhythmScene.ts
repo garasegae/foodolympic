@@ -5,15 +5,12 @@ import {
   resolveBeat,
   rhythmMedal,
   rhythmPointsToNext,
-  rhythmModsFromStats,
   NEUTRAL_RHYTHM_MODS,
   type RhythmContent,
   type RhythmRound,
   type RhythmMods,
   type Grade,
 } from '../engine/rhythm';
-import { validateCharacters } from '../engine/characters';
-import rawChars from '../content/characters.json';
 import { MENU_COLOR, RHYTHM_FEEDBACK } from './palette';
 import { ART, FONT, MOTION, TEX, toInt } from './art';
 import { burgerFeedback } from './burgerArt';
@@ -81,10 +78,6 @@ export class RhythmScene extends Phaser.Scene {
     this.tournament = data.tournament;
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.athleteId = data.athleteId ?? 'gimbap';
-    // 선택 선수의 스탯 → 리듬 보정(정밀=퍼펙트창, 안정=굿창/미스관용, 파워=점수배수).
-    const roster = validateCharacters(rawChars).roster;
-    const athlete = roster.find((c) => c.id === this.athleteId) ?? roster[0];
-    this.mods = rhythmModsFromStats(athlete.stats, this.content);
     this.athleteTimer = undefined;
     this.malletTimer = undefined;
     rhythmFeedback.refreshPreferences();

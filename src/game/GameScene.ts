@@ -380,20 +380,6 @@ export class GameScene extends Phaser.Scene {
     const description = featured.tagline ?? featured.kind;
     items.push(this.menuText(center, 700, description, 30, D.hud, MENU_COLOR.secondary));
 
-    const stats = [featured.stats.power, featured.stats.precision, featured.stats.stability];
-    stats.forEach((value, index) => {
-      const x = 158 + index * 202;
-      const color = [COLOR.power, COLOR.precision, COLOR.stability][index];
-      const track = this.add.graphics().setDepth(D.hud);
-      track.fillStyle(toInt(MENU_COLOR.inactive));
-      track.fillRoundedRect(x - 66, 786, 132, 12, 6);
-      if (value > 0) {
-        track.fillStyle(toInt(color));
-        track.fillRoundedRect(x - 66, 786, 132 * value, 12, 6);
-      }
-      items.push(this.menuText(x, 759, copy.stats[index], 29), track);
-    });
-
     const first = Phaser.Math.Clamp(active - 1, 0, Math.max(0, roster.length - 3));
     const visible = roster.slice(first, first + 3);
     const lineupY = 935;

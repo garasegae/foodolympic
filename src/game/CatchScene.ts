@@ -6,15 +6,12 @@ import {
   resolveCatch,
   catchMedal,
   catchPointsToNext,
-  catchModsFromStats,
   NEUTRAL_CATCH_MODS,
   type CatchContent,
   type CatchRound,
   type CatchSpawn,
   type CatchMods,
 } from '../engine/catch';
-import { validateCharacters } from '../engine/characters';
-import rawChars from '../content/characters.json';
 import { MENU_COLOR, CATCH_FEEDBACK } from './palette';
 import { ART, FONT, MOTION, TEX, toInt } from './art';
 import { burgerFeedback } from './burgerArt';
@@ -90,9 +87,6 @@ export class CatchScene extends Phaser.Scene {
     this.tournament = data.tournament;
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.athleteId = data.athleteId ?? 'gimbap';
-    const roster = validateCharacters(rawChars).roster;
-    const athlete = roster.find((c) => c.id === this.athleteId) ?? roster[0];
-    this.mods = catchModsFromStats(athlete.stats, this.content);
     this.fb.refreshPreferences();
     this.totalScore = 0;
     this.combo = 0;

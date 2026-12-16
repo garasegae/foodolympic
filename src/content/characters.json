@@ -1,8 +1,8 @@
 {
-  "effect": { "powerSpan": 0.22, "precisionSpan": 0.5, "stabilitySpan": 0.7 },
+  "effect": { "powerSpan": 0, "precisionSpan": 0, "stabilitySpan": 0 },
   "roster": [
-    { "id": "gimbap", "name": "김밥", "kind": "밸런스", "tagline": "삼박자가 고른 올라운더 — 어느 종목이든 무난", "stats": { "power": 0.5, "precision": 0.5, "stability": 0.5 }, "locked": false },
-    { "id": "hotdog", "name": "핫도그", "kind": "파워", "tagline": "한 방이 큰 고득점형 — 정확히 맞추면 폭발", "stats": { "power": 0.85, "precision": 0.4, "stability": 0.25 }, "locked": false },
-    { "id": "macaron", "name": "마카롱", "kind": "테크닉", "tagline": "퍼펙트 판정이 넓은 정밀형 — 꾸준히 안정 득점", "stats": { "power": 0.35, "precision": 0.85, "stability": 0.3 }, "locked": false }
+    { "id": "gimbap", "name": "김밥", "kind": "국민 간식", "tagline": "김으로 꽉 싸맨 속 알찬 대표 선수", "stats": { "power": 0.5, "precision": 0.5, "stability": 0.5 }, "locked": false },
+    { "id": "hotdog", "name": "핫도그", "kind": "길거리 스타", "tagline": "케첩 머스터드 쫙 — 길쭉한 에너지 덩어리", "stats": { "power": 0.5, "precision": 0.5, "stability": 0.5 }, "locked": false },
+    { "id": "macaron", "name": "마카롱", "kind": "디저트 멋쟁이", "tagline": "알록달록, 디저트 진열대의 패셔니스타", "stats": { "power": 0.5, "precision": 0.5, "stability": 0.5 }, "locked": false }
   ]
 }

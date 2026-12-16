@@ -12,7 +12,6 @@ import { TOURNEY, startTournamentEvent, type TournamentCtx } from './tournamentF
 import { todayKey, readStreak } from './daily';
 
 const T = menu.tournament;
-const SEL = menu.selection;
 
 // 종목 키 → 허브 썸네일 텍스처.
 const EVENT_THUMB: Record<string, string> = {
@@ -172,19 +171,6 @@ export class TournamentScene extends Phaser.Scene {
     const trait = c.tagline ?? '';
     this.infoObjects.push(this.text(x, 540, `${c.name}  ·  ${c.kind}`, 36, MENU_COLOR.ink));
     this.infoObjects.push(this.text(x, 585, trait, 27, MENU_COLOR.secondary));
-
-    // 스탯바 3종(수평 트레이드오프)
-    const stats = [c.stats.power, c.stats.precision, c.stats.stability];
-    const barW = 150;
-    stats.forEach((v, i) => {
-      const bx = x + (i - 1) * 190;
-      const by = 660;
-      const bg = this.add.graphics().setDepth(6);
-      bg.fillStyle(toInt(MENU_COLOR.courtTint)).fillRoundedRect(bx - barW / 2, by, barW, 16, 8);
-      bg.fillStyle(toInt(MENU_COLOR.primary)).fillRoundedRect(bx - barW / 2, by, Math.max(14, barW * v), 16, 8);
-      this.infoObjects.push(bg);
-      this.infoObjects.push(this.text(bx, by + 36, SEL.stats[i], 26, MENU_COLOR.secondary));
-    });
   }
 
   private startTournament() {

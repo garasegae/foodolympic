@@ -6,14 +6,11 @@ import {
   pourFillAt,
   pourMedal,
   pourPointsToNext,
-  pourModsFromStats,
   NEUTRAL_POUR_MODS,
   type PourContent,
   type PourRound,
   type PourMods,
 } from '../engine/pour';
-import { validateCharacters } from '../engine/characters';
-import rawChars from '../content/characters.json';
 import { MENU_COLOR } from './palette';
 import { ART, FONT, MOTION, TEX, toInt } from './art';
 import { burgerFeedback } from './burgerArt';
@@ -92,10 +89,6 @@ export class PourScene extends Phaser.Scene {
     this.tournament = data.tournament;
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.athleteId = data.athleteId ?? 'gimbap';
-    // 선택 선수의 스탯 → 음료 보정(정밀=퍼펙트창, 안정=넘침관용, 파워=점수배수).
-    const roster = validateCharacters(rawChars).roster;
-    const athlete = roster.find((c) => c.id === this.athleteId) ?? roster[0];
-    this.mods = pourModsFromStats(athlete.stats, this.content);
     this.athleteTimer = undefined;
     this.totalScore = 0;
     this.combo = 0;

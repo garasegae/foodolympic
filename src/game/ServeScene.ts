@@ -5,16 +5,13 @@ import {
   resolveOrder,
   serveMedal,
   servePointsToNext,
-  serveModsFromStats,
   NEUTRAL_SERVE_MODS,
   type ServeContent,
   type ServeRound,
   type ServeMods,
 } from '../engine/serve';
-import { validateCharacters } from '../engine/characters';
-import rawChars from '../content/characters.json';
 import { MENU_COLOR, SERVE_FEEDBACK } from './palette';
-import { ART, FONT, MOTION, TEX, toInt } from './art';
+import { FONT, TEX, toInt } from './art';
 import { burgerFeedback } from './burgerArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
 import { loadFestivalArt, serveFeedback } from './festivalEventArt';
@@ -32,7 +29,6 @@ const TICKET = { width: 648, top: 286, height: 214, inset: 28, chipY: 429, chipG
 const PALETTE_BUTTON = { width: 196, height: 128, gap: 22, bottom: 1248 };
 
 type Phase = 'playing' | 'rounddone' | 'done';
-type Pose = 'idle' | 'happy' | 'sad';
 interface IngredientButton {
   idx: number;
   cx: number;
@@ -65,8 +61,6 @@ export class ServeScene extends Phaser.Scene {
   private orderTime = 0;
 
   private readonly fb = serveFeedback;
-  private athlete!: Phaser.GameObjects.Image;
-  private athleteTimer?: Phaser.Time.TimerEvent;
   private roundText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
   private comboText!: Phaser.GameObjects.Text;
@@ -89,9 +83,6 @@ export class ServeScene extends Phaser.Scene {
     this.tournament = data.tournament;
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.athleteId = data.athleteId ?? 'gimbap';
-    const roster = validateCharacters(rawChars).roster;
-    const athlete = roster.find((c) => c.id === this.athleteId) ?? roster[0];
-    this.mods = serveModsFromStats(athlete.stats, this.content);
     this.fb.refreshPreferences();
     this.totalScore = 0;
     this.combo = 0;
@@ -100,19 +91,15 @@ export class ServeScene extends Phaser.Scene {
     this.orderIndex = 0;
     this.taps = [];
     this.matched = 0;
-    this.athleteTimer = undefined;
     this.buttons = [];
     this.gradeLabel = undefined;
   }
 
   preload() {
-    const id = this.athleteId;
-    const shared = ['bg_clean', 'medal_gold', 'medal_silver', 'medal_bronze',
-      `char_${id}_face_happy`, `char_${id}_face_sad`];
+    const shared = ['bg_clean', 'medal_gold', 'medal_silver', 'medal_bronze'];
     for (const key of shared) {
       if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     }
-    if (!this.textures.exists(`char_${id}`)) this.load.image(`char_${id}`, TEX[`char_${id}`]);
     if (!this.textures.exists('icon_pause')) this.load.svg('icon_pause', TEX.icon_pause, { width: 64, height: 64 });
     loadFestivalArt(this, [
       ...this.content.ingredients.map((_, index) => this.ingredientTexture(index)),
@@ -122,8 +109,6 @@ export class ServeScene extends Phaser.Scene {
 
   create() {
     mountFestivalBackdrop(this, 'bg_clean');
-    this.athlete = this.add.image(0, 0, `char_${this.athleteId}`).setDepth(D.chip);
-    this.setAthlete('idle');
     const x = this.content.world.width / 2;
     this.ticket = this.panel(x, TICKET.top + TICKET.height / 2, TICKET.width, TICKET.height, D.order);
     this.timerBar = this.add.graphics().setDepth(D.order + 1);
@@ -309,14 +294,12 @@ export class ServeScene extends Phaser.Scene {
       this.flashGrade(COPY.perfect, SERVE_FEEDBACK.perfect, 52, this.content.world.width / 2, 540);
       this.fb.firePitched('serve_perfect', this.combo);
       this.orderFx('serve_fx_perfect');
-      this.reactAthlete('happy');
     } else {
       this.combo = 0;
       this.flawed = true;
       this.judged += 1;
       this.flashGrade(COPY.served, SERVE_FEEDBACK.good, 46, this.content.world.width / 2, 540);
       this.fb.fire('serve_complete');
-      if (this.combo % 3 === 0) this.reactAthlete('happy');
     }
     this.floatScore(res.score, this.content.world.width / 2, 603);
     this.advanceOrder();
@@ -329,7 +312,6 @@ export class ServeScene extends Phaser.Scene {
     this.flashGrade(COPY.timeout, SERVE_FEEDBACK.mistake, 46, this.content.world.width / 2, 540);
     this.fb.fire('serve_timeout');
     this.orderFx('serve_fx_mistake');
-    this.reactAthlete('sad');
     this.advanceOrder();
   }
 
@@ -390,26 +372,6 @@ export class ServeScene extends Phaser.Scene {
     else this.tweens.add({ targets: t, y: y - 46, alpha: 0, duration: 460, ease: 'Quad.easeIn', onComplete: () => t.destroy() });
   }
 
-  private setAthlete(pose: Pose) {
-    const id = this.athleteId;
-    const reaction = `char_${id}_face_${pose}`;
-    const useReaction = pose !== 'idle' && this.textures.exists(reaction) && ART[reaction];
-    const art = useReaction ? ART[reaction] : ART[`char_${id}_idle`];
-    if (!art) return;
-    this.athlete.setTexture(useReaction ? reaction : `char_${id}`)
-      .setOrigin(art.pivotPx[0] / art.framePx[0], art.pivotPx[1] / art.framePx[1])
-      .setDisplaySize(140, 140).setPosition(108, 760);
-  }
-
-  private reactAthlete(pose: 'happy' | 'sad') {
-    this.athleteTimer?.remove();
-    this.setAthlete(pose);
-    this.athleteTimer = this.time.delayedCall(
-      pose === 'happy' ? MOTION.athlete.happyMs : MOTION.athlete.sadMs,
-      () => this.setAthlete('idle'),
-    );
-  }
-
   private endRound() {
     this.phase = 'rounddone';
     const next = this.roundIndex + 1;
@@ -423,7 +385,6 @@ export class ServeScene extends Phaser.Scene {
   private showDone() {
     this.phase = 'done';
     this.hud.setVisible(false);
-    this.athlete.setVisible(false);
     this.ticket.setVisible(false);
     this.buttons.forEach((button) => button.release?.remove());
     this.buttonLayer.removeAll(true);

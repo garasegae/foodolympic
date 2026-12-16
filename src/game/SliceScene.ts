@@ -8,15 +8,12 @@ import {
   hazardPenalty,
   sliceMedal,
   slicePointsToNext,
-  sliceModsFromStats,
   NEUTRAL_SLICE_MODS,
   type SliceContent,
   type SliceRound,
   type SliceSpawn,
   type SliceMods,
 } from '../engine/slice';
-import { validateCharacters } from '../engine/characters';
-import rawChars from '../content/characters.json';
 import { MENU_COLOR, SLICE_FEEDBACK } from './palette';
 import { ART, FONT, MOTION, TEX, toInt } from './art';
 import { burgerFeedback } from './burgerArt';
@@ -104,9 +101,6 @@ export class SliceScene extends Phaser.Scene {
     this.tournament = data.tournament;
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.athleteId = data.athleteId ?? 'gimbap';
-    const roster = validateCharacters(rawChars).roster;
-    const athlete = roster.find((c) => c.id === this.athleteId) ?? roster[0];
-    this.mods = sliceModsFromStats(athlete.stats, this.content);
     this.hitRadius = this.content.physics.radius + this.mods.radius;
     this.itemH = this.content.physics.objectWidth * (201 / 900);
     this.athleteTimer = undefined;

@@ -6,15 +6,12 @@ import {
   resolveDrop,
   burgerMedal,
   burgerPointsToNext,
-  burgerModsFromStats,
   NEUTRAL_BURGER_MODS,
   type BurgerContent,
   type BurgerRound,
   type BurgerMods,
   type StackLayer,
 } from '../engine/burgerstack';
-import { validateCharacters } from '../engine/characters';
-import rawChars from '../content/characters.json';
 import { MENU_COLOR } from './palette';
 import { ART, FONT, MOTION, TEX, toInt } from './art';
 import { BURGER_ASSETS, INGREDIENTS, burgerFeedback, burgerTexture } from './burgerArt';
@@ -79,10 +76,6 @@ export class BurgerScene extends Phaser.Scene {
     this.tournament = data.tournament;
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.athleteId = data.athleteId ?? 'gimbap';
-    // 선택 선수의 스탯 → 햄버거 보정(정밀=퍼펙트창, 안정=관용, 파워=점수배수).
-    const roster = validateCharacters(rawChars).roster;
-    const athlete = roster.find((c) => c.id === this.athleteId) ?? roster[0];
-    this.mods = burgerModsFromStats(athlete.stats, this.content);
     this.athleteTimer = undefined;
     this.active = undefined;
     this.topBun = undefined;
