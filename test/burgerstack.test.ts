@@ -70,6 +70,38 @@ describe('burger-stack content', () => {
     expect(content.rounds.count).toBeGreaterThan(0);
     expect(content.medals).toBeDefined();
   });
+
+  it('슬라이더 움직임은 예측 가능 — 전 라운드 사인 흔들림 0(일정 속도 왕복)', () => {
+    for (const tier of content.rounds.tiers) {
+      expect(tier.sway).toBe(0);
+      expect(tier.swayFreq).toBe(0);
+    }
+  });
+
+  it('후반일수록 빠르고 조각이 좁다(난이도=속도↑·폭↓, 예고 없는 흔들림 아님)', () => {
+    const t = content.rounds.tiers;
+    for (let i = 1; i < t.length; i++) {
+      expect(t[i].speed).toBeGreaterThan(t[i - 1].speed);
+      expect(t[i].halfWidth).toBeLessThanOrEqual(t[i - 1].halfWidth);
+    }
+    expect(t[t.length - 1].halfWidth).toBeLessThan(t[0].halfWidth);
+  });
+
+  it('sway=0이면 슬라이더는 순수 삼각파(일정 속도) — 속도 일정 구간 확인', () => {
+    const round = makeBurgerRound(content, 7, 4);
+    expect(round.sway).toBe(0);
+    // 삼각파는 꺾이는 지점을 빼면 |속도|가 일정하다. 꺾임을 피한 창에서 연속 속도가 같다.
+    const period = (4 * round.travelHalf) / round.speed;
+    const dt = 0.001;
+    const t0 = period * 0.3; // 상승 구간 내부(꺾임 회피)
+    const speeds: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const a = sliderX(round, t0 + i * dt);
+      const b = sliderX(round, t0 + (i + 1) * dt);
+      speeds.push(Math.abs(b - a) / dt);
+    }
+    for (const v of speeds) expect(v).toBeCloseTo(round.speed, 1);
+  });
 });
 
 describe('결정론', () => {

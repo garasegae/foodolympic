@@ -18,15 +18,15 @@
     "missPenalty": 0
   },
   "statMods": { "radiusSpan": 22, "hazardGraceSpan": 0.6, "scoreMultSpan": 0.3 },
-  "medals": { "gold": 3400, "silver": 2500, "bronze": 1500 },
+  "medals": { "gold": 4000, "silver": 2900, "bronze": 1700 },
   "rounds": {
     "count": 5,
     "tiers": [
-      { "produce": 4, "hazards": 0, "airtime": 2.1, "interval": 0.95, "jitter": 0.12, "salvoChance": 0 },
-      { "produce": 5, "hazards": 1, "airtime": 2.0, "interval": 0.86, "jitter": 0.15, "salvoChance": 0.1 },
-      { "produce": 5, "hazards": 1, "airtime": 1.86, "interval": 0.78, "jitter": 0.18, "salvoChance": 0.18 },
-      { "produce": 6, "hazards": 2, "airtime": 1.72, "interval": 0.7, "jitter": 0.2, "salvoChance": 0.28 },
-      { "produce": 6, "hazards": 2, "airtime": 1.6, "interval": 0.62, "jitter": 0.22, "salvoChance": 0.36 }
+      { "produce": 4, "hazards": 0, "airtime": 2.0,  "interval": 0.9,  "jitter": 0.12, "salvoChance": 0 },
+      { "produce": 5, "hazards": 1, "airtime": 1.84, "interval": 0.76, "jitter": 0.16, "salvoChance": 0.14 },
+      { "produce": 6, "hazards": 2, "airtime": 1.68, "interval": 0.64, "jitter": 0.2,  "salvoChance": 0.28 },
+      { "produce": 7, "hazards": 2, "airtime": 1.52, "interval": 0.54, "jitter": 0.22, "salvoChance": 0.4 },
+      { "produce": 8, "hazards": 3, "airtime": 1.38, "interval": 0.46, "jitter": 0.24, "salvoChance": 0.52 }
     ]
   }
 }

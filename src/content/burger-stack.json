@@ -11,11 +11,11 @@
     "count": 5,
     "layersPerRound": 8,
     "tiers": [
-      { "speed": 260, "sway": 0,  "swayFreq": 0,   "halfWidth": 150 },
-      { "speed": 320, "sway": 0,  "swayFreq": 0,   "halfWidth": 140 },
-      { "speed": 360, "sway": 36, "swayFreq": 0.6, "halfWidth": 130 },
-      { "speed": 420, "sway": 54, "swayFreq": 0.8, "halfWidth": 120 },
-      { "speed": 480, "sway": 84, "swayFreq": 1.0, "halfWidth": 110 }
+      { "speed": 240, "sway": 0, "swayFreq": 0, "halfWidth": 150 },
+      { "speed": 300, "sway": 0, "swayFreq": 0, "halfWidth": 138 },
+      { "speed": 370, "sway": 0, "swayFreq": 0, "halfWidth": 128 },
+      { "speed": 450, "sway": 0, "swayFreq": 0, "halfWidth": 118 },
+      { "speed": 540, "sway": 0, "swayFreq": 0, "halfWidth": 108 }
     ]
   }
 }
