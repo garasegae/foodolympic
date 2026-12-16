@@ -14,24 +14,32 @@ import {
 import { validateCharacters } from '../engine/characters';
 import rawChars from '../content/characters.json';
 import { MENU_COLOR, SERVE_FEEDBACK } from './palette';
-import { ART, AUDIO, AUDIO_MIX, FONT, MOTION, TEX, toInt } from './art';
-import { FeedbackBus, type AudioConfig } from './audio';
+import { ART, FONT, MOTION, TEX, toInt } from './art';
 import { burgerFeedback } from './burgerArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
+import { loadFestivalArt, serveFeedback } from './festivalEventArt';
 import { bindMenuPress } from './menuPress';
 import { EVENT_HEADER, installPauseButton } from './pause';
 import rawServe from '../content/serve-order.json';
-import rawSushiAudio from '../content/sushi-toss.json';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
-import { JUICE, COMBO_MIX, flawlessFinale } from './juice';
+import { JUICE, flawlessFinale } from './juice';
 
 const BEST_KEY = 'foodolympic.serve.best.v1';
 const D = { chip: 16, order: 20, fx: 60, hud: 100, done: 200 };
 const COPY = menu.serve;
+const TICKET = { width: 648, top: 286, height: 214, inset: 28, chipY: 429, chipGap: 9 };
+const PALETTE_BUTTON = { width: 196, height: 128, gap: 22, bottom: 1248 };
 
 type Phase = 'playing' | 'rounddone' | 'done';
 type Pose = 'idle' | 'happy' | 'sad';
+interface IngredientButton {
+  idx: number;
+  cx: number;
+  cy: number;
+  frame: Phaser.GameObjects.Graphics;
+  release?: Phaser.Time.TimerEvent;
+}
 
 /** 주문 순서대로 재료를 탭해 요리를 완성·서빙한다. 제한시간 안에 못 하면 실패. */
 export class ServeScene extends Phaser.Scene {
@@ -56,7 +64,7 @@ export class ServeScene extends Phaser.Scene {
   private timeLeft = 0;
   private orderTime = 0;
 
-  private fb!: FeedbackBus;
+  private readonly fb = serveFeedback;
   private athlete!: Phaser.GameObjects.Image;
   private athleteTimer?: Phaser.Time.TimerEvent;
   private roundText!: Phaser.GameObjects.Text;
@@ -65,9 +73,10 @@ export class ServeScene extends Phaser.Scene {
   private progress!: Phaser.GameObjects.Graphics;
   private hud!: Phaser.GameObjects.Container;
   private orderLabel!: Phaser.GameObjects.Text;
+  private ticket!: Phaser.GameObjects.Graphics;
   private orderLayer!: Phaser.GameObjects.Container;
   private timerBar!: Phaser.GameObjects.Graphics;
-  private buttons: { idx: number; cx: number; cy: number; g: Phaser.GameObjects.Graphics }[] = [];
+  private buttons: IngredientButton[] = [];
   private buttonLayer!: Phaser.GameObjects.Container;
   private gradeLabel?: Phaser.GameObjects.Text;
 
@@ -83,7 +92,6 @@ export class ServeScene extends Phaser.Scene {
     const roster = validateCharacters(rawChars).roster;
     const athlete = roster.find((c) => c.id === this.athleteId) ?? roster[0];
     this.mods = serveModsFromStats(athlete.stats, this.content);
-    this.fb = new FeedbackBus(rawSushiAudio.audio as AudioConfig, AUDIO, { ...AUDIO_MIX, ...COMBO_MIX });
     this.fb.refreshPreferences();
     this.totalScore = 0;
     this.combo = 0;
@@ -99,21 +107,27 @@ export class ServeScene extends Phaser.Scene {
 
   preload() {
     const id = this.athleteId;
-    const shared = ['bg_clean', 'fx_spark_01', 'medal_gold', 'medal_silver', 'medal_bronze',
+    const shared = ['bg_clean', 'medal_gold', 'medal_silver', 'medal_bronze',
       `char_${id}_face_happy`, `char_${id}_face_sad`];
     for (const key of shared) {
       if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     }
     if (!this.textures.exists(`char_${id}`)) this.load.image(`char_${id}`, TEX[`char_${id}`]);
     if (!this.textures.exists('icon_pause')) this.load.svg('icon_pause', TEX.icon_pause, { width: 64, height: 64 });
+    loadFestivalArt(this, [
+      ...this.content.ingredients.map((_, index) => this.ingredientTexture(index)),
+      'serve_check', 'serve_fx_perfect', 'serve_fx_mistake', 'hub_thumb_serve',
+    ]);
   }
 
   create() {
     mountFestivalBackdrop(this, 'bg_clean');
     this.athlete = this.add.image(0, 0, `char_${this.athleteId}`).setDepth(D.chip);
     this.setAthlete('idle');
-    this.timerBar = this.add.graphics().setDepth(D.order);
-    this.orderLayer = this.add.container(0, 0).setDepth(D.order);
+    const x = this.content.world.width / 2;
+    this.ticket = this.panel(x, TICKET.top + TICKET.height / 2, TICKET.width, TICKET.height, D.order);
+    this.timerBar = this.add.graphics().setDepth(D.order + 1);
+    this.orderLayer = this.add.container(0, 0).setDepth(D.order + 2);
     this.buttonLayer = this.add.container(0, 0).setDepth(D.chip);
     this.buildHud();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -144,7 +158,7 @@ export class ServeScene extends Phaser.Scene {
     this.progress = this.add.graphics().setDepth(D.hud + 1);
     this.hud = this.add.container(0, 0, [titlePanel, title, ...pause, matchPanel,
       this.roundText, this.scoreText, this.comboText, this.progress]).setDepth(D.hud);
-    this.orderLabel = this.label(x, 318, '', 30, D.order, MENU_COLOR.secondary);
+    this.orderLabel = this.label(x, 325, '', 31, D.order + 1, MENU_COLOR.primaryEdge);
   }
 
   private refreshHud() {
@@ -175,16 +189,15 @@ export class ServeScene extends Phaser.Scene {
 
   // 하단 재료 버튼(팔레트). 라운드마다 재구성(팔레트 크기 변동).
   private buildButtons() {
+    this.buttons.forEach((button) => button.release?.remove());
     this.buttonLayer.removeAll(true);
     this.buttons = [];
     const palette = this.round.palette;
     const x = this.content.world.width / 2;
     const perRow = Math.min(3, palette);
     const rows = Math.ceil(palette / perRow);
-    const bw = 196;
-    const bh = 128;
-    const gap = 22;
-    const topY = 1248 - rows * bh - (rows - 1) * gap;
+    const { width: bw, height: bh, gap, bottom } = PALETTE_BUTTON;
+    const topY = bottom - rows * bh - (rows - 1) * gap;
     for (let p = 0; p < palette; p++) {
       const row = Math.floor(p / perRow);
       const inRow = Math.min(perRow, palette - row * perRow);
@@ -192,29 +205,32 @@ export class ServeScene extends Phaser.Scene {
       const rowW = inRow * bw + (inRow - 1) * gap;
       const cx = x - rowW / 2 + bw / 2 + col * (bw + gap);
       const cy = topY + bh / 2 + row * (bh + gap);
-      // 표시 위치 p 에 올 재료 id(라운드별 셔플). 색/라벨/탭은 모두 재료 id 기준이라 셔플해도 색은 일관.
+      // 표시 위치가 바뀌어도 주문표와 버튼은 같은 재료 id의 그림을 쓴다.
       const id = this.round.buttonOrder[p];
-      const g = this.add.graphics();
-      this.drawButton(g, cx, cy, bw, bh, id, false);
-      const txt = this.add.text(cx, cy, this.content.ingredients[id], {
-        fontFamily: FONT, fontSize: '28px', color: MENU_COLOR.white,
-      }).setOrigin(0.5).setStroke(MENU_COLOR.shadow, 5);
+      const button = { idx: id, cx, cy, frame: this.add.graphics() };
+      this.drawButton(button, false);
+      const icon = this.add.image(cx, cy, this.ingredientTexture(id)).setDisplaySize(96, 96);
       const zone = this.add.zone(cx, cy, bw, bh).setInteractive({ useHandCursor: true });
       zone.setData('ui', true);
       bindMenuPress(zone, () => this.onTap(id));
-      this.buttonLayer.add([g, txt, zone]);
-      this.buttons.push({ idx: id, cx, cy, g });
+      this.buttonLayer.add([button.frame, icon, zone]);
+      this.buttons.push(button);
     }
   }
 
-  private drawButton(g: Phaser.GameObjects.Graphics, cx: number, cy: number, w: number, h: number, idx: number, pressed: boolean) {
-    g.clear();
+  private ingredientTexture(index: number): string {
+    return `serve_ingredient_${this.content.ingredients[index]}`;
+  }
+
+  private drawButton({ frame, cx, cy }: IngredientButton, pressed: boolean) {
+    const { width: w, height: h } = PALETTE_BUTTON;
     const left = cx - w / 2;
     const top = cy - h / 2;
-    const color = SERVE_FEEDBACK.chips[idx % SERVE_FEEDBACK.chips.length];
-    g.fillStyle(toInt(MENU_COLOR.shadow), 0.28).fillRoundedRect(left, top + 6, w, h, 22);
-    g.fillStyle(color, pressed ? 0.7 : 1).fillRoundedRect(left, top, w, h, 22);
-    g.lineStyle(4, toInt(MENU_COLOR.white), 0.9).strokeRoundedRect(left + 4, top + 4, w - 8, h - 8, 18);
+    frame.clear();
+    frame.fillStyle(toInt(MENU_COLOR.shadow), 0.28).fillRoundedRect(left, top + 6, w, h, 22);
+    frame.fillStyle(toInt(pressed ? MENU_COLOR.courtTint : MENU_COLOR.paper)).fillRoundedRect(left, top, w, h, 22);
+    frame.lineStyle(4, toInt(pressed ? MENU_COLOR.primary : MENU_COLOR.paperEdge))
+      .strokeRoundedRect(left, top, w, h, 22);
   }
 
   private beginOrder() {
@@ -232,38 +248,26 @@ export class ServeScene extends Phaser.Scene {
     this.orderLayer.removeAll(true);
     const recipe = this.round.orders[this.orderIndex].recipe;
     const x = this.content.world.width / 2;
-    const y = 430;
-    const size = 92;
-    const gap = 16;
+    const { chipY: y, chipGap: gap, width, inset } = TICKET;
+    const size = Math.min(80, Math.floor((width - inset * 2 - (recipe.length - 1) * gap) / recipe.length));
     const total = recipe.length * size + (recipe.length - 1) * gap;
-    const panel = this.add.graphics();
-    panel.fillStyle(toInt(MENU_COLOR.paper)).fillRoundedRect(x - total / 2 - 26, y - size / 2 - 26, total + 52, size + 52, 24);
-    panel.lineStyle(3, toInt(MENU_COLOR.paperEdge)).strokeRoundedRect(x - total / 2 - 26, y - size / 2 - 26, total + 52, size + 52, 24);
-    this.orderLayer.add(panel);
     const startX = x - total / 2 + size / 2;
     recipe.forEach((ing, i) => {
       const cx = startX + i * (size + gap);
       const done = i < this.matched;
       const g = this.add.graphics();
-      const color = SERVE_FEEDBACK.chips[ing % SERVE_FEEDBACK.chips.length];
-      g.fillStyle(color, done ? 0.35 : 1).fillRoundedRect(cx - size / 2, y - size / 2, size, size, 18);
-      g.lineStyle(4, toInt(done ? MENU_COLOR.primary : MENU_COLOR.white), 0.95).strokeRoundedRect(cx - size / 2, y - size / 2, size, size, 18);
-      this.orderLayer.add(g);
+      const next = i === this.matched;
+      g.fillStyle(toInt(done ? MENU_COLOR.courtTint : MENU_COLOR.white))
+        .fillRoundedRect(cx - size / 2, y - size / 2, size, size, 14);
+      g.lineStyle(next ? 5 : 2, toInt(next ? MENU_COLOR.primary : MENU_COLOR.paperEdge))
+        .strokeRoundedRect(cx - size / 2, y - size / 2, size, size, 14);
+      const icon = this.add.image(cx, y, this.ingredientTexture(ing))
+        .setDisplaySize(size * 0.87, size * 0.87).setAlpha(done ? 0.5 : 1);
+      this.orderLayer.add([g, icon]);
       if (done) {
-        // 완료 체크(도형) — 특수문자 아이콘 금지 규칙 준수. 발주 시 전용 체크 에셋으로 교체.
-        const chk = this.add.graphics();
-        chk.lineStyle(9, toInt(MENU_COLOR.primary), 1);
-        chk.beginPath();
-        chk.moveTo(cx - 20, y + 2);
-        chk.lineTo(cx - 5, y + 18);
-        chk.lineTo(cx + 22, y - 18);
-        chk.strokePath();
-        this.orderLayer.add(chk);
-      } else if (i === this.matched) {
-        // 다음에 넣을 칸 강조
-        const ring = this.add.graphics();
-        ring.lineStyle(5, toInt(MENU_COLOR.brass)).strokeRoundedRect(cx - size / 2 - 6, y - size / 2 - 6, size + 12, size + 12, 22);
-        this.orderLayer.add(ring);
+        const badge = this.add.image(cx + size * 0.28, y + size * 0.28, 'serve_check')
+          .setDisplaySize(size * 0.4, size * 0.4);
+        this.orderLayer.add(badge);
       }
     });
   }
@@ -274,20 +278,24 @@ export class ServeScene extends Phaser.Scene {
     const recipe = this.round.orders[this.orderIndex].recipe;
     this.taps.push(idx);
     const btn = this.buttons.find((b) => b.idx === idx);
-    if (btn && !this.reduceMotion) {
-      this.drawButton(btn.g, btn.cx, btn.cy, 196, 128, idx, true);
-      this.time.delayedCall(90, () => this.drawButton(btn.g, btn.cx, btn.cy, 196, 128, idx, false));
+    if (btn) {
+      btn.release?.remove();
+      this.drawButton(btn, true);
+      btn.release = this.time.delayedCall(90, () => this.drawButton(btn, false));
     }
 
     if (idx === recipe[this.matched]) {
       this.matched += 1;
-      this.fb.firePitched('select', this.matched);
-      this.drawOrder();
       if (this.matched >= recipe.length) this.completeOrder();
+      else {
+        this.fb.firePitched('serve_tap', this.matched);
+        this.drawOrder();
+      }
     } else {
       // 틀린 재료 — 실수(진행은 안 함). 깜빡 경고.
       this.flashGrade(COPY.mistake, SERVE_FEEDBACK.mistake, 40, this.content.world.width / 2, 540);
-      this.fb.fire('miss');
+      this.fb.fire('serve_mistake');
+      this.orderFx('serve_fx_mistake');
       if (btn && !this.reduceMotion) this.cameras.main.shake(90, 0.004);
     }
   }
@@ -299,17 +307,18 @@ export class ServeScene extends Phaser.Scene {
       this.combo += 1;
       this.judged += 1;
       this.flashGrade(COPY.perfect, SERVE_FEEDBACK.perfect, 52, this.content.world.width / 2, 540);
-      this.fb.firePitched('perfect', this.combo);
+      this.fb.firePitched('serve_perfect', this.combo);
+      this.orderFx('serve_fx_perfect');
       this.reactAthlete('happy');
     } else {
       this.combo = 0;
       this.flawed = true;
       this.judged += 1;
       this.flashGrade(COPY.served, SERVE_FEEDBACK.good, 46, this.content.world.width / 2, 540);
-      this.fb.fire('land');
+      this.fb.fire('serve_complete');
       if (this.combo % 3 === 0) this.reactAthlete('happy');
     }
-    this.floatScore(res.score, this.content.world.width / 2, 470);
+    this.floatScore(res.score, this.content.world.width / 2, 603);
     this.advanceOrder();
   }
 
@@ -318,7 +327,8 @@ export class ServeScene extends Phaser.Scene {
     this.combo = 0;
     this.flawed = true;
     this.flashGrade(COPY.timeout, SERVE_FEEDBACK.mistake, 46, this.content.world.width / 2, 540);
-    this.fb.fire('obstacle');
+    this.fb.fire('serve_timeout');
+    this.orderFx('serve_fx_mistake');
     this.reactAthlete('sad');
     this.advanceOrder();
   }
@@ -344,13 +354,20 @@ export class ServeScene extends Phaser.Scene {
 
   private drawTimer() {
     const x = this.content.world.width / 2;
-    const w = 560;
-    const y = 360;
+    const w = TICKET.width - TICKET.inset * 2;
+    const y = 359;
     const frac = this.orderTime > 0 ? this.timeLeft / this.orderTime : 0;
     const g = this.timerBar.clear();
     g.fillStyle(toInt(MENU_COLOR.inactive)).fillRoundedRect(x - w / 2, y, w, 18, 9);
     const col = frac < 0.3 ? SERVE_FEEDBACK.mistake : MENU_COLOR.primary;
     g.fillStyle(toInt(col)).fillRoundedRect(x - w / 2, y, Math.max(0, w * frac), 18, 9);
+  }
+
+  private orderFx(key: 'serve_fx_perfect' | 'serve_fx_mistake') {
+    const fx = this.add.image(this.content.world.width / 2 - 144, 540, key)
+      .setDisplaySize(64, 64).setDepth(D.fx);
+    if (this.reduceMotion) this.time.delayedCall(230, () => fx.destroy());
+    else this.tweens.add({ targets: fx, y: 506, alpha: 0, duration: 330, onComplete: () => fx.destroy() });
   }
 
   private flashGrade(text: string, color: string | number, size: number, x: number, y: number) {
@@ -395,7 +412,6 @@ export class ServeScene extends Phaser.Scene {
 
   private endRound() {
     this.phase = 'rounddone';
-    this.fb.fire('finish');
     const next = this.roundIndex + 1;
     const delay = this.reduceMotion ? 260 : 520;
     this.time.delayedCall(delay, () => {
@@ -408,6 +424,8 @@ export class ServeScene extends Phaser.Scene {
     this.phase = 'done';
     this.hud.setVisible(false);
     this.athlete.setVisible(false);
+    this.ticket.setVisible(false);
+    this.buttons.forEach((button) => button.release?.remove());
     this.buttonLayer.removeAll(true);
     this.orderLayer.removeAll(true);
     this.timerBar.clear();
@@ -432,7 +450,7 @@ export class ServeScene extends Phaser.Scene {
 
     this.add.circle(x, 418, 87, toInt(MENU_COLOR.courtTint)).setDepth(depth);
     if (medal === 'none') {
-      this.add.rectangle(x, 418, 120, 120, SERVE_FEEDBACK.chips[2]).setStrokeStyle(5, toInt(MENU_COLOR.white)).setDepth(depth + 1);
+      this.add.image(x, 418, 'hub_thumb_serve').setDisplaySize(142, 142).setDepth(depth + 1);
     } else {
       this.add.image(x, 418, `medal_${medal}`).setDisplaySize(157, 157).setDepth(depth + 1);
     }
@@ -457,7 +475,7 @@ export class ServeScene extends Phaser.Scene {
     this.action(x + 148, 1032, 272, 104, COPY.hub, depth, false, () => this.scene.start('hub'));
 
     if (!this.flawed && this.judged >= JUICE.finale.minJudgments) {
-      flawlessFinale(this, { x, y: 418, depth: depth + 20, label: menu.juice.flawless, fb: this.fb, cue: 'perfect' });
+      flawlessFinale(this, { x, y: 418, depth: depth + 20, label: menu.juice.flawless, fb: this.fb, cue: 'serve_perfect' });
     }
   }
 

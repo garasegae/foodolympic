@@ -1,0 +1,136 @@
+{
+  "items": {
+    "serve_ingredient_patty": {
+      "file": "assets/serve_ingredient_patty.png",
+      "framePx": [
+        160,
+        160
+      ],
+      "pivotPx": [
+        80,
+        80
+      ]
+    },
+    "serve_ingredient_cheese": {
+      "file": "assets/serve_ingredient_cheese.png",
+      "framePx": [
+        160,
+        160
+      ],
+      "pivotPx": [
+        80,
+        80
+      ]
+    },
+    "serve_ingredient_lettuce": {
+      "file": "assets/serve_ingredient_lettuce.png",
+      "framePx": [
+        160,
+        160
+      ],
+      "pivotPx": [
+        80,
+        80
+      ]
+    },
+    "serve_ingredient_tomato": {
+      "file": "assets/serve_ingredient_tomato.png",
+      "framePx": [
+        160,
+        160
+      ],
+      "pivotPx": [
+        80,
+        80
+      ]
+    },
+    "serve_ingredient_bun": {
+      "file": "assets/serve_ingredient_bun.png",
+      "framePx": [
+        160,
+        160
+      ],
+      "pivotPx": [
+        80,
+        80
+      ]
+    },
+    "serve_ingredient_onion": {
+      "file": "assets/serve_ingredient_onion.png",
+      "framePx": [
+        160,
+        160
+      ],
+      "pivotPx": [
+        80,
+        80
+      ]
+    },
+    "serve_ingredient_egg": {
+      "file": "assets/serve_ingredient_egg.png",
+      "framePx": [
+        160,
+        160
+      ],
+      "pivotPx": [
+        80,
+        80
+      ]
+    },
+    "serve_ingredient_sauce": {
+      "file": "assets/serve_ingredient_sauce.png",
+      "framePx": [
+        160,
+        160
+      ],
+      "pivotPx": [
+        80,
+        80
+      ]
+    },
+    "serve_check": {
+      "file": "assets/serve_check.png",
+      "framePx": [
+        160,
+        160
+      ],
+      "pivotPx": [
+        80,
+        80
+      ]
+    },
+    "hub_thumb_serve": {
+      "file": "assets/hub_thumb_serve.png",
+      "framePx": [
+        300,
+        300
+      ],
+      "pivotPx": [
+        150,
+        150
+      ]
+    },
+    "serve_fx_perfect": {
+      "file": "assets/serve_fx_perfect.png",
+      "framePx": [
+        160,
+        160
+      ],
+      "pivotPx": [
+        80,
+        80
+      ]
+    },
+    "serve_fx_mistake": {
+      "file": "assets/serve_fx_mistake.png",
+      "framePx": [
+        160,
+        160
+      ],
+      "pivotPx": [
+        80,
+        80
+      ]
+    }
+  }
+}

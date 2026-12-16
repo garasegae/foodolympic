@@ -53,7 +53,7 @@ export class TournamentScene extends Phaser.Scene {
   preload() {
     if (!this.textures.exists('bg')) this.load.image('bg', TEX.bg);
     if (!this.textures.exists('sushi')) this.load.image('sushi', TEX.sushi);
-    loadFestivalArt(this, ['hub_thumb_pour', 'hub_thumb_rhythm', 'hub_thumb_slice']);
+    loadFestivalArt(this, ['hub_thumb_pour', 'hub_thumb_rhythm', 'hub_thumb_slice', 'hub_thumb_catch', 'hub_thumb_serve']);
     if (!this.textures.exists('hub_thumb_burger')) this.load.image('hub_thumb_burger', burgerTexture('hub_thumb_burger'));
     for (const c of this.roster) {
       if (!this.textures.exists(`char_${c.id}`)) this.load.image(`char_${c.id}`, TEX[`char_${c.id}`]);

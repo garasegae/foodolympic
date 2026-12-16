@@ -38,8 +38,9 @@
 | 디자인·SFX 발주(리듬 떡메) | [design/asset-brief-d001-rhythm.md](design/asset-brief-d001-rhythm.md) — FOOD-D001 · **게임 적용 완료**(워홀 PR #13) |
 | 디자인·SFX 발주(재료 썰기) | [design/asset-brief-e001-slice.md](design/asset-brief-e001-slice.md) — FOOD-E001 · **게임 적용 완료** |
 | 디자인 발주(초밥 측면뷰 재설계) | [design/asset-brief-a004-sushi-sideview.md](design/asset-brief-a004-sushi-sideview.md) — FOOD-A004 · ❌ **폐기(D-025로 초밥 종목 제외)** |
-| 디자인 발주(재료 받기) | [design/asset-brief-f001-catch.md](design/asset-brief-f001-catch.md) — FOOD-F001: 떨어지는 재료·폭탄·**폭 가변 접시(192→128)**·받기 FX·썸네일·SFX (D-025/D-026, 프로토=코드 플레이스홀더) |
-| 디자인 발주(주문 조립) | [design/asset-brief-g001-serve.md](design/asset-brief-g001-serve.md) — FOOD-G001: 재료 아이콘 **7종**·주문표(8칸)·버튼·**완료 체크**·완성/실수 FX·썸네일·SFX (D-025/D-026, 프로토=코드 플레이스홀더) |
+| 디자인 발주(재료 받기) | [design/asset-brief-f001-catch.md](design/asset-brief-f001-catch.md) — FOOD-F001: 폭 가변 바구니(192→128)·재료·폭탄·FX·썸네일·SFX |
+| 디자인 발주(주문 조립) | [design/asset-brief-g001-serve.md](design/asset-brief-g001-serve.md) — FOOD-G001: 재료·주문표(8칸)·완료 체크·FX·썸네일·SFX |
+| 재료 받기·주문 조립 아트 통합·검수 | [design/food-f001-g001-response.md](design/food-f001-g001-response.md) |
 | FOOD-C001·D001 통합 결과·워홀 회신 | [design/food-c001-d001-response.md](design/food-c001-d001-response.md) |
 | FOOD-E001 통합 결과·워홀 회신 | [design/food-e001-slice-response.md](design/food-e001-slice-response.md) |
 | 발주 현황 한곳(무엇 발주/납품/다음) | [design/order-queue.md](design/order-queue.md) — 발주 큐·예정 목록 |
