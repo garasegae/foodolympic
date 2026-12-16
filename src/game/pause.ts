@@ -8,6 +8,8 @@ import menu from '../content/menu.json';
 const MIN_TOUCH_WORLD = 126;
 const PAUSE_OVERLAY_KEY = 'pauseOverlay';
 
+export const EVENT_HEADER = { y: 79, width: 656, height: 100 } as const;
+
 // 일시정지가 건드리는 피드백 버스 인터페이스(종목별 버스 공용).
 export interface PauseBus {
   unlock(): void;
@@ -121,36 +123,36 @@ export interface PauseButtonOpts {
   fb: PauseBus;
   athleteId: () => string;
   canPause: () => boolean;
-  x?: number;
-  y?: number;
 }
 
-/**
- * 종목 씬 우상단에 일시정지 버튼을 달고, 공용 오버레이를 연결한다.
- * 부모 씬은 네이티브 scene.pause()로 멈추고(타이머·트윈·update 정지), 사운드는 pauseAll로 함께 멈춘다.
- * 반환 객체들은 HUD 컨테이너에 넣어 함께 관리할 수 있다.
- */
-export function installPauseButton(scene: Phaser.Scene, opts: PauseButtonOpts): Phaser.GameObjects.GameObject[] {
-  const x = opts.x ?? 632;
-  const y = opts.y ?? 79;
-  const size = 100;
+/** Keep the visible plate inset while preserving a larger touch target. */
+export function createPauseButton(scene: Phaser.Scene, y: number, depth: number, onPause: () => void) {
+  const x = scene.scale.width - 100;
+  const size = 76;
   const left = x - size / 2;
   const top = y - size / 2;
-  const radius = Math.min(32, size / 2);
+  const radius = 24;
 
-  const plate = scene.add.graphics().setDepth(100);
-  plate.fillStyle(toInt(MENU_COLOR.shadow), 0.25).fillRoundedRect(left, top + 5, size, size, radius);
+  const plate = scene.add.graphics().setDepth(depth);
+  plate.fillStyle(toInt(MENU_COLOR.shadow), 0.25).fillRoundedRect(left, top + 4, size, size, radius);
   plate.fillStyle(toInt(MENU_COLOR.primary)).fillRoundedRect(left, top, size, size, radius);
   plate.lineStyle(3, toInt(MENU_COLOR.primaryEdge)).strokeRoundedRect(left, top, size, size, radius);
 
   const icon = scene.textures.exists('icon_pause')
-    ? scene.add.image(x, y, 'icon_pause').setDisplaySize(42, 42).setDepth(101)
-    : scene.add.text(x, y, menu.pause.title, { fontFamily: FONT, fontSize: '24px', color: MENU_COLOR.white })
-      .setOrigin(0.5).setDepth(101);
+    ? scene.add.image(x, y, 'icon_pause').setDisplaySize(42, 42).setDepth(depth + 1)
+    : scene.add.text(x, y, menu.pause.title, { fontFamily: FONT, fontSize: '17px', color: MENU_COLOR.white })
+      .setOrigin(0.5).setDepth(depth + 1);
 
-  const zone = scene.add.zone(x, y, MIN_TOUCH_WORLD, MIN_TOUCH_WORLD).setDepth(102).setInteractive({ useHandCursor: true });
+  const zone = scene.add.zone(x, y, MIN_TOUCH_WORLD, MIN_TOUCH_WORLD)
+    .setDepth(depth + 2).setInteractive({ useHandCursor: true });
   zone.setData('ui', true);
-  zone.on('pointerdown', () => {
+  zone.on('pointerdown', onPause);
+  return [plate, icon, zone];
+}
+
+/** Link the HUD button to the overlay that pauses the active scene and its audio. */
+export function installPauseButton(scene: Phaser.Scene, opts: PauseButtonOpts): Phaser.GameObjects.GameObject[] {
+  return createPauseButton(scene, EVENT_HEADER.y, 100, () => {
     if (!opts.canPause()) return;
     opts.fb.unlock();
     opts.fb.fire('select');
@@ -177,6 +179,4 @@ export function installPauseButton(scene: Phaser.Scene, opts: PauseButtonOpts): 
       },
     } satisfies PauseOverlayData);
   });
-
-  return [plate, icon, zone];
 }
