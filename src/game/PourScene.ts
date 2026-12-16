@@ -70,6 +70,8 @@ export class PourScene extends Phaser.Scene {
   private surface!: Phaser.GameObjects.Image;
   private targetGfx!: Phaser.GameObjects.Graphics;
   private rateBandGfx!: Phaser.GameObjects.Graphics;
+  private rateTagGfx!: Phaser.GameObjects.Graphics;
+  private rateTags: Phaser.GameObjects.Text[] = [];
   private targetText!: Phaser.GameObjects.Text;
   private flowSound?: Phaser.Sound.BaseSound;
   private roundText!: Phaser.GameObjects.Text;
@@ -100,6 +102,7 @@ export class PourScene extends Phaser.Scene {
     this.judged = 0;
     this.flawed = false;
     this.liveFill = 0;
+    this.rateTags = [];
     pourFeedback.refreshPreferences();
   }
 
@@ -224,6 +227,8 @@ export class PourScene extends Phaser.Scene {
     this.targetGfx = this.add.graphics().setDepth(D.target);
     // 유속 변화 지점 띠(잔 뒤쪽 깊이 → 채워지면 자연히 가려짐): 가변 유속을 공정하게 예고.
     this.rateBandGfx = this.add.graphics().setDepth(D.glass + 1);
+    // 유속 라벨(빠르게/느리게/보통)은 잔 앞 상시 표시 — 목표선과 같은 depth.
+    this.rateTagGfx = this.add.graphics().setDepth(D.target);
     this.targetText = this.label(GLASS.x + GLASS.width + 54, 0, COPY.target, 25, D.target + 1, MENU_COLOR.primaryEdge);
   }
 
@@ -244,13 +249,17 @@ export class PourScene extends Phaser.Scene {
       .setDisplaySize(34 + ripple * 3, Math.max(16, y - nozzleY + 10));
   }
 
-  /** 유속 변화 경계(프로파일 구간 경계)를 잔에 은은한 가로 띠로 표시. 프로파일 없으면 비움. */
+  /** 유속 변화 경계는 은은한 가로 띠로, 각 구간은 "빠르게/느리게/보통" 라벨로 예고. 프로파일 없으면 비움. */
   private drawRateBands() {
     const g = this.rateBandGfx.clear();
+    this.rateTagGfx.clear();
+    this.rateTags.forEach((t) => t.destroy());
+    this.rateTags = [];
     const bands = this.round.profile;
     if (!bands) return;
     const left = CX - fillWidth / 2 + 4;
     const right = CX + fillWidth / 2 - 4;
+    // 경계 점선(어느 지점에서 유속이 바뀌는가)
     for (let i = 0; i < bands.length - 1; i++) {
       const boundary = bands[i].hiFill;
       if (!Number.isFinite(boundary) || boundary >= 1) continue;
@@ -259,6 +268,27 @@ export class PourScene extends Phaser.Scene {
         g.lineStyle(3, toInt(MENU_COLOR.paperEdge), 0.5).lineBetween(x, y, Math.min(right, x + 9), y);
       }
     }
+    // 구간별 유속 라벨 — 각 구간 중앙에 알약으로(기준 유속 대비 빠름/느림)
+    const base = this.round.pourRate;
+    const tagX = CX - 42;
+    for (const seg of bands) {
+      const hi = Number.isFinite(seg.hiFill) ? Math.min(seg.hiFill, 1) : 1;
+      const ratio = seg.rate / base;
+      const [text, color] = ratio > 1.08 ? [COPY.fast, MENU_COLOR.brass]
+        : ratio < 0.92 ? [COPY.slow, MENU_COLOR.secondary]
+          : [COPY.normal, MENU_COLOR.paperEdge];
+      this.speedTag(tagX, this.fillToY((seg.loFill + hi) / 2), text, color);
+    }
+  }
+
+  /** 유속 라벨 알약 하나(배경은 rateTagGfx에 누적, 글자는 추적 배열에). */
+  private speedTag(x: number, y: number, text: string, color: string) {
+    const t = this.label(x, y, text, 23, D.target + 1, color);
+    const w = t.width + 24;
+    const h = 38;
+    this.rateTagGfx.fillStyle(toInt(MENU_COLOR.paper), 0.9).fillRoundedRect(x - w / 2, y - h / 2, w, h, 13);
+    this.rateTagGfx.lineStyle(2, toInt(color), 0.85).strokeRoundedRect(x - w / 2, y - h / 2, w, h, 13);
+    this.rateTags.push(t);
   }
 
   private drawTarget(target: number) {
@@ -461,7 +491,8 @@ export class PourScene extends Phaser.Scene {
     this.phase = 'done';
     this.hud.setVisible(false);
     for (const item of [this.glassBack, this.glassFront, this.tap, this.liquid, this.stream,
-      this.surface, this.targetGfx, this.targetText]) item.setVisible(false);
+      this.surface, this.targetGfx, this.targetText, this.rateBandGfx, this.rateTagGfx]) item.setVisible(false);
+    this.rateTags.forEach((t) => t.setVisible(false));
     this.athlete.setVisible(false);
     this.hintText.setVisible(false);
     this.hintPanel.setVisible(false);
