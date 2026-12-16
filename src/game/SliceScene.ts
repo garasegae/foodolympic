@@ -2,22 +2,25 @@ import Phaser from 'phaser';
 import {
   validateSliceContent,
   makeSliceRound,
-  resolveSlice,
+  objectPos,
+  segHitsCircle,
+  produceScore,
+  hazardPenalty,
   sliceMedal,
   slicePointsToNext,
   sliceModsFromStats,
   NEUTRAL_SLICE_MODS,
   type SliceContent,
   type SliceRound,
+  type SliceSpawn,
   type SliceMods,
-  type SliceResult,
 } from '../engine/slice';
 import { validateCharacters } from '../engine/characters';
 import rawChars from '../content/characters.json';
 import { MENU_COLOR, SLICE_FEEDBACK } from './palette';
 import { ART, FONT, MOTION, TEX, toInt } from './art';
 import { burgerFeedback } from './burgerArt';
-import { applyFestivalPivot, loadFestivalArt, sliceArt, sliceFeedback } from './festivalEventArt';
+import { sliceArt, sliceFeedback, loadFestivalArt } from './festivalEventArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
 import { bindMenuPress } from './menuPress';
 import { EVENT_HEADER, installPauseButton } from './pause';
@@ -27,17 +30,25 @@ import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
 import { JUICE, flawlessFinale } from './juice';
 
 const BEST_KEY = 'foodolympic.slice.best.v1';
-const ITEM = sliceArt.itemWorld;
-const LEFT = ITEM.cx - ITEM.width / 2;
-const MIN_SWIPE = 70; // 이보다 짧은 제스처는 썰기로 안 침(무시, 무패널티)
-const SWIPE_BAND = { top: 320, bottom: 1070 }; // 이 세로 구간의 다운만 썰기 시작(HUD/허브 버튼 회피)
-const D = { board: 8, item: 16, target: 18, half: 22, athlete: 20, blade: 40, fx: 60, hud: 100, done: 200 };
+const MIN_SWIPE = 26; // 이보다 짧은 미세 이동은 썰기 판정 선분으로 안 침(탭 보호)
+const BOMB = 128; // 폭탄 표시 크기(px)
+const TRAIL_MAX = 10; // 칼자국 잔상 점 개수
+const D = { item: 16, half: 22, athlete: 20, trail: 40, fx: 60, hud: 100, done: 200 };
 const COPY = menu.slice;
+
 type Phase = 'playing' | 'rounddone' | 'done';
 type Pose = 'idle' | 'happy' | 'sad';
-type Grade = 'perfect' | 'good' | 'botch';
 
-/** 스와이프(썰기) 입력을 기하로 측정해 슬라이스 엔진에 주입하고, 판정·점수·메달을 표시한다. */
+interface LiveObj {
+  sp: SliceSpawn;
+  sprite: Phaser.GameObjects.Image;
+  spriteKey: string;
+  produceKey: string;
+  baseRot: number;
+  sliced: boolean;
+}
+
+/** 좌우에서 포물선으로 날아오는 재료를 스와이프로 가른다(공중 슬라이스). 하자(폭탄)는 피한다. */
 export class SliceScene extends Phaser.Scene {
   private content!: SliceContent;
   private best = 0;
@@ -46,25 +57,31 @@ export class SliceScene extends Phaser.Scene {
   private phase: Phase = 'playing';
   private roundIndex = 0;
   private round!: SliceRound;
-  private curCut = 0;
   private combo = 0;
   private totalScore = 0;
-  private judged = 0;      // 손맛: 판정한 썰기 수
-  private flawed = false;  // 손맛: 퍼펙트가 아닌 판정이 하나라도 있었는가
+  private judged = 0; // 손맛: 가른 재료 수(피날레 조건)
+  private flawed = false; // 손맛: 놓침/하자적중이 하나라도 있었는가
+  private hazardsHit = 0; // 잘못 가른 하자 누적(디버그/검증용)
   private athleteId = 'gimbap';
   private tournament?: TournamentCtx;
   private mods: SliceMods = NEUTRAL_SLICE_MODS;
+  private hitRadius = 72;
+
+  private clock = 0; // 라운드 경과(초) — 렌더 입력. 비행/스폰 시각 기준.
+  private spawnCursor = 0;
+  private live: LiveObj[] = [];
+  private totalProduce = 0;
+  private resolvedProduce = 0;
 
   private dragPointer?: number;
-  private dragStart = { x: 0, y: 0 };
-  private swipeSoundPlayed = false;
+  private lastX = 0;
+  private lastY = 0;
+  private trail: { x: number; y: number }[] = [];
+  private swipeCutCount = 0;
+  private swipeSoundAt = 0;
 
-  private board!: Phaser.GameObjects.Image;
-  private itemShadow!: Phaser.GameObjects.Ellipse;
-  private ingredient?: Phaser.GameObjects.Image;
-  private targetGfx!: Phaser.GameObjects.Graphics;
-  private bladeGfx!: Phaser.GameObjects.Graphics;
-  private blade!: Phaser.GameObjects.Image;
+  private itemH = 40;
+  private trailGfx!: Phaser.GameObjects.Graphics;
   private athlete!: Phaser.GameObjects.Image;
   private athleteTimer?: Phaser.Time.TimerEvent;
   private roundText!: Phaser.GameObjects.Text;
@@ -75,7 +92,6 @@ export class SliceScene extends Phaser.Scene {
   private hintText!: Phaser.GameObjects.Text;
   private hintPanel!: Phaser.GameObjects.Graphics;
   private gradeLabel?: Phaser.GameObjects.Text;
-  private scoreLabel?: Phaser.GameObjects.Text;
 
   constructor() {
     super('slice');
@@ -88,20 +104,25 @@ export class SliceScene extends Phaser.Scene {
     this.tournament = data.tournament;
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.athleteId = data.athleteId ?? 'gimbap';
-    // 선택 선수 스탯 → 썰기 보정(정밀=위치 퍼펙트창, 안정=위치 허용, 파워=점수배수).
     const roster = validateCharacters(rawChars).roster;
     const athlete = roster.find((c) => c.id === this.athleteId) ?? roster[0];
     this.mods = sliceModsFromStats(athlete.stats, this.content);
+    this.hitRadius = this.content.physics.radius + this.mods.radius;
+    this.itemH = this.content.physics.objectWidth * (201 / 900);
     this.athleteTimer = undefined;
     this.totalScore = 0;
     this.combo = 0;
     this.judged = 0;
     this.flawed = false;
-    this.curCut = 0;
+    this.hazardsHit = 0;
+    this.clock = 0;
+    this.spawnCursor = 0;
+    this.live = [];
+    this.resolvedProduce = 0;
     this.dragPointer = undefined;
-    this.ingredient = undefined;
+    this.trail = [];
+    this.swipeCutCount = 0;
     this.gradeLabel = undefined;
-    this.scoreLabel = undefined;
     sliceFeedback.refreshPreferences();
   }
 
@@ -114,21 +135,14 @@ export class SliceScene extends Phaser.Scene {
     }
     if (!this.textures.exists(`char_${id}`)) this.load.image(`char_${id}`, TEX[`char_${id}`]);
     if (!this.textures.exists('icon_pause')) this.load.svg('icon_pause', TEX.icon_pause, { width: 64, height: 64 });
+    if (!this.textures.exists('slice_bomb')) this.load.svg('slice_bomb', TEX.slice_bomb, { width: 220, height: 220 });
     const produceArt = sliceArt.produce.flatMap((name) => [`slice_item_${name}`, `slice_item_face_${name}`]);
-    loadFestivalArt(this, ['slice_board', 'slice_blade', 'hub_thumb_slice', ...produceArt]);
+    loadFestivalArt(this, ['hub_thumb_slice', ...produceArt]);
   }
 
   create() {
     mountFestivalBackdrop(this, 'bg_clean');
-    const board = sliceArt.boardWorld;
-    this.board = this.add.image(ITEM.cx, ITEM.cy + board.offsetY, 'slice_board')
-      .setDisplaySize(board.width, board.height).setDepth(D.board);
-    this.itemShadow = this.add.ellipse(ITEM.cx, ITEM.cy + ITEM.height / 2 - 8, ITEM.width - 12, 33,
-      toInt(MENU_COLOR.shadow), 0.28).setDepth(D.board + 1);
-    this.targetGfx = this.add.graphics().setDepth(D.target);
-    this.bladeGfx = this.add.graphics().setDepth(D.blade);
-    this.blade = applyFestivalPivot(this.add.image(0, 0, 'slice_blade'), 'slice_blade')
-      .setDisplaySize(sliceArt.bladeWorld.width, sliceArt.bladeWorld.height).setDepth(D.blade + 1).setVisible(false);
+    this.trailGfx = this.add.graphics().setDepth(D.trail);
     this.athlete = this.add.image(0, 0, `char_${this.athleteId}`).setDepth(D.athlete);
     this.setAthlete('idle');
     this.buildHud();
@@ -137,7 +151,6 @@ export class SliceScene extends Phaser.Scene {
     this.input.on('pointermove', this.onMove, this);
     this.input.on('pointerup', this.onUp, this);
     this.input.on('pointerupoutside', this.onUp, this);
-    // Phaser also routes native touchcancel through pointerup. Clear the gesture before it can score.
     const cancel = () => { if (this.scene.isActive()) this.cancelSwipe(); };
     window.addEventListener('touchcancel', cancel, true);
     window.addEventListener('pointercancel', cancel, true);
@@ -179,20 +192,21 @@ export class SliceScene extends Phaser.Scene {
     this.progress = this.add.graphics().setDepth(D.hud + 1);
     this.hud = this.add.container(0, 0, [titlePanel, title, ...pause, matchPanel,
       this.roundText, this.scoreText, this.comboText, this.progress]).setDepth(D.hud);
-    this.hintText = this.label(x, 1128, COPY.swipe, 32, D.fx + 1);
-    this.hintPanel = this.panel(x, 1128, this.hintText.width + 48, 66, D.fx);
+    this.hintText = this.label(x, 1150, `${COPY.swipe}\n${COPY.warnBomb}`, 29, D.fx + 1)
+      .setLineSpacing(6).setAlign('center');
+    this.hintPanel = this.panel(x, 1150, this.hintText.width + 54, this.hintText.height + 30, D.fx);
   }
 
   private refreshHud() {
     this.roundText.setText(`${COPY.round} ${this.roundIndex + 1}/${this.content.rounds.count}`);
     this.scoreText.setText(`${COPY.score} ${this.totalScore.toLocaleString('ko-KR')}`);
     this.comboText.setText(this.combo > 1 ? `${COPY.combo} ${this.combo}` : '');
-    const count = this.round.cuts;
-    const step = Math.min(55, 374 / count);
+    const count = this.totalProduce;
+    const step = Math.min(55, 374 / Math.max(1, count));
     const start = 658 - count * step;
     this.progress.clear();
     for (let i = 0; i < count; i++) {
-      const filled = i < this.curCut;
+      const filled = i < this.resolvedProduce;
       this.progress.fillStyle(toInt(filled ? MENU_COLOR.primary : MENU_COLOR.inactive))
         .fillRoundedRect(start + i * step, 215, step - Math.min(7, step * 0.25), 14, 6);
     }
@@ -201,234 +215,286 @@ export class SliceScene extends Phaser.Scene {
   private startRound(index: number) {
     this.roundIndex = index;
     this.combo = 0;
-    this.curCut = 0;
+    this.clock = 0;
+    this.spawnCursor = 0;
+    this.resolvedProduce = 0;
     this.round = makeSliceRound(this.content, this.seed, index);
+    this.totalProduce = this.round.spawns.filter((s) => s.kind === 'produce').length;
     this.phase = 'playing';
     this.refreshHud();
     this.hintText.setVisible(true);
     this.hintPanel.setVisible(true);
-    this.showItem();
   }
 
-  private get produce() {
-    const index = this.roundIndex * this.content.rounds.cutsPerRound + this.curCut;
-    return sliceArt.produce[index % sliceArt.produce.length] as keyof typeof sliceArt.faceProfile;
+  private produceKeyFor(sp: SliceSpawn): string {
+    const list = sliceArt.produce;
+    return list[(this.roundIndex * 2 + sp.produceIndex) % list.length];
   }
 
-  private showItem() {
-    this.ingredient = this.add.image(ITEM.cx, ITEM.cy, `slice_item_${this.produce}`)
-      .setDisplaySize(ITEM.width, ITEM.height).setDepth(D.item);
-    this.itemShadow.setVisible(true);
-    this.drawTarget();
-  }
+  // ---- 스폰·비행 루프 ----
+  update(_time: number, delta: number) {
+    if (this.phase !== 'playing') return;
+    this.clock += delta / 1000;
 
-  private targetX(): number {
-    return LEFT + this.round.targets[this.curCut] * ITEM.width;
-  }
-
-  private drawTarget() {
-    const g = this.targetGfx.clear();
-    const tx = this.targetX();
-    const top = ITEM.cy - ITEM.height / 2 - 11;
-    const bot = ITEM.cy + ITEM.height / 2 + 15;
-    for (let y = top; y < bot; y += 26) {
-      const end = Math.min(y + 16, bot);
-      g.lineStyle(10, toInt(MENU_COLOR.primaryEdge)).lineBetween(tx, y, tx, end);
-      g.lineStyle(5, toInt(MENU_COLOR.white)).lineBetween(tx, y, tx, end);
+    while (this.spawnCursor < this.round.spawns.length && this.round.spawns[this.spawnCursor].t0 <= this.clock) {
+      this.emit(this.round.spawns[this.spawnCursor]);
+      this.spawnCursor += 1;
     }
-    g.fillStyle(toInt(MENU_COLOR.primaryEdge)).fillTriangle(tx - 16, top - 29, tx + 16, top - 29, tx, top - 7);
-    g.fillStyle(toInt(MENU_COLOR.white)).fillTriangle(tx - 9, top - 25, tx + 9, top - 25, tx, top - 13);
+
+    const g = this.round.gravity;
+    const survivors: LiveObj[] = [];
+    for (const o of this.live) {
+      const tau = this.clock - o.sp.t0;
+      const pos = objectPos(o.sp, tau, g);
+      o.sprite.setPosition(pos.x, pos.y).setRotation(o.baseRot + o.sp.spin * tau);
+      if (tau >= o.sp.airtime) {
+        if (o.sp.kind === 'produce') this.onMiss(o);
+        o.sprite.destroy();
+      } else {
+        survivors.push(o);
+      }
+    }
+    this.live = survivors;
+
+    this.fadeTrail();
+
+    if (this.spawnCursor >= this.round.spawns.length && this.live.length === 0 && this.clock >= this.round.duration) {
+      this.endRound();
+    }
+  }
+
+  private emit(sp: SliceSpawn) {
+    const g = this.round.gravity;
+    const pos = objectPos(sp, 0, g);
+    let sprite: Phaser.GameObjects.Image;
+    let spriteKey = '';
+    let produceKey = '';
+    if (sp.kind === 'hazard') {
+      sprite = this.add.image(pos.x, pos.y, 'slice_bomb').setDisplaySize(BOMB, BOMB).setDepth(D.item);
+    } else {
+      produceKey = this.produceKeyFor(sp);
+      spriteKey = `slice_item_${produceKey}`;
+      sprite = this.add.image(pos.x, pos.y, spriteKey)
+        .setDisplaySize(this.content.physics.objectWidth, this.itemH).setDepth(D.item);
+    }
+    const baseRot = sp.side < 0 ? -0.5 : 0.5;
+    this.live.push({ sp, sprite, spriteKey, produceKey, baseRot, sliced: false });
   }
 
   // ---- 입력(스와이프) ----
   private onDown(p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) {
-    if (this.phase !== 'playing' || !this.ingredient || this.dragPointer !== undefined) return;
+    if (this.phase !== 'playing' || this.dragPointer !== undefined) return;
     if (over.some((o) => o.getData?.('ui'))) return;
-    if (p.worldY < SWIPE_BAND.top || p.worldY > SWIPE_BAND.bottom) return;
     this.dragPointer = p.id;
-    this.dragStart = { x: p.worldX, y: p.worldY };
-    this.swipeSoundPlayed = false;
+    this.lastX = p.worldX;
+    this.lastY = p.worldY;
+    this.trail = [{ x: p.worldX, y: p.worldY }];
+    this.swipeCutCount = 0;
     if (sliceFeedback.isSoundOn()) sliceFeedback.unlock();
   }
 
   private onMove(p: Phaser.Input.Pointer) {
     if (p.id !== this.dragPointer) return;
-    const { x, y } = this.dragStart;
-    const dx = p.worldX - x;
-    const dy = p.worldY - y;
-    this.playSwipeSound(Math.hypot(dx, dy));
-    this.bladeGfx.clear()
-      .lineStyle(16, toInt(MENU_COLOR.primaryEdge), 0.55).lineBetween(x, y, p.worldX, p.worldY)
-      .lineStyle(10, toInt(MENU_COLOR.brass), 0.95).lineBetween(x, y, p.worldX, p.worldY)
-      .lineStyle(5, toInt(MENU_COLOR.white)).lineBetween(x, y, p.worldX, p.worldY);
-    this.blade.setPosition(p.worldX, p.worldY).setRotation(Math.atan2(dy, dx) + Math.PI / 2)
-      .setVisible(!this.reduceMotion);
-  }
+    const ax = this.lastX;
+    const ay = this.lastY;
+    const bx = p.worldX;
+    const by = p.worldY;
+    const dist = Math.hypot(bx - ax, by - ay);
+    if (dist < 2) return;
+    this.trail.push({ x: bx, y: by });
+    if (this.trail.length > TRAIL_MAX) this.trail.shift();
+    this.drawTrail();
+    if (dist >= MIN_SWIPE) this.playSwipeSound();
 
-  private playSwipeSound(distance: number) {
-    if (distance < 26 || this.swipeSoundPlayed) return;
-    this.swipeSoundPlayed = true;
-    sliceFeedback.fire('slice_swipe');
-  }
-
-  private cancelSwipe() {
-    this.dragPointer = undefined;
-    this.bladeGfx.clear();
-    this.blade.setVisible(false);
+    // 이 이동 선분이 지나간 모든(아직 안 썰린) 객체를 공중에서 가른다.
+    const angle = Math.atan2(by - ay, bx - ax);
+    for (const o of this.live) {
+      if (o.sliced) continue;
+      if (segHitsCircle(ax, ay, bx, by, o.sprite.x, o.sprite.y, this.hitRadius)) {
+        this.sliceObject(o, angle);
+      }
+    }
+    this.lastX = bx;
+    this.lastY = by;
   }
 
   private onUp(p: Phaser.Input.Pointer) {
     if (p.id !== this.dragPointer) return;
     this.cancelSwipe();
-    const dx = p.worldX - this.dragStart.x;
-    const dy = p.worldY - this.dragStart.y;
-    const len = Math.hypot(dx, dy);
-    if (len < MIN_SWIPE) return; // 짧은 제스처는 썰기로 치지 않음(무패널티)
-    this.playSwipeSound(len);
-    // 각 오차: 수직(아래/위)에서 벗어난 각. 완벽히 세로면 0, 가로면 ~π/2.
-    const angleErr = Math.atan2(Math.abs(dx), Math.abs(dy));
-    // 칼이 재료 중심선(cy)을 지나는 x → 재료 길이의 분수. 교차 없으면 중점 x.
-    let crossX: number;
-    if (Math.abs(dy) > 1e-3) {
-      const t = (ITEM.cy - this.dragStart.y) / dy;
-      crossX = t >= 0 && t <= 1 ? this.dragStart.x + t * dx : (this.dragStart.x + p.worldX) / 2;
-    } else {
-      crossX = (this.dragStart.x + p.worldX) / 2;
-    }
-    let cutPos = (crossX - LEFT) / ITEM.width;
-    cutPos = Math.max(-0.3, Math.min(1.3, cutPos));
-    this.sliceNow(cutPos, angleErr);
   }
 
-  /** 입력 경로(스와이프) 또는 외부(테스트)에서 현재 재료를 썬다. */
-  sliceNow(cutPos: number, angleErr: number) {
-    if (this.phase !== 'playing' || !this.ingredient) return;
-    const res = resolveSlice(this.content, this.round, this.curCut, { cutPos, angleErr }, this.combo, this.mods);
-    const grade: Grade = res.botch ? 'botch' : res.perfect ? 'perfect' : 'good';
-    this.totalScore += res.score;
-    this.judged += 1;
-    if (res.perfect) this.combo += 1;
-    else { this.combo = 0; this.flawed = true; }
+  private cancelSwipe() {
+    this.dragPointer = undefined;
+    this.trail = [];
+    this.trailGfx.clear();
+  }
 
-    this.animateCut(res, grade);
-    this.flashGrade(grade);
-    this.scoreLabel?.destroy();
-    this.scoreLabel = undefined;
-    if (res.score > 0) this.floatScore(res.score);
+  private playSwipeSound() {
+    const now = this.time.now;
+    if (now - this.swipeSoundAt < 90) return;
+    this.swipeSoundAt = now;
+    sliceFeedback.fire('slice_swipe');
+  }
 
-    if (grade === 'perfect') {
-      sliceFeedback.firePitched('slice_clean', this.combo);
-      this.reactAthlete('happy');
-    } else if (grade === 'good') {
-      sliceFeedback.fire('slice_ok');
-    } else {
+  private drawTrail() {
+    const g = this.trailGfx.clear();
+    const pts = this.trail;
+    if (pts.length < 2) return;
+    const max = this.reduceMotion ? 3 : pts.length;
+    const from = Math.max(1, pts.length - max);
+    for (let i = from; i < pts.length; i++) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      const k = i / pts.length;
+      g.lineStyle(18 * k, toInt(MENU_COLOR.brass), 0.5 * k).lineBetween(a.x, a.y, b.x, b.y);
+      g.lineStyle(7 * k, toInt(MENU_COLOR.white), 0.85 * k).lineBetween(a.x, a.y, b.x, b.y);
+    }
+  }
+
+  private fadeTrail() {
+    if (this.dragPointer !== undefined || this.trail.length === 0) return;
+    this.trail.shift();
+    this.drawTrail();
+  }
+
+  // ---- 썰기 판정/연출 ----
+  private sliceObject(o: LiveObj, angle: number) {
+    o.sliced = true;
+    this.live = this.live.filter((x) => x !== o);
+    const cx = o.sprite.x;
+    const cy = o.sprite.y;
+
+    if (o.sp.kind === 'hazard') {
+      this.combo = 0;
+      this.flawed = true;
+      this.hazardsHit += 1;
+      const pen = hazardPenalty(this.content, this.mods);
+      this.totalScore = Math.max(0, this.totalScore - pen);
+      this.bombBurst(o.sprite);
+      this.flashGrade(COPY.bomb, SLICE_FEEDBACK.botch, 50, cx, cy);
+      if (pen > 0) this.floatScore(-pen, cx, cy);
       sliceFeedback.fire('slice_botch');
       this.reactAthlete('sad');
-    }
-
-    this.curCut += 1;
-    this.refreshHud();
-    this.hintText.setVisible(false);
-    this.hintPanel.setVisible(false);
-
-    const delay = this.reduceMotion ? 220 : 420;
-    this.time.delayedCall(delay, () => {
-      if (this.phase !== 'playing') return;
-      if (this.curCut >= this.round.cuts) this.endRound();
-      else this.showItem();
-    });
-  }
-
-  /** 썰기 연출: 성공이면 cutX에서 두 조각으로 갈라짐, 실패면 흔들림+붉은 플래시. */
-  private animateCut(res: SliceResult, grade: Grade) {
-    const item = this.ingredient;
-    if (!item) return;
-    this.ingredient = undefined;
-    this.itemShadow.setVisible(false);
-    this.targetGfx.clear();
-    const cutX = LEFT + Phaser.Math.Clamp(res.cutPos, 0, 1) * ITEM.width;
-
-    if (grade === 'botch') {
-      item.setTint(SLICE_FEEDBACK.failureTint);
-      this.cutFlash(cutX, true);
-      if (this.reduceMotion) { this.time.delayedCall(200, () => item.destroy()); return; }
-      this.tweens.add({ targets: item, x: ITEM.cx + 10, duration: 55, yoyo: true, repeat: 2, ease: 'Sine.easeInOut',
-        onComplete: () => item.destroy() });
+      this.refreshHud();
+      this.hideHint();
       return;
     }
 
-    const cutPx = Math.round(item.width * res.cutPos);
-    const left = this.cutPiece(item, cutX, 0, cutPx, -1);
-    const right = this.cutPiece(item, cutX, cutPx, item.width - cutPx, 1);
-    item.destroy();
-    this.time.delayedCall(this.reduceMotion ? 210 : 375, () => { left.destroy(); right.destroy(); });
-    if (!this.reduceMotion) {
-      this.tweens.add({ targets: left, x: cutX - 65, y: ITEM.cy + 12, angle: -9, alpha: 0, duration: 375 });
-      this.tweens.add({ targets: right, x: cutX + 65, y: ITEM.cy + 12, angle: 9, alpha: 0, duration: 375 });
+    // 재료
+    this.combo += 1;
+    this.judged += 1;
+    this.swipeCutCount += 1;
+    this.resolvedProduce += 1;
+    let pts = produceScore(this.content, this.combo, 1, this.mods);
+    let multi = false;
+    if (this.swipeCutCount >= 2) {
+      pts += Math.round(this.content.scoring.multiCutBonus * this.mods.scoreMult);
+      multi = true;
     }
-    if (grade === 'perfect') this.cutFlash(cutX);
+    this.totalScore += pts;
+
+    this.sliceHalves(o, angle);
+    const label = multi ? COPY.multi : this.combo >= 4 ? COPY.perfect : COPY.nice;
+    const color = multi ? SLICE_FEEDBACK.perfect : this.combo >= 4 ? SLICE_FEEDBACK.perfect : SLICE_FEEDBACK.good;
+    this.flashGrade(label, color, this.combo >= 4 || multi ? 52 : 42, cx, cy);
+    this.floatScore(pts, cx, cy);
+    sliceFeedback.firePitched('slice_clean', this.combo);
+    if (multi || this.combo % 3 === 0) this.reactAthlete('happy');
+    this.refreshHud();
+    this.hideHint();
   }
 
-  private cutPiece(item: Phaser.GameObjects.Image, cutX: number, startPx: number, widthPx: number, direction: -1 | 1) {
-    // The body retains whole-image coordinates so each crop meets the cross section at the actual swipe position.
-    const body = this.add.image(ITEM.cx - cutX, 0, item.texture)
-      .setDisplaySize(ITEM.width, ITEM.height).setCrop(startPx, 0, widthPx, item.height);
-    const profile = sliceArt.faceProfile[this.produce];
-    const sample = Phaser.Math.Clamp((cutX - LEFT) / ITEM.width * 10 - 1, 0, profile.length - 1);
-    const [lowY, lowH] = profile[Math.floor(sample)];
-    const [highY, highH] = profile[Math.ceil(sample)];
-    const mix = sample % 1;
-    const height = ITEM.height * Phaser.Math.Linear(lowH, highH, mix);
-    const offsetY = ITEM.height * Phaser.Math.Linear(lowY, highY, mix);
-    const width = sliceArt.faceWorld.width * height / sliceArt.faceWorld.height;
-    const face = this.add.image(direction * width * 0.18, offsetY, `slice_item_face_${this.produce}`)
-      .setDisplaySize(width, height).setFlipX(direction === -1);
-    const separation = this.reduceMotion ? 27 : 21;
-    return this.add.container(cutX + direction * separation, ITEM.cy, [body, face]).setDepth(D.half);
+  private onMiss(o: LiveObj) {
+    if (o.sliced) return;
+    this.combo = 0;
+    this.flawed = true;
+    this.resolvedProduce += 1;
+    this.refreshHud();
   }
 
-  private cutFlash(cutX: number, failure = false) {
-    const flash = this.add.graphics({ x: cutX, y: ITEM.cy }).setDepth(D.fx);
-    if (failure) {
-      const points = [new Phaser.Math.Vector2(-13, -62), new Phaser.Math.Vector2(14, -20),
-        new Phaser.Math.Vector2(-9, 14), new Phaser.Math.Vector2(14, 64)];
-      flash.lineStyle(10, toInt(MENU_COLOR.white)).strokePoints(points);
-      flash.lineStyle(6, toInt(SLICE_FEEDBACK.botch)).strokePoints(points);
-    } else {
-      flash.fillStyle(toInt(MENU_COLOR.brass), 0.77).fillEllipse(0, 0, 36, ITEM.height + 49);
-      flash.fillStyle(toInt(MENU_COLOR.white)).fillEllipse(0, 0, 11, ITEM.height + 55);
+  private hideHint() {
+    this.hintText.setVisible(false);
+    this.hintPanel.setVisible(false);
+  }
+
+  /** 재료를 두 조각으로 가르는 연출(텍스처 좌/우 크롭 → 장축 방향으로 분리·낙하·페이드). */
+  private sliceHalves(o: LiveObj, angle: number) {
+    const rot = o.sprite.rotation;
+    const w = this.content.physics.objectWidth;
+    for (const dir of [-1, 1] as const) {
+      const half = this.add.image(o.sprite.x, o.sprite.y, o.spriteKey)
+        .setDisplaySize(w, this.itemH).setRotation(rot).setDepth(D.half);
+      half.setCrop(dir < 0 ? 0 : 450, 0, 450, 201);
+      const dx = Math.cos(rot) * dir;
+      const dy = Math.sin(rot) * dir;
+      const dur = this.reduceMotion ? 220 : 380;
+      this.tweens.add({
+        targets: half, x: o.sprite.x + dx * 72, y: o.sprite.y + dy * 72 + 54,
+        angle: half.angle + dir * 26, alpha: 0, duration: dur, ease: 'Quad.easeIn',
+        onComplete: () => half.destroy(),
+      });
     }
-    this.time.delayedCall(205, () => flash.destroy());
+    // 단면
+    const face = this.add.image(o.sprite.x, o.sprite.y, `slice_item_face_${o.produceKey}`)
+      .setRotation(angle).setDepth(D.half + 1);
+    const fh = this.itemH * 1.05;
+    face.setDisplaySize(sliceArt.faceWorld.width * fh / sliceArt.faceWorld.height, fh);
+    this.time.delayedCall(this.reduceMotion ? 150 : 240, () => face.destroy());
+    if (!this.reduceMotion) this.tweens.add({ targets: face, alpha: 0, duration: 240 });
+    o.sprite.destroy();
+    this.sliceFlash(o.sprite.x, o.sprite.y, angle);
+  }
+
+  private sliceFlash(x: number, y: number, angle: number) {
+    const len = 150;
+    const dx = Math.cos(angle) * len;
+    const dy = Math.sin(angle) * len;
+    const flash = this.add.graphics().setDepth(D.fx);
+    flash.lineStyle(14, toInt(MENU_COLOR.brass), 0.8).lineBetween(x - dx / 2, y - dy / 2, x + dx / 2, y + dy / 2);
+    flash.lineStyle(5, toInt(MENU_COLOR.white)).lineBetween(x - dx / 2, y - dy / 2, x + dx / 2, y + dy / 2);
+    this.time.delayedCall(180, () => flash.destroy());
     if (this.reduceMotion) return;
-    this.tweens.add({ targets: flash, alpha: 0, duration: 205, ease: 'Cubic.easeOut' });
-    if (failure) return;
-    for (let i = 0; i < 5; i++) {
-      const a = -Math.PI / 2 + (i - 2) * 0.45;
-      const spark = this.add.image(cutX, ITEM.cy - 28, 'fx_spark_01').setDisplaySize(18 + i * 3, 18 + i * 3).setDepth(D.fx);
-      this.tweens.add({ targets: spark, x: cutX + Math.cos(a) * 110, y: ITEM.cy - 28 + Math.sin(a) * 102,
-        alpha: 0, duration: 320 + 18 * i, ease: 'Quad.easeOut', onComplete: () => spark.destroy() });
+    this.tweens.add({ targets: flash, alpha: 0, duration: 180, ease: 'Cubic.easeOut' });
+    for (let i = 0; i < 4; i++) {
+      const a = angle + Math.PI / 2 + (i - 1.5) * 0.4;
+      const spark = this.add.image(x, y, 'fx_spark_01').setDisplaySize(16 + i * 3, 16 + i * 3).setDepth(D.fx);
+      this.tweens.add({ targets: spark, x: x + Math.cos(a) * 96, y: y + Math.sin(a) * 96,
+        alpha: 0, duration: 300 + 16 * i, ease: 'Quad.easeOut', onComplete: () => spark.destroy() });
     }
   }
 
-  private flashGrade(grade: Grade) {
+  private bombBurst(sprite: Phaser.GameObjects.Image) {
+    const x = sprite.x;
+    const y = sprite.y;
+    sprite.setTint(SLICE_FEEDBACK.failureTint);
+    const ring = this.add.graphics().setDepth(D.fx);
+    ring.fillStyle(toInt(SLICE_FEEDBACK.botch), 0.5).fillCircle(x, y, 70);
+    ring.fillStyle(toInt(MENU_COLOR.brass), 0.8).fillCircle(x, y, 34);
+    this.time.delayedCall(220, () => ring.destroy());
+    if (this.reduceMotion) { this.time.delayedCall(140, () => sprite.destroy()); return; }
+    this.tweens.add({ targets: ring, alpha: 0, scaleX: 1.6, scaleY: 1.6, duration: 260, ease: 'Cubic.easeOut' });
+    this.tweens.add({ targets: sprite, x: x + 10, duration: 50, yoyo: true, repeat: 3,
+      onComplete: () => sprite.destroy() });
+    this.cameras.main.shake(140, 0.006);
+  }
+
+  private flashGrade(text: string, color: string, size: number, x: number, y: number) {
     this.gradeLabel?.destroy();
-    const label = this.label(ITEM.cx, ITEM.cy - ITEM.height / 2 - 72,
-      COPY.grade[grade], grade === 'perfect' ? 58 : 46, D.fx + 2, SLICE_FEEDBACK[grade])
-      .setStroke(MENU_COLOR.paper, 9);
+    const label = this.label(x, y - this.itemH - 50, text, size, D.fx + 2, color).setStroke(MENU_COLOR.paper, 9);
     this.gradeLabel = label;
     if (!this.reduceMotion) {
       label.setScale(0.7);
       this.tweens.add({ targets: label, scale: 1, duration: 150, ease: 'Back.easeOut' });
     }
-    this.time.delayedCall(460, () => label.destroy());
+    this.time.delayedCall(440, () => label.destroy());
   }
 
-  private floatScore(score: number) {
-    const t = this.label(ITEM.cx, ITEM.cy + 181, `+${score.toLocaleString('ko-KR')}`, 36, D.fx)
-      .setStroke(MENU_COLOR.paper, 8);
-    this.scoreLabel = t;
+  private floatScore(score: number, x: number, y: number) {
+    const sign = score < 0 ? '' : '+';
+    const t = this.label(x, y + 44, `${sign}${score.toLocaleString('ko-KR')}`, 34, D.fx,
+      score < 0 ? SLICE_FEEDBACK.botch : MENU_COLOR.ink).setStroke(MENU_COLOR.paper, 8);
     if (this.reduceMotion) this.time.delayedCall(360, () => t.destroy());
-    else this.tweens.add({ targets: t, y: ITEM.cy + 150, alpha: 0, duration: 440, ease: 'Quad.easeIn', onComplete: () => t.destroy() });
+    else this.tweens.add({ targets: t, y: y + 10, alpha: 0, duration: 440, ease: 'Quad.easeIn', onComplete: () => t.destroy() });
   }
 
   private setAthlete(pose: Pose) {
@@ -457,22 +523,17 @@ export class SliceScene extends Phaser.Scene {
     const next = this.roundIndex + 1;
     const delay = this.reduceMotion ? 260 : 520;
     this.time.delayedCall(delay, () => {
-      if (next >= this.content.rounds.count) {
-        this.showDone();
-      } else {
-        this.startRound(next);
-      }
+      if (next >= this.content.rounds.count) this.showDone();
+      else this.startRound(next);
     });
   }
 
   private showDone() {
     this.phase = 'done';
     this.hud.setVisible(false);
-    this.board.setVisible(false);
-    this.targetGfx.setVisible(false);
     this.athlete.setVisible(false);
-    this.hintText.setVisible(false);
-    this.hintPanel.setVisible(false);
+    this.trailGfx.clear();
+    this.hideHint();
     const newBest = this.totalScore > this.best;
     if (newBest) {
       this.best = this.totalScore;

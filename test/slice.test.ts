@@ -3,14 +3,17 @@ import rawContent from '../src/content/slice-cut.json';
 import {
   validateSliceContent,
   makeSliceRound,
-  resolveSlice,
+  objectPos,
+  segHitsCircle,
+  produceScore,
+  hazardPenalty,
   simulateRound,
   sliceMedal,
   slicePointsToNext,
   sliceModsFromStats,
   NEUTRAL_SLICE_MODS,
   type SliceContent,
-  type SliceInput,
+  type SliceAction,
 } from '../src/engine/slice';
 
 const content: SliceContent = validateSliceContent(rawContent);
@@ -26,27 +29,22 @@ function hashNumbers(nums: number[]): number {
   return h >>> 0;
 }
 
-function outcomeHash(seed: number, scripts: SliceInput[][]): number {
+/** 라운드 스케줄 전체를 해시(스폰 파라미터 모두 포함). */
+function scheduleHash(seed: number): number {
   const flat: number[] = [];
-  for (let r = 0; r < scripts.length; r++) {
-    const o = simulateRound(content, seed, r, scripts[r]);
-    flat.push(o.score, o.perfects, o.botches, o.maxCombo, o.results.length);
-    for (const res of o.results) flat.push(res.cutPos, res.angleOff, res.perfect ? 2 : res.botch ? 0 : 1);
+  for (let r = 0; r < content.rounds.count; r++) {
+    const round = makeSliceRound(content, seed, r);
+    flat.push(round.spawns.length, round.gravity, round.duration);
+    for (const s of round.spawns) {
+      flat.push(s.id, s.kind === 'produce' ? 1 : 0, s.produceIndex, s.side, s.t0, s.x0, s.y0, s.vx, s.vy, s.airtime, s.spin);
+    }
   }
   return hashNumbers(flat);
 }
 
-// 고정 입력 스크립트(라운드 5개 × 각 cut). 의도적으로 불규칙한 위치/각 오차.
-const SCRIPT: SliceInput[][] = Array.from({ length: content.rounds.count }, (_, r) =>
-  Array.from({ length: content.rounds.cutsPerRound }, (_, i) => ({
-    cutPos: 0.5 + (((i * 7 + r * 3) % 11) * 0.01 - 0.05),
-    angleErr: (((i * 5 + r) % 7) * 0.02),
-  })),
-);
-
-/** 한 라운드의 완벽 입력(목표선 정확 + 수직). */
-function perfectInputs(seed: number, r: number): SliceInput[] {
-  return makeSliceRound(content, seed, r).targets.map((t) => ({ cutPos: t, angleErr: 0 }));
+/** 라운드의 모든 재료를 가르고 하자는 피하는 "완벽 플레이" 행동열. */
+function perfectActions(seed: number, r: number): SliceAction[] {
+  return makeSliceRound(content, seed, r).spawns.map((s) => ({ sliced: s.kind === 'produce' }));
 }
 
 describe('slice-cut content', () => {
@@ -56,17 +54,18 @@ describe('slice-cut content', () => {
     expect(content.medals).toBeDefined();
   });
 
-  it('모든 티어 posTol·angleMax는 퍼펙트 창보다 넓다(비퍼펙트 구간 존재)', () => {
-    for (const tier of content.rounds.tiers) {
-      expect(tier.posTol).toBeGreaterThan(content.windows.perfectPos);
-      expect(tier.angleMax).toBeGreaterThan(content.windows.perfectAngle);
-    }
+  it('후반 라운드가 더 많고 빠르다(재료↑·체공↓·간격↓)', () => {
+    const t = content.rounds.tiers;
+    expect(t[t.length - 1].produce).toBeGreaterThanOrEqual(t[0].produce);
+    expect(t[t.length - 1].airtime).toBeLessThan(t[0].airtime);
+    expect(t[t.length - 1].interval).toBeLessThan(t[0].interval);
+    expect(t[0].hazards).toBe(0); // 첫 라운드는 학습(하자 없음)
   });
 
-  it('금메달컷은 전-퍼펙트 천장보다 낮다(도달 가능해야 한다)', () => {
+  it('금메달컷은 전-재료 완벽 천장보다 낮다(도달 가능해야 한다)', () => {
     let ceiling = 0;
     for (let r = 0; r < content.rounds.count; r++) {
-      ceiling += simulateRound(content, 2024, r, perfectInputs(2024, r)).score;
+      ceiling += simulateRound(content, 2024, r, perfectActions(2024, r)).score;
     }
     expect(content.medals!.gold).toBeLessThan(ceiling);
     expect(content.medals!.bronze).toBeLessThan(content.medals!.silver);
@@ -74,130 +73,120 @@ describe('slice-cut content', () => {
   });
 });
 
-describe('결정론', () => {
-  it('같은 시드·입력 → 같은 해시 (run1 == run2)', () => {
-    expect(outcomeHash(12345, SCRIPT)).toBe(outcomeHash(12345, SCRIPT));
+describe('결정론 — 스폰 스케줄', () => {
+  it('같은 시드 → 같은 스케줄 해시 (run1 == run2)', () => {
+    expect(scheduleHash(12345)).toBe(scheduleHash(12345));
   });
 
-  it('makeSliceRound는 시드·라운드의 순수 함수 — 같은 목표열', () => {
+  it('다른 시드 → 다른 스케줄(거의 확실히)', () => {
+    expect(scheduleHash(12345)).not.toBe(scheduleHash(54321));
+  });
+
+  it('makeSliceRound는 시드·라운드의 순수 함수', () => {
     const a = makeSliceRound(content, 999, 2);
     const b = makeSliceRound(content, 999, 2);
-    expect(a.targets).toEqual(b.targets);
-    expect(a.posTol).toBe(b.posTol);
+    expect(a.spawns).toEqual(b.spawns);
   });
 
-  it('목표선은 티어 범위 안', () => {
+  it('재료·하자 수가 티어와 일치, 첫 객체는 재료', () => {
     for (let r = 0; r < content.rounds.count; r++) {
       const tier = content.rounds.tiers[Math.min(r, content.rounds.tiers.length - 1)];
       const round = makeSliceRound(content, 42, r);
-      expect(round.targets.length).toBe(content.rounds.cutsPerRound);
-      for (const t of round.targets) {
-        expect(t).toBeGreaterThanOrEqual(tier.targetMin);
-        expect(t).toBeLessThanOrEqual(tier.targetMax);
+      const produce = round.spawns.filter((s) => s.kind === 'produce').length;
+      const hazards = round.spawns.filter((s) => s.kind === 'hazard').length;
+      expect(produce).toBe(tier.produce);
+      expect(hazards).toBe(tier.hazards);
+      expect(round.spawns[0].kind).toBe('produce');
+    }
+  });
+
+  it('스폰은 시간순 비감소(t0 오름차순)', () => {
+    const round = makeSliceRound(content, 7, 3);
+    for (let i = 1; i < round.spawns.length; i++) {
+      expect(round.spawns[i].t0).toBeGreaterThanOrEqual(round.spawns[i - 1].t0);
+    }
+  });
+});
+
+describe('비행 궤적(objectPos) — 레이아웃 불변식', () => {
+  it('모든 객체의 정점이 화면 안(HUD 아래~바닥 위)에 든다', () => {
+    for (let r = 0; r < content.rounds.count; r++) {
+      const round = makeSliceRound(content, 3, r);
+      for (const s of round.spawns) {
+        const apexT = s.airtime / 2;
+        const apex = objectPos(s, apexT, round.gravity);
+        expect(apex.y).toBeGreaterThan(250); // HUD 영역 아래
+        expect(apex.y).toBeLessThan(content.physics.spawnY); // 발사점보다 위(실제로 떠오른다)
+        expect(apex.x).toBeGreaterThan(0);
+        expect(apex.x).toBeLessThan(content.world.width);
       }
     }
   });
 
-  it('후반 라운드가 더 빡빡하다(posTol·angleMax 축소)', () => {
-    const r0 = makeSliceRound(content, 1, 0);
-    const r4 = makeSliceRound(content, 1, 4);
-    expect(r4.posTol).toBeLessThan(r0.posTol);
-    expect(r4.angleMax).toBeLessThan(r0.angleMax);
+  it('등장·소멸 시점엔 발사 높이(화면 밖 근처)로 돌아온다', () => {
+    const round = makeSliceRound(content, 9, 2);
+    const s = round.spawns[0];
+    expect(objectPos(s, 0, round.gravity).y).toBeCloseTo(s.y0, 3);
+    // 체공시간엔 다시 발사 높이로(2*apexT 대칭)
+    expect(objectPos(s, s.airtime, round.gravity).y).toBeCloseTo(s.y0, 1);
   });
 });
 
-describe('썰기 판정(resolveSlice)', () => {
-  const round = makeSliceRound(content, 1, 0);
-  const target = round.targets[0];
-
-  it('목표선 정확 + 수직은 퍼펙트', () => {
-    const r = resolveSlice(content, round, 0, { cutPos: target, angleErr: 0 }, 0);
-    expect(r.perfect).toBe(true);
-    expect(r.botch).toBe(false);
-    expect(r.score).toBeGreaterThan(0);
+describe('스와이프 교차(segHitsCircle) — 순수 기하', () => {
+  it('원을 관통하는 선분은 적중', () => {
+    expect(segHitsCircle(0, 100, 200, 100, 100, 100, 40)).toBe(true);
   });
-
-  it('위치 퍼펙트 창 안쪽(양방향) 퍼펙트', () => {
-    expect(resolveSlice(content, round, 0, { cutPos: target + content.windows.perfectPos - 0.005, angleErr: 0 }, 0).perfect).toBe(true);
-    expect(resolveSlice(content, round, 0, { cutPos: target - (content.windows.perfectPos - 0.005), angleErr: 0 }, 0).perfect).toBe(true);
+  it('원을 비껴가는 선분은 미적중', () => {
+    expect(segHitsCircle(0, 0, 200, 0, 100, 100, 40)).toBe(false);
   });
-
-  it('위치가 조금 어긋나면 비퍼펙트·부분점수(퍼펙트보다 낮음)', () => {
-    const off = resolveSlice(content, round, 0, { cutPos: target + (content.windows.perfectPos + round.posTol) / 2, angleErr: 0 }, 0);
-    const perfect = resolveSlice(content, round, 0, { cutPos: target, angleErr: 0 }, 0);
-    expect(off.perfect).toBe(false);
-    expect(off.botch).toBe(false);
-    expect(off.score).toBeGreaterThan(0);
-    expect(off.score).toBeLessThan(perfect.score);
+  it('선분 끝이 원에 못 미치면 미적중', () => {
+    expect(segHitsCircle(0, 100, 40, 100, 100, 100, 40)).toBe(false);
   });
-
-  it('칼질이 비뚤면(각도 창 밖·퍼펙트 창 안) 비퍼펙트지만 득점', () => {
-    const r = resolveSlice(content, round, 0, { cutPos: target, angleErr: content.windows.perfectAngle + 0.05 }, 0);
-    expect(r.perfect).toBe(false);
-    expect(r.botch).toBe(false);
-    expect(r.score).toBeGreaterThan(0);
-  });
-
-  it('위치 허용 밖이면 실패(botch, 0점)', () => {
-    const r = resolveSlice(content, round, 0, { cutPos: target + round.posTol + 0.05, angleErr: 0 }, 0);
-    expect(r.botch).toBe(true);
-    expect(r.score).toBe(0);
-  });
-
-  it('각도 허용 밖이면 실패(botch, 0점)', () => {
-    const r = resolveSlice(content, round, 0, { cutPos: target, angleErr: round.angleMax + 0.1 }, 0);
-    expect(r.botch).toBe(true);
-    expect(r.score).toBe(0);
-  });
-
-  it('콤보가 퍼펙트 점수를 키운다', () => {
-    const noCombo = resolveSlice(content, round, 0, { cutPos: target, angleErr: 0 }, 0);
-    const bigCombo = resolveSlice(content, round, 0, { cutPos: target, angleErr: 0 }, 5);
-    expect(bigCombo.score).toBeGreaterThan(noCombo.score);
+  it('반경을 키우면(정밀 보정) 비껴가던 선분도 적중', () => {
+    expect(segHitsCircle(0, 0, 200, 0, 100, 60, 40)).toBe(false);
+    expect(segHitsCircle(0, 0, 200, 0, 100, 60, 72)).toBe(true);
   });
 });
 
-describe('캐릭터 보정(SliceMods)', () => {
-  const round = makeSliceRound(content, 7, 0);
-  const target = round.targets[0];
-
-  it('precision(perfectEps)은 위치 퍼펙트 창을 넓힌다', () => {
-    const pos = target + content.windows.perfectPos + 0.02;
-    expect(resolveSlice(content, round, 0, { cutPos: pos, angleErr: 0 }, 0, NEUTRAL_SLICE_MODS).perfect).toBe(false);
-    expect(resolveSlice(content, round, 0, { cutPos: pos, angleErr: 0 }, 0, { perfectEps: 0.04, grace: 0, scoreMult: 1 }).perfect).toBe(true);
+describe('점수 규칙', () => {
+  it('콤보가 재료 점수를 키운다(상한까지)', () => {
+    const c1 = produceScore(content, 1, 1);
+    const c3 = produceScore(content, 3, 1);
+    expect(c3).toBeGreaterThan(c1);
   });
-
-  it('stability(grace)는 위치 허용을 넓혀 실패를 구제한다', () => {
-    const pos = target + round.posTol + 0.03;
-    expect(resolveSlice(content, round, 0, { cutPos: pos, angleErr: 0 }, 0, NEUTRAL_SLICE_MODS).botch).toBe(true);
-    expect(resolveSlice(content, round, 0, { cutPos: pos, angleErr: 0 }, 0, { perfectEps: 0, grace: 0.06, scoreMult: 1 }).botch).toBe(false);
+  it('멀티컷(한 스와이프 여럿)이 보너스를 더한다', () => {
+    const single = produceScore(content, 1, 1);
+    const triple = produceScore(content, 1, 3);
+    expect(triple).toBe(single + content.scoring.multiCutBonus * 2);
   });
-
-  it('scoreMult는 점수를 비례 증가(퍼펙트 기준)', () => {
-    const a = resolveSlice(content, round, 0, { cutPos: target, angleErr: 0 }, 0, NEUTRAL_SLICE_MODS);
-    const b = resolveSlice(content, round, 0, { cutPos: target, angleErr: 0 }, 0, { perfectEps: 0, grace: 0, scoreMult: 2 });
-    expect(b.score).toBe(Math.round(a.score * 2));
+  it('scoreMult(파워)는 점수를 비례 증가', () => {
+    const base = produceScore(content, 2, 1, NEUTRAL_SLICE_MODS);
+    const strong = produceScore(content, 2, 1, { radius: 0, hazardGrace: 0, scoreMult: 2 });
+    expect(strong).toBe(Math.round(base * 2));
+  });
+  it('hazardGrace(안정)는 하자 감점을 줄인다', () => {
+    const neutral = hazardPenalty(content, NEUTRAL_SLICE_MODS);
+    const calm = hazardPenalty(content, { radius: 0, hazardGrace: 0.5, scoreMult: 1 });
+    expect(calm).toBeLessThan(neutral);
+    expect(calm).toBeGreaterThanOrEqual(0);
   });
 });
 
 describe('선수 스탯 보정(sliceModsFromStats)', () => {
   it('밸런스(0.5/0.5/0.5)는 중립', () => {
     const m = sliceModsFromStats({ power: 0.5, precision: 0.5, stability: 0.5 }, content);
-    expect(m.perfectEps).toBeCloseTo(0);
-    expect(m.grace).toBeCloseTo(0);
+    expect(m.radius).toBeCloseTo(0);
+    expect(m.hazardGrace).toBeCloseTo(0);
     expect(m.scoreMult).toBeCloseTo(1);
   });
-
-  it('정밀↑ → 퍼펙트창↑ / 파워↑ → 점수배수↑ / 안정↓ → 허용↓', () => {
+  it('정밀↑ → 반경↑ / 파워↑ → 배수↑ / 안정↓ → 하자경감↓', () => {
     const tech = sliceModsFromStats({ power: 0.35, precision: 0.85, stability: 0.3 }, content);
-    expect(tech.perfectEps).toBeGreaterThan(0);
+    expect(tech.radius).toBeGreaterThan(0);
     expect(tech.scoreMult).toBeLessThan(1);
-    expect(tech.grace).toBeLessThan(0);
-
+    expect(tech.hazardGrace).toBeLessThan(0);
     const powerType = sliceModsFromStats({ power: 0.85, precision: 0.4, stability: 0.25 }, content);
     expect(powerType.scoreMult).toBeGreaterThan(1);
   });
-
   it('statMods가 없으면 중립', () => {
     const bare = { ...content, statMods: undefined };
     expect(sliceModsFromStats({ power: 1, precision: 1, stability: 0 }, bare)).toBe(NEUTRAL_SLICE_MODS);
@@ -205,25 +194,46 @@ describe('선수 스탯 보정(sliceModsFromStats)', () => {
 });
 
 describe('라운드 시뮬레이션(simulateRound)', () => {
-  it('모두 정확하면 전부 퍼펙트·콤보 최대·실패 0', () => {
-    const o = simulateRound(content, 5, 0, perfectInputs(5, 0));
-    expect(o.perfects).toBe(content.rounds.cutsPerRound);
-    expect(o.botches).toBe(0);
-    expect(o.maxCombo).toBe(content.rounds.cutsPerRound);
+  it('모든 재료를 가르면 전부 콤보·실패 0', () => {
+    const r = 1;
+    const o = simulateRound(content, 5, r, perfectActions(5, r));
+    const tier = content.rounds.tiers[r];
+    expect(o.sliced).toBe(tier.produce);
+    expect(o.missed).toBe(0);
+    expect(o.maxCombo).toBe(tier.produce);
+    expect(o.hazardsHit).toBe(0);
   });
 
-  it('실패는 콤보를 끊는다', () => {
-    const inputs = perfectInputs(5, 1);
-    inputs[2] = { cutPos: 0.5, angleErr: 9 }; // 2번만 실패
-    const o = simulateRound(content, 5, 1, inputs);
-    expect(o.botches).toBe(1);
-    expect(o.maxCombo).toBe(content.rounds.cutsPerRound - 3);
+  it('재료를 놓치면 콤보가 끊긴다', () => {
+    const r = 4;
+    const round = makeSliceRound(content, 5, r);
+    const actions = perfectActions(5, r);
+    // 첫 재료를 일부러 놓침
+    const firstProduce = round.spawns.findIndex((s) => s.kind === 'produce');
+    actions[firstProduce] = { sliced: false };
+    const o = simulateRound(content, 5, r, actions);
+    expect(o.missed).toBe(1);
+    expect(o.sliced).toBe(content.rounds.tiers[r].produce - 1);
   });
 
-  it('입력이 모자라면 남은 재료는 실패', () => {
-    const o = simulateRound(content, 5, 0, perfectInputs(5, 0).slice(0, 2));
-    expect(o.results.length).toBe(content.rounds.cutsPerRound);
-    expect(o.botches).toBe(content.rounds.cutsPerRound - 2);
+  it('하자를 가르면 감점·콤보 리셋', () => {
+    const r = 3; // 하자 있는 라운드
+    const round = makeSliceRound(content, 11, r);
+    const hazardIdx = round.spawns.findIndex((s) => s.kind === 'hazard');
+    expect(hazardIdx).toBeGreaterThanOrEqual(0);
+    const dodge = perfectActions(11, r); // 하자 피함
+    const cutBomb = dodge.map((a, i) => (i === hazardIdx ? { sliced: true } : a));
+    const dodgeOut = simulateRound(content, 11, r, dodge);
+    const bombOut = simulateRound(content, 11, r, cutBomb);
+    expect(dodgeOut.hazardsDodged).toBeGreaterThan(0);
+    expect(bombOut.hazardsHit).toBe(1);
+    expect(bombOut.score).toBeLessThan(dodgeOut.score);
+  });
+
+  it('아무 것도 안 하면 0점(재료 전부 놓침, 감점 바닥은 0)', () => {
+    const o = simulateRound(content, 5, 0, []);
+    expect(o.score).toBe(0);
+    expect(o.sliced).toBe(0);
   });
 });
 

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" width="220" height="220">
+  <!-- 재료 썰기 하자(폭탄) 프로토 플레이스홀더. 코믹·캐주얼 톤. 발주 FOOD-E002에서 정식 대체. -->
+  <defs>
+    <radialGradient id="body" cx="40%" cy="34%" r="72%">
+      <stop offset="0%" stop-color="#5a4a3e"/>
+      <stop offset="45%" stop-color="#2f2620"/>
+      <stop offset="100%" stop-color="#1c1712"/>
+    </radialGradient>
+  </defs>
+  <!-- 위험 링 -->
+  <circle cx="108" cy="134" r="82" fill="none" stroke="#a43c2e" stroke-width="7" stroke-dasharray="13 15" opacity="0.9"/>
+  <!-- 몸체 -->
+  <circle cx="108" cy="134" r="70" fill="url(#body)" stroke="#120d09" stroke-width="5"/>
+  <!-- 하이라이트 -->
+  <ellipse cx="84" cy="108" rx="24" ry="17" fill="#fff9e7" opacity="0.28"/>
+  <!-- 심지 입구 -->
+  <rect x="96" y="58" width="24" height="20" rx="6" fill="#241c15" stroke="#120d09" stroke-width="3"/>
+  <!-- 심지 -->
+  <path d="M108 62 C 128 40, 150 48, 150 26" fill="none" stroke="#e6b264" stroke-width="8" stroke-linecap="round"/>
+  <!-- 불꽃 -->
+  <circle cx="152" cy="22" r="13" fill="#e6b264"/>
+  <circle cx="152" cy="22" r="7" fill="#fff9e7"/>
+  <path d="M152 4 L156 16 L168 16 L158 24 L162 36 L152 28 L142 36 L146 24 L136 16 L148 16 Z" fill="#e6b264" opacity="0.65"/>
+</svg>

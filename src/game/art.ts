@@ -54,6 +54,8 @@ import rawWind from '../../art/_inbox/FOOD-A001-20261212/assets/icon_wind_right.
 import rawPause from '../../art/_inbox/FOOD-A001-20261212/assets/icon_pause.svg?raw';
 import rawBack from '../../art/_inbox/FOOD-A001-20261212/assets/icon_back.svg?raw';
 import rawRetry from '../../art/_inbox/FOOD-A001-20261212/assets/icon_retry.svg?raw';
+// 재료 썰기 하자(폭탄) 프로토 플레이스홀더(FOOD-E001). 정식 대체 발주는 FOOD-E002.
+import rawSliceBomb from '../../art/_inbox/FOOD-E001/assets/slice_bomb.svg?raw';
 import urlJua from '../../art/_inbox/FOOD-A001-20261212/fonts/Jua-Regular.ttf?url';
 
 const svgUrl = (raw: string): string =>
@@ -164,6 +166,7 @@ export const TEX: Record<string, string> = {
   icon_pause: svgUrl(rawPause.replace(/color="[^"]+"/, `color="${MENU_COLOR.white}"`)),
   icon_back: svgUrl(rawBack),
   icon_retry: svgUrl(rawRetry),
+  slice_bomb: svgUrl(rawSliceBomb),
   // ---- FOOD-A002 전체본(런타임 PNG) ----
   // 던지기 포즈: 씬 키 char_<id>_<pose> ← 파일 char_<id>_throw_<pose>
   char_gimbap_aim: a2img('char_gimbap_throw_aim.png'),

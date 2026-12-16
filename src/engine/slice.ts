@@ -2,61 +2,61 @@ import { z } from 'zod';
 import { makeRng } from './rng';
 
 /**
- * 재료 썰기(Slice Cut) — 결정론 엔진.
+ * 재료 썰기(Airborne Slice) — 결정론 엔진.
  *
- * 코어 축: "스와이프 — 목표 컷선 위치 정밀도 + 칼질 각도(똑바름)".
- *  - 초밥(조준/궤적)·버거(균형/전복)·음료(단일 멈춤)·리듬(박자 시퀀스)과 다른 다섯 번째 축.
- *  - 재료가 가로로 놓여 있고, 목표 컷선(target, 재료 길이의 0..1 지점)이 표시된다.
- *  - 플레이어가 재료를 가로질러 스와이프(썰기)하면 두 값이 나온다:
- *      cutPos  = 실제로 칼이 지난 위치(재료 길이의 0..1)
- *      angleErr = 수직(똑바른 칼질)에서 벗어난 각(라디안, 0=완벽히 수직)
- *  - 목표선에 가깝고(위치) 똑바를수록(각) 고득점. 둘 다 창 이내면 퍼펙트(콤보).
- *  - 위치가 허용(posTol)을 벗어나거나 칼질이 너무 비뚤면(angleMax 초과) 실패(botch)
- *    → 그 재료 0점, 콤보 리셋. 재료는 서로 독립(한 번 망쳐도 라운드는 계속 — 음료 잔과 동일).
+ * 코어 축: "좌우에서 포물선으로 날아오는 재료를 공중에서 스와이프로 가른다"(프루트닌자 계열).
+ *  - 초밥(조준/궤적)·버거(균형)·음료(멈춤)·리듬(박자)과 다른 다섯 번째 축: 동체시력 + 연속 처리.
+ *  - 재료(produce)는 가르면 득점, 연속으로 가르면 콤보. 한 번의 스와이프로 여럿 가르면 멀티컷 보너스.
+ *  - 하자(hazard, 폭탄/상한 것)는 가르면 감점 + 콤보 리셋 — 긋지 말고 피해야 한다.
+ *  - 재료를 못 긋고 떨어뜨리면(miss) 콤보만 끊긴다(감점은 content가 정함, 기본 0 — 캐주얼).
  *
  * 설계 원칙(CLAUDE.md 절대 금지선 준수):
- *  - 물리 없음. 판정은 주입된 (cutPos, angleErr)의 순수 함수.
- *  - Date.now() 금지. 모든 무작위성은 시드 RNG(xorshift32)에서. 스와이프 측정은 씬이 주입(렌더 입력).
- *  - 렌더는 상태를 바꾸지 않음(sim/render 분리). 이 파일은 상태만 다룬다.
- *  - 텍스트/밸런스/수치는 전부 content JSON(SSOT). 여기엔 하드코딩 상수 없음.
+ *  - 스폰 스케줄(언제·어느 쪽·무엇·궤적)은 전부 시드 RNG(xorshift32)의 순수 함수 → 동일 시드 동일 스케줄.
+ *  - 각 객체의 비행은 결정론 포물선(시간 tau의 순수 함수). Date.now() 금지.
+ *  - 썰기 판정은 (스와이프 선분 × 객체 위치/반경)의 순수 기하 함수(segHitsCircle) — 씬/테스트/봇 공유.
+ *  - 렌더는 상태를 바꾸지 않음(sim/render 분리). 텍스트/밸런스/수치는 전부 content JSON(SSOT).
  *
- * cutPos·target 은 재료 길이에 대한 분수(0..1). angleErr 은 라디안(절댓값으로 쓴다).
+ * 좌표는 월드 픽셀. 시간은 초. apexX 비율은 월드 폭 분수(0..1).
  */
 
 export const SliceContentSchema = z.object({
   world: z.object({ width: z.number().positive(), height: z.number().positive() }),
-  windows: z.object({
-    perfectPos: z.number().positive(), // 위치 퍼펙트 창(분수)
-    perfectAngle: z.number().positive(), // 각도 퍼펙트 창(라디안)
+  physics: z.object({
+    gravity: z.number().positive(), // px/s^2 (아래 방향 +)
+    spawnMargin: z.number().nonnegative(), // 화면 바깥 가로 여유(발사점)
+    spawnY: z.number().positive(), // 발사/복귀 y(화면 하단 근처)
+    radius: z.number().positive(), // 기본 썰기 히트 반경(px)
+    objectWidth: z.number().positive(), // 날아가는 재료 표시 폭(px)
+    apexXMin: z.number().min(0).max(1), // 정점 x 하한(폭 분수)
+    apexXMax: z.number().min(0).max(1), // 정점 x 상한(폭 분수)
   }),
   scoring: z.object({
     base: z.number().nonnegative(),
-    accuracyBonus: z.number().nonnegative(), // 위치 정확도(0..1)에 곱하는 가산점
-    angleBonus: z.number().nonnegative(), // 각도 정확도(0..1)에 곱하는 가산점
-    perfectBonus: z.number().nonnegative(),
     comboStep: z.number().nonnegative(),
     comboMax: z.number().nonnegative(),
+    multiCutBonus: z.number().nonnegative(), // 한 스와이프로 여럿 가를 때 추가(1개 초과분당)
+    hazardPenalty: z.number().nonnegative(),
+    missPenalty: z.number().nonnegative(),
   }),
   statMods: z
     .object({
-      perfectPosSpan: z.number().nonnegative(),
-      graceSpan: z.number().nonnegative(), // 위치 허용(posTol) 가산
-      scoreMultSpan: z.number().nonnegative(),
+      radiusSpan: z.number().nonnegative(), // 정밀 → 히트 반경 ±
+      hazardGraceSpan: z.number().nonnegative(), // 안정 → 하자 감점 경감 ±
+      scoreMultSpan: z.number().nonnegative(), // 파워 → 점수 배수 ±
     })
     .optional(),
-  medals: z
-    .object({ gold: z.number(), silver: z.number(), bronze: z.number() })
-    .optional(),
+  medals: z.object({ gold: z.number(), silver: z.number(), bronze: z.number() }).optional(),
   rounds: z.object({
     count: z.number().int().positive(),
-    cutsPerRound: z.number().int().positive(),
     tiers: z
       .array(
         z.object({
-          posTol: z.number().positive(), // 위치 허용 반폭(분수) — 넘으면 실패
-          angleMax: z.number().positive(), // 칼질 허용 각(라디안) — 넘으면 실패
-          targetMin: z.number().positive(), // 목표선 하한(분수)
-          targetMax: z.number().positive(), // 목표선 상한(분수)
+          produce: z.number().int().positive(), // 이 라운드 재료 수
+          hazards: z.number().int().nonnegative(), // 이 라운드 하자 수
+          airtime: z.number().positive(), // 체공 시간(초) — 작을수록 낮고 빠름
+          interval: z.number().positive(), // 스폰 간격(초)
+          jitter: z.number().min(0).max(1), // 간격 흔들림(±비율)
+          salvoChance: z.number().min(0).max(1), // 다음 객체와 동시 투입될 확률(연타)
         }),
       )
       .min(1),
@@ -69,28 +69,38 @@ export function validateSliceContent(raw: unknown): SliceContent {
   return SliceContentSchema.parse(raw);
 }
 
-/** 한 라운드의 고정 파라미터(시드로 결정). */
+export type ObjKind = 'produce' | 'hazard';
+
+/** 날아오는 한 객체(시드로 결정). 렌더/판정이 공유하는 비행 파라미터. */
+export interface SliceSpawn {
+  id: number;
+  kind: ObjKind;
+  produceIndex: number; // 몇 번째 재료인가(아트 선택용). 하자는 0.
+  side: -1 | 1; // -1 좌측에서, +1 우측에서 투입
+  t0: number; // 라운드 시작 후 등장 시각(초)
+  x0: number;
+  y0: number;
+  vx: number;
+  vy: number; // 초기 속도(px/s)
+  airtime: number; // 체공 시간(초)
+  spin: number; // 렌더 전용 회전 속도(rad/s)
+}
+
 export interface SliceRound {
   index: number;
-  posTol: number;
-  angleMax: number;
-  /** 이 라운드 재료들의 목표 컷선(분수). 길이 = cutsPerRound. */
-  targets: number[];
-  cuts: number;
+  spawns: SliceSpawn[];
+  gravity: number;
+  duration: number; // 마지막 객체가 사라질 때까지(초)
 }
 
-/** 캐릭터 능력치가 바꾸는 플레이 보정값(세 종목 동일 인터페이스). */
+/** 캐릭터 능력치가 바꾸는 플레이 보정값. */
 export interface SliceMods {
-  perfectEps: number; // 위치 퍼펙트 창 가산(분수)
-  grace: number; // 위치 허용(posTol) 가산 — 실패 관용을 넓힌다
-  scoreMult: number; // 점수 배수
+  radius: number; // 히트 반경 가산(px) — 정밀
+  hazardGrace: number; // 하자 감점 경감 비율(0..) — 안정
+  scoreMult: number; // 점수 배수 — 파워
 }
 
-export const NEUTRAL_SLICE_MODS: SliceMods = {
-  perfectEps: 0,
-  grace: 0,
-  scoreMult: 1,
-};
+export const NEUTRAL_SLICE_MODS: SliceMods = { radius: 0, hazardGrace: 0, scoreMult: 1 };
 
 /** 선수 능력치(0..1, 0.5=중립). */
 export interface AthleteStats {
@@ -100,104 +110,153 @@ export interface AthleteStats {
 }
 
 /**
- * 선수 스탯 → 썰기 보정값(순수). 0.5 기준 트레이드오프(네 종목 동일 철학).
- *  - 정밀 precision → 위치 퍼펙트 창(perfectEps) ±
- *  - 안정 stability → 위치 허용/실패 관용(grace) ±
+ * 선수 스탯 → 썰기 보정값(순수). 0.5 기준 트레이드오프(다섯 종목 동일 철학).
+ *  - 정밀 precision → 히트 반경(radius) ±  (동체시력/손끝)
+ *  - 안정 stability → 하자 감점 경감(hazardGrace) ±  (침착하게 하자를 피함)
  *  - 파워 power      → 점수 배수(scoreMult) ±
- * (칼질 각도 창은 순수 실력 영역 — 스탯 보정 없음.)
  */
 export function sliceModsFromStats(stats: AthleteStats, content: SliceContent): SliceMods {
   const m = content.statMods;
   if (!m) return NEUTRAL_SLICE_MODS;
   return {
-    perfectEps: (stats.precision - 0.5) * m.perfectPosSpan,
-    grace: (stats.stability - 0.5) * m.graceSpan,
+    radius: (stats.precision - 0.5) * m.radiusSpan,
+    hazardGrace: (stats.stability - 0.5) * m.hazardGraceSpan,
     scoreMult: 1 + (stats.power - 0.5) * m.scoreMultSpan,
   };
 }
 
 const GOLDEN = 2654435761;
 
-/** 라운드별 독립 시드 분기(네 종목 엔진과 동일 패턴). */
+/** 라운드별 독립 시드 분기(다른 종목 엔진과 동일 패턴). */
 function roundSeed(seed: number, roundIndex: number): number {
   return (seed ^ Math.imul(roundIndex + 1, GOLDEN)) >>> 0;
 }
 
-export function makeSliceRound(
-  content: SliceContent,
-  seed: number,
-  roundIndex: number,
-): SliceRound {
+/**
+ * 한 라운드의 스폰 스케줄을 시드로 생성(순수).
+ * 재료/하자를 섞되 첫 객체는 항상 재료(학습), 각 객체는 좌우 중 하나에서 포물선으로 투입.
+ */
+export function makeSliceRound(content: SliceContent, seed: number, roundIndex: number): SliceRound {
   const tiers = content.rounds.tiers;
   const tier = tiers[Math.min(roundIndex, tiers.length - 1)];
   const rng = makeRng(roundSeed(seed, roundIndex));
-  const cuts = content.rounds.cutsPerRound;
-  const targets: number[] = [];
-  const span = tier.targetMax - tier.targetMin;
-  for (let i = 0; i < cuts; i++) {
-    targets.push(tier.targetMin + rng.next() * span);
+  const P = content.physics;
+  const g = P.gravity;
+
+  // 종류 배열 → 결정론 셔플(Fisher–Yates). 첫 객체가 하자면 첫 재료와 교환.
+  const kinds: ObjKind[] = [];
+  for (let i = 0; i < tier.produce; i++) kinds.push('produce');
+  for (let i = 0; i < tier.hazards; i++) kinds.push('hazard');
+  for (let i = kinds.length - 1; i > 0; i--) {
+    const j = Math.floor(rng.next() * (i + 1));
+    const tmp = kinds[i];
+    kinds[i] = kinds[j];
+    kinds[j] = tmp;
   }
-  return { index: roundIndex, posTol: tier.posTol, angleMax: tier.angleMax, targets, cuts };
+  if (kinds[0] === 'hazard') {
+    const p = kinds.indexOf('produce');
+    if (p > 0) {
+      kinds[0] = 'produce';
+      kinds[p] = 'hazard';
+    }
+  }
+
+  const spawns: SliceSpawn[] = [];
+  const apexT = tier.airtime / 2;
+  const vy = -g * apexT; // 정점에서 vy=0 이 되도록
+  let t = 0.6; // 첫 등장 지연
+  let produceSeen = 0;
+  let prevSide: -1 | 1 = rng.next() < 0.5 ? -1 : 1;
+
+  for (let i = 0; i < kinds.length; i++) {
+    const kind = kinds[i];
+    const side: -1 | 1 = prevSide === -1 ? 1 : prevSide === 1 && rng.next() < 0.6 ? -1 : (rng.next() < 0.5 ? -1 : 1);
+    prevSide = side;
+    const x0 = side < 0 ? -P.spawnMargin : content.world.width + P.spawnMargin;
+    const apexX = content.world.width * (P.apexXMin + rng.next() * (P.apexXMax - P.apexXMin));
+    const vx = (apexX - x0) / apexT;
+    const spin = (rng.next() * 2 - 1) * 3.2;
+    const produceIndex = kind === 'produce' ? produceSeen : 0;
+    if (kind === 'produce') produceSeen += 1;
+
+    spawns.push({ id: i, kind, produceIndex, side, t0: t, x0, y0: P.spawnY, vx, vy, airtime: tier.airtime, spin });
+
+    // 다음 등장 시각: 간격±지터. 가끔 다음 객체를 동시 투입(연타 — 멀티컷 유도).
+    const salvo = i + 1 < kinds.length && rng.next() < tier.salvoChance;
+    if (salvo) {
+      // 다음 객체는 같은 t0(동시). 반대쪽에서 오도록 prevSide를 반대로 둔다.
+      prevSide = (side * -1) as -1 | 1;
+      continue;
+    }
+    const step = tier.interval * (1 + (rng.next() * 2 - 1) * tier.jitter);
+    t += Math.max(0.2, step);
+  }
+
+  let duration = 0;
+  for (const s of spawns) duration = Math.max(duration, s.t0 + s.airtime);
+  return { index: roundIndex, spawns, gravity: g, duration: duration + 0.4 };
 }
 
-/** 한 번 스와이프의 측정값(씬이 기하로 계산해 주입). */
-export interface SliceInput {
-  cutPos: number; // 칼이 지난 위치(분수)
-  angleErr: number; // 수직에서 벗어난 각(라디안)
+/** 객체의 시각 tau(초, 등장 후 경과)에서의 월드 위치(순수). */
+export function objectPos(sp: SliceSpawn, tau: number, gravity: number): { x: number; y: number } {
+  return { x: sp.x0 + sp.vx * tau, y: sp.y0 + sp.vy * tau + 0.5 * gravity * tau * tau };
 }
 
-export interface SliceResult {
-  cutPos: number;
-  target: number;
-  posOff: number; // |cutPos - target|
-  angleOff: number; // |angleErr|
-  perfect: boolean; // 위치·각도 모두 퍼펙트 창 이내
-  botch: boolean; // 위치 허용 밖 or 각도 허용 밖 → 0점
-  score: number;
+/** 선분 AB와 원(center, r)의 교차(순수). 스와이프 한 조각이 객체를 지났는가. */
+export function segHitsCircle(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  cx: number,
+  cy: number,
+  r: number,
+): boolean {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  let t = len2 > 0 ? ((cx - ax) * dx + (cy - ay) * dy) / len2 : 0;
+  if (t < 0) t = 0;
+  else if (t > 1) t = 1;
+  const px = ax + t * dx;
+  const py = ay + t * dy;
+  const ex = cx - px;
+  const ey = cy - py;
+  return ex * ex + ey * ey <= r * r;
 }
 
-/**
- * 한 번 썰기의 판정(순수).
- * - posOff > posTol+grace 또는 angleOff > angleMax 이면 실패(botch) → 0점, 콤보 리셋.
- * - 아니면 위치·각도 정확도 비례 득점. 둘 다 퍼펙트 창 이내면 보너스+콤보.
- */
-export function resolveSlice(
+/** 재료 한 번 썰기의 점수(순수). combo는 이번 것 포함 1-기반 체인 길이. */
+export function produceScore(
   content: SliceContent,
-  round: SliceRound,
-  cutIndex: number,
-  input: SliceInput,
   combo: number,
+  multiCut: number,
   mods: SliceMods = NEUTRAL_SLICE_MODS,
-): SliceResult {
-  const target = round.targets[cutIndex];
-  const posOff = Math.abs(input.cutPos - target);
-  const angleOff = Math.abs(input.angleErr);
-  const posTol = round.posTol + mods.grace;
-
-  if (posOff > posTol || angleOff > round.angleMax) {
-    return { cutPos: input.cutPos, target, posOff, angleOff, perfect: false, botch: true, score: 0 };
-  }
-
-  const perfect =
-    posOff <= content.windows.perfectPos + mods.perfectEps &&
-    angleOff <= content.windows.perfectAngle;
+): number {
   const s = content.scoring;
-  const posAcc = Math.max(0, 1 - posOff / posTol);
-  const angleAcc = Math.max(0, 1 - angleOff / round.angleMax);
-  const comboBonus = perfect ? Math.min(s.comboMax, combo * s.comboStep) : 0;
-  const perfectBonus = perfect ? s.perfectBonus : 0;
-  const raw = s.base + posAcc * s.accuracyBonus + angleAcc * s.angleBonus + perfectBonus + comboBonus;
-  const score = Math.round(raw * mods.scoreMult);
+  const comboBonus = Math.min(s.comboMax, Math.max(0, combo - 1) * s.comboStep);
+  const multi = s.multiCutBonus * Math.max(0, multiCut - 1);
+  return Math.round((s.base + comboBonus + multi) * mods.scoreMult);
+}
 
-  return { cutPos: input.cutPos, target, posOff, angleOff, perfect, botch: false, score };
+/** 하자를 가른 감점(순수, 양수). 안정(hazardGrace)이 감점을 줄인다. */
+export function hazardPenalty(content: SliceContent, mods: SliceMods = NEUTRAL_SLICE_MODS): number {
+  const grace = Math.min(0.9, Math.max(-0.9, mods.hazardGrace));
+  return Math.round(content.scoring.hazardPenalty * (1 - grace));
+}
+
+/** 객체별 플레이어 행동. actions[i] ↔ round.spawns[i]. */
+export interface SliceAction {
+  sliced: boolean;
+  multiCut?: number; // 이 객체가 포함된 스와이프가 동시에 가른 객체 수(기본 1)
 }
 
 export interface RoundOutcome {
   round: SliceRound;
-  results: SliceResult[];
   score: number;
-  perfects: number;
-  botches: number;
+  sliced: number; // 가른 재료 수
+  missed: number; // 놓친 재료 수
+  hazardsHit: number; // 잘못 가른 하자 수
+  hazardsDodged: number; // 잘 피한 하자 수
   maxCombo: number;
 }
 
@@ -206,46 +265,54 @@ export interface SimOptions {
 }
 
 /**
- * 한 라운드를 "스와이프 입력열"로 결정론 시뮬레이션.
- * 씬/리플레이/셀프테스트/봇 밸런싱이 공유하는 순수 시뮬레이터.
- * inputs[i] = i번째 재료의 스와이프 측정값. 재료는 서로 독립(실패해도 라운드는 계속).
- * 입력이 모자라면 남은 재료는 실패(각도 큰 값 주입)로 본다.
+ * 한 라운드를 "객체별 행동열"로 결정론 시뮬레이션(순수).
+ * 씬이 실시간으로 쓰는 것과 동일한 점수 규칙을 스폰 순서로 접어 셀프테스트/봇/천장 계산에 쓴다.
+ *  - 재료 가름: 콤보++, 점수+. 놓침: 콤보 리셋(+missPenalty 감점).
+ *  - 하자 가름: 콤보 리셋 + 감점. 하자 피함: 무사(가점 없음, 감점 없음).
  */
 export function simulateRound(
   content: SliceContent,
   seed: number,
   roundIndex: number,
-  inputs: SliceInput[],
+  actions: SliceAction[],
   opts: SimOptions = {},
 ): RoundOutcome {
   const mods = opts.mods ?? NEUTRAL_SLICE_MODS;
   const round = makeSliceRound(content, seed, roundIndex);
-  const results: SliceResult[] = [];
   let score = 0;
   let combo = 0;
-  let perfects = 0;
-  let botches = 0;
+  let sliced = 0;
+  let missed = 0;
+  let hazardsHit = 0;
+  let hazardsDodged = 0;
   let maxCombo = 0;
-  const missInput: SliceInput = { cutPos: 0.5, angleErr: 9 }; // 입력 없는 재료 = 확정 실패
 
-  for (let i = 0; i < round.cuts; i++) {
-    const inp = i < inputs.length ? inputs[i] : missInput;
-    const r = resolveSlice(content, round, i, inp, combo, mods);
-    results.push(r);
-    score += r.score;
-    if (r.botch) {
-      botches += 1;
-      combo = 0;
-    } else if (r.perfect) {
-      combo += 1;
-      perfects += 1;
-      if (combo > maxCombo) maxCombo = combo;
+  for (let i = 0; i < round.spawns.length; i++) {
+    const sp = round.spawns[i];
+    const a = actions[i] ?? { sliced: false };
+    if (sp.kind === 'produce') {
+      if (a.sliced) {
+        combo += 1;
+        sliced += 1;
+        score += produceScore(content, combo, a.multiCut ?? 1, mods);
+        if (combo > maxCombo) maxCombo = combo;
+      } else {
+        combo = 0;
+        missed += 1;
+        score -= Math.round(content.scoring.missPenalty);
+      }
     } else {
-      combo = 0;
+      if (a.sliced) {
+        combo = 0;
+        hazardsHit += 1;
+        score -= hazardPenalty(content, mods);
+      } else {
+        hazardsDodged += 1;
+      }
     }
   }
 
-  return { round, results, score, perfects, botches, maxCombo };
+  return { round, score: Math.max(0, score), sliced, missed, hazardsHit, hazardsDodged, maxCombo };
 }
 
 export type MedalTier = 'gold' | 'silver' | 'bronze' | 'none';

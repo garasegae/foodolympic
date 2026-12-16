@@ -1,18 +1,32 @@
 {
   "world": { "width": 720, "height": 1280 },
-  "windows": { "perfectPos": 0.04, "perfectAngle": 0.12 },
-  "scoring": { "base": 40, "accuracyBonus": 120, "angleBonus": 60, "perfectBonus": 90, "comboStep": 20, "comboMax": 160 },
-  "statMods": { "perfectPosSpan": 0.04, "graceSpan": 0.05, "scoreMultSpan": 0.3 },
-  "medals": { "gold": 7600, "silver": 5500, "bronze": 3400 },
+  "physics": {
+    "gravity": 1650,
+    "spawnMargin": 90,
+    "spawnY": 1210,
+    "radius": 72,
+    "objectWidth": 176,
+    "apexXMin": 0.3,
+    "apexXMax": 0.7
+  },
+  "scoring": {
+    "base": 100,
+    "comboStep": 22,
+    "comboMax": 190,
+    "multiCutBonus": 70,
+    "hazardPenalty": 240,
+    "missPenalty": 0
+  },
+  "statMods": { "radiusSpan": 22, "hazardGraceSpan": 0.6, "scoreMultSpan": 0.3 },
+  "medals": { "gold": 3400, "silver": 2500, "bronze": 1500 },
   "rounds": {
     "count": 5,
-    "cutsPerRound": 5,
     "tiers": [
-      { "posTol": 0.14, "angleMax": 0.55, "targetMin": 0.42, "targetMax": 0.58 },
-      { "posTol": 0.12, "angleMax": 0.5, "targetMin": 0.35, "targetMax": 0.65 },
-      { "posTol": 0.1, "angleMax": 0.45, "targetMin": 0.3, "targetMax": 0.7 },
-      { "posTol": 0.085, "angleMax": 0.4, "targetMin": 0.28, "targetMax": 0.72 },
-      { "posTol": 0.07, "angleMax": 0.36, "targetMin": 0.25, "targetMax": 0.75 }
+      { "produce": 4, "hazards": 0, "airtime": 2.1, "interval": 0.95, "jitter": 0.12, "salvoChance": 0 },
+      { "produce": 5, "hazards": 1, "airtime": 2.0, "interval": 0.86, "jitter": 0.15, "salvoChance": 0.1 },
+      { "produce": 5, "hazards": 1, "airtime": 1.86, "interval": 0.78, "jitter": 0.18, "salvoChance": 0.18 },
+      { "produce": 6, "hazards": 2, "airtime": 1.72, "interval": 0.7, "jitter": 0.2, "salvoChance": 0.28 },
+      { "produce": 6, "hazards": 2, "airtime": 1.6, "interval": 0.62, "jitter": 0.22, "salvoChance": 0.36 }
     ]
   }
 }
