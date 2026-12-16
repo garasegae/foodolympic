@@ -228,19 +228,12 @@ export class BurgerScene extends Phaser.Scene {
     this.active.x = x;
     this.guide.clear();
     const y = this.plateY - this.stack.length * this.content.layerHeight;
-    const topLayer = this.stack.at(-1);
-    const cx = topLayer?.cx ?? this.content.base.cx;
-    const halfWidth = topLayer?.halfW ?? this.content.base.halfWidth;
+    // 세로 점선 정렬 가이드만 유지: 떨어지는 재료가 어디에 떨어질지(x) 표시.
+    // (이전의 가로 폭 바는 맨 윗장이 이미 보여 중복 + 떠 보여서 제거)
     this.guide.lineStyle(3, toInt(MENU_COLOR.primaryEdge), 0.32);
     for (let lineY = SLIDER_Y + this.content.layerHeight / 2 + 9; lineY < y - 6; lineY += 32) {
       this.guide.lineBetween(x, lineY, x, Math.min(y - 6, lineY + 11));
     }
-    const left = cx - halfWidth;
-    const right = cx + halfWidth;
-    this.guide.fillStyle(toInt(MENU_COLOR.primaryEdge), 0.7)
-      .fillRoundedRect(left, y - 15, right - left, 4, 2)
-      .fillCircle(left + 2, y - 13, 4)
-      .fillCircle(right - 2, y - 13, 4);
   }
 
   private dropNow() {

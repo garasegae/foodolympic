@@ -3,6 +3,7 @@ import {
   validatePourContent,
   makePourRound,
   resolvePour,
+  pourFillAt,
   pourMedal,
   pourPointsToNext,
   pourModsFromStats,
@@ -68,6 +69,7 @@ export class PourScene extends Phaser.Scene {
   private stream!: Phaser.GameObjects.Image;
   private surface!: Phaser.GameObjects.Image;
   private targetGfx!: Phaser.GameObjects.Graphics;
+  private rateBandGfx!: Phaser.GameObjects.Graphics;
   private targetText!: Phaser.GameObjects.Text;
   private flowSound?: Phaser.Sound.BaseSound;
   private roundText!: Phaser.GameObjects.Text;
@@ -220,6 +222,8 @@ export class PourScene extends Phaser.Scene {
     this.stream = this.add.image(nozzleX, nozzleY, 'pour_stream_citrus').setOrigin(0.5, 0).setDepth(D.stream);
     this.surface = this.add.image(CX, fillBottom, 'pour_surface_citrus').setDisplaySize(fillWidth - 4, 30).setDepth(D.surface);
     this.targetGfx = this.add.graphics().setDepth(D.target);
+    // 유속 변화 지점 띠(잔 뒤쪽 깊이 → 채워지면 자연히 가려짐): 가변 유속을 공정하게 예고.
+    this.rateBandGfx = this.add.graphics().setDepth(D.glass + 1);
     this.targetText = this.label(GLASS.x + GLASS.width + 54, 0, COPY.target, 25, D.target + 1, MENU_COLOR.primaryEdge);
   }
 
@@ -238,6 +242,23 @@ export class PourScene extends Phaser.Scene {
       .setDisplaySize(fillWidth - 4, 30 + ripple * 3).setY(y + pourArt.surfaceCenterOffsetWorld);
     this.stream.setTexture(`pour_stream_${this.flavor}`).setVisible(flowing)
       .setDisplaySize(34 + ripple * 3, Math.max(16, y - nozzleY + 10));
+  }
+
+  /** 유속 변화 경계(프로파일 구간 경계)를 잔에 은은한 가로 띠로 표시. 프로파일 없으면 비움. */
+  private drawRateBands() {
+    const g = this.rateBandGfx.clear();
+    const bands = this.round.profile;
+    if (!bands) return;
+    const left = CX - fillWidth / 2 + 4;
+    const right = CX + fillWidth / 2 - 4;
+    for (let i = 0; i < bands.length - 1; i++) {
+      const boundary = bands[i].hiFill;
+      if (!Number.isFinite(boundary) || boundary >= 1) continue;
+      const y = this.fillToY(boundary);
+      for (let x = left; x < right; x += 20) {
+        g.lineStyle(3, toInt(MENU_COLOR.paperEdge), 0.5).lineBetween(x, y, Math.min(right, x + 9), y);
+      }
+    }
   }
 
   private drawTarget(target: number) {
@@ -296,6 +317,7 @@ export class PourScene extends Phaser.Scene {
     this.phase = 'ready';
     this.liveFill = 0;
     this.drawLiquid(0);
+    this.drawRateBands();
     this.drawTarget(this.round.targets[0]);
     this.refreshHud();
     this.hintText.setVisible(true);
@@ -305,7 +327,7 @@ export class PourScene extends Phaser.Scene {
   update() {
     if (this.phase !== 'pouring') return;
     const holdTime = (this.time.now - this.pourStartMs) / 1000;
-    this.liveFill = this.round.pourRate * holdTime;
+    this.liveFill = pourFillAt(this.round, holdTime); // 가변 유속: 구간별로 차오르는 속도가 다름
     const target = this.round.targets[this.glassIndex];
     const overflowLimit = target + this.content.glass.overflowMargin + this.mods.grace;
     this.drawLiquid(this.liveFill);

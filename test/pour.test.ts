@@ -4,6 +4,8 @@ import {
   validatePourContent,
   makePourRound,
   resolvePour,
+  pourFillAt,
+  pourHoldTimeFor,
   simulateRound,
   pourMedal,
   pourPointsToNext,
@@ -40,10 +42,10 @@ const SCRIPT: number[][] = Array.from({ length: content.rounds.count }, (_, r) =
   Array.from({ length: content.rounds.glassesPerRound }, (_, i) => 0.6 + i * 0.23 + r * 0.04),
 );
 
-/** 라운드의 glassIndex 잔을 정확히 목표선까지 채우는 보유 시간(순수 역산). */
+/** 라운드의 glassIndex 잔을 정확히 목표선까지 채우는 보유 시간(순수 역산 — 가변 유속 반영). */
 function perfectHold(seed: number, ri: number, gi: number): number {
   const round = makePourRound(content, seed, ri);
-  return round.targets[gi] / round.pourRate;
+  return pourHoldTimeFor(round, round.targets[gi]);
 }
 
 describe('pour-fill content', () => {
@@ -58,7 +60,7 @@ describe('pour-fill content', () => {
     let ceiling = 0;
     for (let r = 0; r < content.rounds.count; r++) {
       const round = makePourRound(content, 2024, r);
-      const times = round.targets.map((tg) => tg / round.pourRate);
+      const times = round.targets.map((tg) => pourHoldTimeFor(round, tg));
       ceiling += simulateRound(content, 2024, r, times).score;
     }
     expect(content.medals!.gold).toBeLessThan(ceiling);
@@ -127,8 +129,8 @@ describe('따르기 판정(resolvePour)', () => {
 
   it('목표선+관용을 넘기면 넘침 → 0점', () => {
     const target = round.targets[0];
-    // fill = pourRate * hold 가 target + overflowMargin 을 확실히 초과하도록.
-    const tOver = (target + content.glass.overflowMargin + 0.05) / round.pourRate;
+    // fill 이 target + overflowMargin 을 확실히 초과하도록(가변 유속이면 역함수로 시각 산출).
+    const tOver = pourHoldTimeFor(round, target + content.glass.overflowMargin + 0.05);
     const r = resolvePour(content, round, 0, tOver, 0);
     expect(r.overflow).toBe(true);
     expect(r.score).toBe(0);
@@ -137,7 +139,7 @@ describe('따르기 판정(resolvePour)', () => {
 
   it('목표선 바로 위 관용 안쪽은 아직 안 넘친다', () => {
     const target = round.targets[0];
-    const tEdge = (target + content.glass.overflowMargin * 0.5) / round.pourRate;
+    const tEdge = pourHoldTimeFor(round, target + content.glass.overflowMargin * 0.5);
     const r = resolvePour(content, round, 0, tEdge, 0);
     expect(r.overflow).toBe(false);
     expect(r.offset).toBeGreaterThan(0); // 목표선 초과지만 잔 안
@@ -149,7 +151,7 @@ describe('캐릭터 보정(PourMods)', () => {
 
   it('precision(perfectEps 가산)은 퍼펙트 창을 넓힌다', () => {
     const target = round.targets[0];
-    const tJustOver = (target + content.perfectEps + 0.01) / round.pourRate;
+    const tJustOver = pourHoldTimeFor(round, target + content.perfectEps + 0.01);
     expect(resolvePour(content, round, 0, tJustOver, 0, NEUTRAL_POUR_MODS).perfect).toBe(false);
     expect(
       resolvePour(content, round, 0, tJustOver, 0, { perfectEps: 0.03, grace: 0, scoreMult: 1 })
@@ -159,7 +161,7 @@ describe('캐릭터 보정(PourMods)', () => {
 
   it('stability(grace)는 넘침을 관용한다', () => {
     const target = round.targets[0];
-    const tOver = (target + content.glass.overflowMargin + 0.02) / round.pourRate;
+    const tOver = pourHoldTimeFor(round, target + content.glass.overflowMargin + 0.02);
     expect(resolvePour(content, round, 0, tOver, 0, NEUTRAL_POUR_MODS).overflow).toBe(true);
     expect(
       resolvePour(content, round, 0, tOver, 0, { perfectEps: 0, grace: 0.05, scoreMult: 1 })
@@ -208,7 +210,7 @@ describe('라운드 시뮬레이션(simulateRound)', () => {
     const round = makePourRound(content, seed, ri);
     const times = round.targets.map((tg, i) =>
       // 두 번째 잔만 일부러 넘치게.
-      i === 1 ? (tg + content.glass.overflowMargin + 0.1) / round.pourRate : tg / round.pourRate,
+      pourHoldTimeFor(round, i === 1 ? tg + content.glass.overflowMargin + 0.1 : tg),
     );
     const o = simulateRound(content, seed, ri, times);
     expect(o.results.length).toBe(round.targets.length); // 끝까지 처리
@@ -221,7 +223,7 @@ describe('라운드 시뮬레이션(simulateRound)', () => {
     const seed = 5;
     const ri = 0;
     const round = makePourRound(content, seed, ri);
-    const times = round.targets.map((tg) => tg / round.pourRate);
+    const times = round.targets.map((tg) => pourHoldTimeFor(round, tg));
     const o = simulateRound(content, seed, ri, times);
     expect(o.overflows).toBe(0);
     expect(o.perfects).toBe(round.targets.length);
@@ -233,11 +235,59 @@ describe('라운드 시뮬레이션(simulateRound)', () => {
     const ri = 1;
     const round = makePourRound(content, seed, ri);
     const times = round.targets.map((tg, i) =>
-      i === 2 ? (tg + content.glass.overflowMargin + 0.1) / round.pourRate : tg / round.pourRate,
+      pourHoldTimeFor(round, i === 2 ? tg + content.glass.overflowMargin + 0.1 : tg),
     );
     const o = simulateRound(content, seed, ri, times);
     // 0,1 퍼펙트 → combo 2까지, 2에서 넘쳐 리셋, 3,4 퍼펙트 → maxCombo는 2 유지.
     expect(o.maxCombo).toBe(2);
+  });
+});
+
+describe('가변 유속(rateProfile)', () => {
+  it('프로파일 있는 tier만 round.profile 을 가진다(하위호환)', () => {
+    expect(makePourRound(content, 1, 0).profile).toBeUndefined(); // R1 상수
+    expect(makePourRound(content, 1, 2).profile).toBeDefined();   // R3 가변
+    const p = makePourRound(content, 1, 4).profile!;              // R5
+    expect(p[p.length - 1].hiFill).toBe(Infinity);               // 마지막 구간은 상한 없음
+  });
+
+  it('pourFillAt ↔ pourHoldTimeFor 왕복 일치(프로파일 라운드)', () => {
+    const round = makePourRound(content, 7, 4);
+    for (const f of [0.1, 0.3, 0.5, 0.62, 0.8, 0.93]) {
+      const t = pourHoldTimeFor(round, f);
+      expect(pourFillAt(round, t)).toBeCloseTo(f, 9);
+    }
+  });
+
+  it('pourFillAt 은 보유 시간에 단조 증가', () => {
+    const round = makePourRound(content, 3, 3);
+    let prev = -1;
+    for (let t = 0; t <= 2; t += 0.05) {
+      const f = pourFillAt(round, t);
+      expect(f).toBeGreaterThanOrEqual(prev);
+      prev = f;
+    }
+  });
+
+  it('프로파일 라운드는 비선형(구간마다 속도가 다르다)', () => {
+    const round = makePourRound(content, 3, 4);
+    const f1 = pourFillAt(round, 0.3);
+    const f2 = pourFillAt(round, 0.6);
+    // 선형이라면 f2 == 2*f1. 가변 유속이면 어긋난다.
+    expect(Math.abs(f2 - 2 * f1)).toBeGreaterThan(1e-6);
+  });
+
+  it('resolvePour 의 fill 은 pourFillAt 과 정확히 일치', () => {
+    const round = makePourRound(content, 11, 3);
+    for (const t of [0.2, 0.5, 0.9, 1.3]) {
+      const r = resolvePour(content, round, 0, t, 0);
+      expect(r.fill).toBeCloseTo(pourFillAt(round, t), 9);
+    }
+  });
+
+  it('상수 라운드는 fill = pourRate × holdTime 유지(회귀 방지)', () => {
+    const round = makePourRound(content, 1, 0);
+    expect(pourFillAt(round, 1.234)).toBeCloseTo(round.pourRate * 1.234, 9);
   });
 });
 

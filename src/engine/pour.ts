@@ -51,9 +51,16 @@ export const PourContentSchema = z.object({
     tiers: z
       .array(
         z.object({
-          pourRate: z.number().positive(), // 초당 차오르는 분수(fill/s)
+          pourRate: z.number().positive(), // 초당 차오르는 분수(fill/s) — 프로파일의 기준 속도
           targetMin: z.number().positive(), // 목표선 하한(분수)
           targetMax: z.number().positive(), // 목표선 상한(분수)
+          // 가변 유속(선택): fill 구간별 속도 배수. 없으면 전 구간 상수(pourRate).
+          // 구간은 fill 0에서 시작해 upTo 까지 pourRate×mult 로 차오른다(upTo 오름차순).
+          // 마지막 구간은 upTo 와 무관하게 상한 없이 적용(넘침 영역까지 커버).
+          rateProfile: z
+            .array(z.object({ upTo: z.number().positive(), mult: z.number().positive() }))
+            .min(1)
+            .optional(),
         }),
       )
       .min(1),
@@ -66,6 +73,13 @@ export function validatePourContent(raw: unknown): PourContent {
   return PourContentSchema.parse(raw);
 }
 
+/** 유속 프로파일의 한 구간(fill [loFill, hiFill) 에서 초당 rate 로 차오름). */
+export interface PourRateBand {
+  loFill: number;
+  hiFill: number; // 마지막 구간은 Infinity
+  rate: number; // fill/s = pourRate × mult
+}
+
 /** 한 라운드의 고정 파라미터(시드로 결정). */
 export interface PourRound {
   index: number;
@@ -73,6 +87,38 @@ export interface PourRound {
   /** 이 라운드 잔들의 목표선(분수). 길이 = glassesPerRound. */
   targets: number[];
   glasses: number;
+  /** 가변 유속 구간(없으면 전 구간 상수 pourRate). */
+  profile?: PourRateBand[];
+}
+
+/**
+ * 보유 시간(초) → 채운 양(분수). 순수·결정론.
+ * 프로파일이 없으면 fill = pourRate × holdTime(기존 선형). 있으면 구간별 선형 적분.
+ */
+export function pourFillAt(round: PourRound, holdTime: number): number {
+  let t = Math.max(0, holdTime);
+  if (!round.profile) return round.pourRate * t;
+  for (const seg of round.profile) {
+    const bandTime = (seg.hiFill - seg.loFill) / seg.rate; // 마지막 구간은 Infinity
+    if (t <= bandTime) return seg.loFill + t * seg.rate;
+    t -= bandTime;
+  }
+  return round.profile[round.profile.length - 1].hiFill; // 도달 불가(마지막=Infinity)
+}
+
+/**
+ * 채운 양(분수) → 그 양에 도달하는 보유 시간(초). pourFillAt 의 정확한 역함수.
+ * 봇/셀프테스트가 "목표선에 정확히 멈추는 시각"을 구할 때 쓴다.
+ */
+export function pourHoldTimeFor(round: PourRound, fill: number): number {
+  const f = Math.max(0, fill);
+  if (!round.profile) return f / round.pourRate;
+  let t = 0;
+  for (const seg of round.profile) {
+    if (f <= seg.hiFill) return t + (f - seg.loFill) / seg.rate;
+    t += (seg.hiFill - seg.loFill) / seg.rate;
+  }
+  return t; // 도달 불가
 }
 
 /** 캐릭터 능력치가 바꾸는 플레이 보정값. */
@@ -134,7 +180,17 @@ export function makePourRound(
   for (let i = 0; i < glasses; i++) {
     targets.push(tier.targetMin + rng.next() * span);
   }
-  return { index: roundIndex, pourRate: tier.pourRate, targets, glasses };
+  let profile: PourRateBand[] | undefined;
+  if (tier.rateProfile && tier.rateProfile.length > 0) {
+    profile = [];
+    let lo = 0;
+    tier.rateProfile.forEach((seg, i) => {
+      const last = i === tier.rateProfile!.length - 1;
+      profile!.push({ loFill: lo, hiFill: last ? Infinity : seg.upTo, rate: tier.pourRate * seg.mult });
+      lo = seg.upTo;
+    });
+  }
+  return { index: roundIndex, pourRate: tier.pourRate, targets, glasses, profile };
 }
 
 export interface PourResult {
@@ -161,7 +217,7 @@ export function resolvePour(
   mods: PourMods = NEUTRAL_POUR_MODS,
 ): PourResult {
   const target = round.targets[glassIndex];
-  const fill = round.pourRate * Math.max(0, holdTime);
+  const fill = pourFillAt(round, holdTime);
   const offset = fill - target;
   const overflowLimit = target + content.glass.overflowMargin + mods.grace;
 

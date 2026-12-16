@@ -11,9 +11,12 @@
     "tiers": [
       { "pourRate": 0.45, "targetMin": 0.55, "targetMax": 0.70 },
       { "pourRate": 0.55, "targetMin": 0.60, "targetMax": 0.76 },
-      { "pourRate": 0.70, "targetMin": 0.66, "targetMax": 0.82 },
-      { "pourRate": 0.86, "targetMin": 0.72, "targetMax": 0.88 },
-      { "pourRate": 1.05, "targetMin": 0.78, "targetMax": 0.93 }
+      { "pourRate": 0.70, "targetMin": 0.66, "targetMax": 0.82,
+        "rateProfile": [ { "upTo": 0.60, "mult": 0.8 }, { "upTo": 1, "mult": 1.35 } ] },
+      { "pourRate": 0.86, "targetMin": 0.72, "targetMax": 0.88,
+        "rateProfile": [ { "upTo": 0.45, "mult": 1.4 }, { "upTo": 0.68, "mult": 0.7 }, { "upTo": 1, "mult": 1.3 } ] },
+      { "pourRate": 1.05, "targetMin": 0.78, "targetMax": 0.93,
+        "rateProfile": [ { "upTo": 0.40, "mult": 1.5 }, { "upTo": 0.62, "mult": 0.65 }, { "upTo": 1, "mult": 1.45 } ] }
     ]
   }
 }

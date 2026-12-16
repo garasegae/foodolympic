@@ -665,9 +665,9 @@ export class GameScene extends Phaser.Scene {
       }
     });
 
-    // 고무줄(발사대 컵 → 초밥)
+    // 고무줄(발사대 컵 → 초밥): 궤적선·착지마커가 주연이 되도록 얇고 반투명하게(위계 조정).
     if (this.phase === 'aiming' && this.athleteImg) {
-      this.gfxBand.lineStyle(8, toInt(COLOR.text), 1);
+      this.gfxBand.lineStyle(5, toInt(COLOR.text), 0.5);
       for (const c of this.cupAnchors) {
         this.gfxBand.beginPath();
         this.gfxBand.moveTo(c.x, c.y);

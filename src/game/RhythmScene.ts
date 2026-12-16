@@ -121,6 +121,9 @@ export class RhythmScene extends Phaser.Scene {
     this.setAthlete('idle');
     this.buildHud();
 
+    // 멀티터치 허용: 리듬은 손가락을 빠르게 번갈아 치므로 동시 포인터가 1개(Phaser 기본)면
+    // 두 번째 터치가 통째로 버려진다 → 탭 누락. 동시 3터치까지 허용.
+    this.input.addPointer(2);
     this.input.on('pointerdown', this.onDown, this);
     const surface = this.game.canvas.parentElement;
     const outDown = (e: PointerEvent) => {
@@ -260,7 +263,7 @@ export class RhythmScene extends Phaser.Scene {
       const d = Math.abs(e - this.round.beats[i]);
       if (d < bestAbs) { bestAbs = d; best = i; }
     }
-    if (best < 0 || bestAbs > capture) return; // 박자에서 먼 헛탭은 무시(패널티 없음)
+    if (best < 0 || bestAbs > capture) { this.whiff(); return; } // 박자에서 먼 헛탭: 패널티 없음, 입력됐다는 약한 신호만
     this.judge(best, e - this.round.beats[best]);
   }
 
@@ -333,6 +336,14 @@ export class RhythmScene extends Phaser.Scene {
     } else {
       this.tweens.add({ targets: this.mallet, angle: 24, y: gripY, delay: 80, duration: 235, ease: 'Cubic.easeOut' });
     }
+  }
+
+  /** 헛탭(판정창 밖) 피드백: 점수·콤보·엔진 불변. "입력은 됐다"만 알리는 아주 약한 중립 리플. */
+  private whiff() {
+    if (this.reduceMotion) return;
+    const ripple = this.add.ellipse(LANE.cx, LANE.hitY, LANE.noteSize * 0.72, LANE.noteSize * 0.5)
+      .setStrokeStyle(3, toInt(MENU_COLOR.primaryEdge), 0.3).setDepth(D.fx);
+    this.tweens.add({ targets: ripple, scale: 1.18, alpha: 0, duration: 200, ease: 'Quad.easeOut', onComplete: () => ripple.destroy() });
   }
 
   private hitBurst(celebration: boolean) {
