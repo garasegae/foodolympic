@@ -91,9 +91,10 @@ describe('난이도 요소 효과', () => {
     expect(res.landing.reason).toBe('obstacle');
   });
   it('정적 라운드에서 명중이 가능하다', () => {
+    // 사이드뷰: 좌하단 발사대에서 우상향 포물선 → 접시는 오른쪽. vx>0 위주로 스윕.
     let hit = false;
-    for (let vx = -500; vx <= 500 && !hit; vx += 20)
-      for (let vy = -2400; vy <= -1200; vy += 20) {
+    for (let vx = 0; vx <= 1800 && !hit; vx += 20)
+      for (let vy = -2200; vy <= -300; vy += 20) {
         if (simulateThrow(content, r0, { x: vx, y: vy }).landing.kind === 'hit') { hit = true; break; }
       }
     expect(hit).toBe(true);

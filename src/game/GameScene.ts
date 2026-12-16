@@ -8,7 +8,7 @@ import {
 } from '../engine/characters';
 import { MENU_COLOR, PAL, plateColor } from './palette';
 import { medalFor, pointsToNextMedal, type MedalTier } from '../engine/medal';
-import { ART, AUDIO, AUDIO_MIX, COLOR, FONT, MOTION, TEX, WINDSOCK, originOf, plateScale, toInt } from './art';
+import { ART, AUDIO, AUDIO_MIX, COLOR, FONT, MOTION, TEX, WINDSOCK, originOf, toInt } from './art';
 import { FeedbackBus, type AudioConfig } from './audio';
 import { burgerFeedback } from './burgerArt';
 import { pourFeedback, rhythmFeedback, sliceFeedback } from './festivalEventArt';
@@ -25,6 +25,9 @@ const ONBOARD_KEY = 'foodolympic.onboarded.v1';
 const PLAY_HUD_BOTTOM = 245;
 // The 1280-unit canvas needs 126 units for a 44px target at 450px viewport height.
 const MIN_TOUCH_WORLD = 126;
+// 사이드뷰: 선수/발사대는 좌하단에 선다. 발밑 좌표(그림자·포즈 공통).
+const ATHLETE_X = 175;
+const ATHLETE_FEET_Y = 1205;
 
 type Phase = 'select' | 'aiming' | 'flying' | 'resolved' | 'paused' | 'done';
 // 선수 전신 교체 상태(포즈+표정). 전부 whole-body 교체, 기존 얼굴 위 오버레이 금지.
@@ -53,9 +56,8 @@ export class GameScene extends Phaser.Scene {
   private athleteImg?: Phaser.GameObjects.Image;
   private athleteGen = 0; // 포즈 전환 토큰 — idle 복귀 예약의 스테일 방지(전환마다 ++)
 
-  private plateBack: Phaser.GameObjects.Image[] = [];
-  private plateFront: Phaser.GameObjects.Image[] = [];
-  private plateMask: Phaser.GameObjects.Image[] = [];
+  // 사이드뷰: 접시는 측면 그릇(그래픽스로 그림). 탑뷰 PNG는 사이드뷰와 안 맞아 미사용.
+  private gfxPlates!: Phaser.GameObjects.Graphics;
   private badgeText: Phaser.GameObjects.Text[] = [];
 
   private gfxShadow!: Phaser.GameObjects.Graphics;
@@ -176,11 +178,7 @@ export class GameScene extends Phaser.Scene {
       for (const f of ['focus', 'happy', 'sad']) a2keys.push(`char_${c.id}_face_${f}`);
     }
     for (const k of a2keys) { if (TEX[k] && !this.textures.exists(k)) this.load.image(k, TEX[k]); }
-    for (const m of [1, 2, 3]) {
-      const a = ART[`plate_x${m}`];
-      this.load.image(`plate_x${m}`, TEX[`plate_x${m}`]);
-      this.load.svg(`plate_x${m}_mask`, TEX[`plate_x${m}_mask`], { width: a.framePx[0], height: a.framePx[1] });
-    }
+    // 사이드뷰 접시는 그래픽스로 그린다 — 탑뷰 접시 PNG/마스크는 로드하지 않음.
     this.load.svg('icon_pause', TEX.icon_pause, { width: 64, height: 64 });
     for (const k of Object.keys(WINDSOCK)) { if (TEX[k]) this.load.image(k, TEX[k]); } // 윈드삭 6컷
   }
@@ -199,14 +197,9 @@ export class GameScene extends Phaser.Scene {
       this.content.launch.x, this.content.launch.y + 65).setDepth(D.launcher);
     this.computeCupAnchors();
 
-    // 접시 3개(뒤 원화 + 앞 테두리 가림 + 배지)
-    this.content.plates.layout.forEach((p, i) => {
-      const key = `plate_x${p.multiplier}`;
-      this.plateBack[i] = this.add.image(0, 0, key).setDepth(D.plateBack);
-      this.plateFront[i] = this.add.image(0, 0, key).setDepth(D.plateFront);
-      const mask = this.make.image({ x: 0, y: 0, key: `${key}_mask`, add: false });
-      this.plateMask[i] = mask;
-      this.plateFront[i].setMask(mask.createBitmapMask());
+    // 접시(측면 그릇) — 매 프레임 drawSideviewPlates가 그래픽스로 그린다. 배지만 텍스트로.
+    this.gfxPlates = this.add.graphics().setDepth(D.plateBack);
+    this.content.plates.layout.forEach((_p, i) => {
       this.badgeText[i] = this.menuText(0, 0, '', 35, D.badge + 1);
     });
 
@@ -546,12 +539,11 @@ export class GameScene extends Phaser.Scene {
     this.gfxBand.setVisible(v);
     this.gfxDynamic.setVisible(v);
     this.gfxBadge.setVisible(v);
+    this.gfxPlates.setVisible(v);
     for (const o of this.playHud) o.setVisible(v);
     this.setPauseButtonVisible(v);
-    if (!v) { this.gfxAim.clear(); this.hideWindsock(); }
-    for (let i = 0; i < this.plateBack.length; i++) {
-      this.plateBack[i].setVisible(v);
-      this.plateFront[i].setVisible(v);
+    if (!v) { this.gfxAim.clear(); this.gfxPlates.clear(); this.hideWindsock(); }
+    for (let i = 0; i < this.badgeText.length; i++) {
       this.badgeText[i].setVisible(v);
     }
   }
@@ -605,31 +597,21 @@ export class GameScene extends Phaser.Scene {
     this.gfxDynamic.clear();
     this.gfxBadge.clear();
     this.gfxBand.clear();
+    this.gfxPlates.clear();
 
-    // 선수 발밑 그림자
-    this.softShadow(260, 1197, 42);
+    // 선수 발밑 그림자(좌하단)
+    this.softShadow(ATHLETE_X, ATHLETE_FEET_Y + 2, 46);
 
-    // 접시
+    // 접시(측면 그릇): 입구 타원 + 컵 몸통 + 짧은 받침. 하강 중 입구(cy)로 초밥이 들어온다.
     this.round.plates.forEach((plate, i) => {
       const cx = plateCenterX(plate, t);
-      const key = `plate_x${plate.multiplier}`;
-      const a = ART[key];
-      const sc = plateScale(a, plate.halfWidth);
-      const dw = a.framePx[0] * sc, dh = a.framePx[1] * sc;
-      const [ox, oy] = originOf(a);
-      for (const img of [this.plateBack[i], this.plateFront[i], this.plateMask[i]]) {
-        img.setOrigin(ox, oy).setDisplaySize(dw, dh).setPosition(cx, plate.cy);
-      }
-      this.softShadow(cx, plate.cy + 40, (a.visibleWidthWorld ?? plate.halfWidth * 2) * 0.9);
-      // Use the plate's rendered rim, and keep the same side throughout its travel.
-      const right = (a.inkBoundsPx[2] - a.pivotPx[0]) * sc;
-      const left = (a.pivotPx[0] - a.inkBoundsPx[0]) * sc;
-      const w = 80, h = 50, inset = 12;
-      const rightFits = plate.cx + (plate.motion?.amp ?? 0) + right + w / 2 < this.content.world.width - inset;
-      const tagX = Phaser.Math.Clamp(
-        rightFits ? cx + right : cx - left, w / 2 + inset, this.content.world.width - w / 2 - inset,
-      );
-      const tagY = plate.cy + 36;
+      const cy = plate.cy;
+      const hw = plate.halfWidth;
+      this.drawSideviewBowl(cx, cy, hw, plate.multiplier);
+      // ×N 배지: 입구 바로 위 중앙
+      const w = 76, h = 48, ry = Math.max(16, hw * 0.3);
+      const tagX = Phaser.Math.Clamp(cx, w / 2 + 12, this.content.world.width - w / 2 - 12);
+      const tagY = cy - ry - 34;
       this.gfxBadge.fillStyle(toInt(MENU_COLOR.shadow), 0.24);
       this.gfxBadge.fillRoundedRect(tagX - w / 2, tagY - h / 2 + 4, w, h, 20);
       this.gfxBadge.fillStyle(toInt(MENU_COLOR.paper));
@@ -759,6 +741,45 @@ export class GameScene extends Phaser.Scene {
     this.gfxShadow.fillEllipse(x, y, w, w / 4);
   }
 
+  // 측면 그릇(컵): 입구 타원 → 바닥으로 좁아지는 사다리꼴 몸통 + 둥근 바닥 + 짧은 받침.
+  // 입구 중심 = (cx, cy) = 엔진 착지 판정면. 렌더 전용(물리 무관).
+  private drawSideviewBowl(cx: number, cy: number, hw: number, mult: number) {
+    const g = this.gfxPlates;
+    const col = plateColor(mult);
+    const ry = Math.max(16, hw * 0.3);  // 입구 타원 세로 반경
+    const depth = hw * 0.85;            // 컵 깊이
+    const by = cy + depth;              // 바닥 중심 y
+    const bw = hw * 0.6;                // 바닥 반폭
+    // 받침 기둥 + 발
+    g.fillStyle(toInt(MENU_COLOR.ink), 1);
+    g.fillRect(cx - 9, by - 6, 18, 44);
+    g.fillStyle(toInt(MENU_COLOR.paperEdge), 1);
+    g.fillEllipse(cx, by + 42, 76, 22);
+    // 컵 몸통(사다리꼴): 입구 → 바닥으로 좁아짐
+    g.fillStyle(col, 1);
+    g.beginPath();
+    g.moveTo(cx - hw, cy);
+    g.lineTo(cx + hw, cy);
+    g.lineTo(cx + bw, by);
+    g.lineTo(cx - bw, by);
+    g.closePath();
+    g.fillPath();
+    // 바닥 둥근 캡
+    g.fillEllipse(cx, by, bw * 2, ry * 1.1);
+    // 입구: 바깥 림(크림) + 안쪽(몸통 진한색)
+    g.fillStyle(toInt(MENU_COLOR.paper), 1);
+    g.fillEllipse(cx, cy, hw * 2, ry * 2);
+    g.fillStyle(this.darken(col, 0.72), 1);
+    g.fillEllipse(cx, cy, hw * 2 - 16, ry * 2 - 12);
+  }
+
+  private darken(color: number, f: number): number {
+    const c = Phaser.Display.Color.IntegerToColor(color);
+    return Phaser.Display.Color.GetColor(
+      Math.round(c.red * f), Math.round(c.green * f), Math.round(c.blue * f),
+    );
+  }
+
   private placeSushiAtLauncher() {
     this.tweens.killTweensOf(this.sushiImg);
     this.setAthletePose('idle'); // 다음 초밥 장전 — 대기 포즈로 복귀
@@ -797,7 +818,7 @@ export class GameScene extends Phaser.Scene {
     if (use !== 'idle' && (!this.textures.exists(k.tex) || !ART[k.art])) { use = 'idle'; k = this.poseKeys(id, 'idle'); }
     const aw = this.athleteWorld();
     this.athleteImg.setTexture(k.tex);
-    this.placeArt(this.athleteImg, k.art, 260, 1195, [aw, aw]);
+    this.placeArt(this.athleteImg, k.art, ATHLETE_X, ATHLETE_FEET_Y - 10, [aw, aw]);
   }
 
   // 착지 반응 표정: 명중→happy(800ms)/빗나감→sad(650ms) 뒤 idle 복귀. Reduce Motion도 상태 교체만(동일).
@@ -812,9 +833,10 @@ export class GameScene extends Phaser.Scene {
     return this.sushiWorld() / ART.sushi_projectile.framePx[0];
   }
 
-  // 원근: y가 발사대쪽(nearY)이면 1배, 먼 쪽(farY)이면 farScale배. 초밥이 날아가며 커지고 작아진다.
+  // 사이드뷰: 원근 없음(초밥 크기 일정). content.render.perspective가 있을 때만 적용(구버전 호환).
   private perspectiveScale(y: number): number {
     const p = this.content.render?.perspective;
+    if (!p) return 1;
     const nearY = p?.nearY ?? this.content.launch.y;
     const farY = p?.farY ?? 360;
     const farScale = p?.farScale ?? 0.5;
