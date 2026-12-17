@@ -40,6 +40,7 @@
 | 디자인 발주(초밥 측면뷰 재설계) | [design/asset-brief-a004-sushi-sideview.md](design/asset-brief-a004-sushi-sideview.md) — FOOD-A004 · ❌ **폐기(D-025로 초밥 종목 제외)** |
 | 디자인 발주(재료 받기) | [design/asset-brief-f001-catch.md](design/asset-brief-f001-catch.md) — FOOD-F001: 폭 가변 바구니(192→128)·재료·폭탄·FX·썸네일·SFX |
 | 디자인 발주(주문 조립) | [design/asset-brief-g001-serve.md](design/asset-brief-g001-serve.md) — FOOD-G001: 재료·주문표(8칸)·완료 체크·FX·썸네일·SFX |
+| 디자인 시안(마스코트 배치) | [design/asset-brief-h001-mascot-placement.md](design/asset-brief-h001-mascot-placement.md) — FOOD-H001: 6화면 선수 배치 **시안**(HUD 얼굴 배지 공통 + 공간 허락 시 전신). 코스메틱 3종·`reference/h001-*.png` |
 | 재료 받기·주문 조립 아트 통합·검수 | [design/food-f001-g001-response.md](design/food-f001-g001-response.md) |
 | FOOD-C001·D001 통합 결과·워홀 회신 | [design/food-c001-d001-response.md](design/food-c001-d001-response.md) |
 | FOOD-E001 통합 결과·워홀 회신 | [design/food-e001-slice-response.md](design/food-e001-slice-response.md) |
