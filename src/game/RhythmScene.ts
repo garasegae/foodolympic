@@ -12,12 +12,12 @@ import {
   type Grade,
 } from '../engine/rhythm';
 import { MENU_COLOR, RHYTHM_FEEDBACK } from './palette';
-import { ART, FONT, MOTION, TEX, toInt } from './art';
+import { FONT, TEX, toInt } from './art';
 import { burgerFeedback } from './burgerArt';
 import { applyFestivalPivot, loadFestivalArt, rhythmArt, rhythmFeedback } from './festivalEventArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
 import { bindMenuPress } from './menuPress';
-import { EVENT_HEADER, installPauseButton } from './pause';
+import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawRhythm from '../content/rhythm-pound.json';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
@@ -25,12 +25,12 @@ import { JUICE, flawlessFinale } from './juice';
 
 const BEST_KEY = 'foodolympic.rhythm.best.v1';
 const LANE = rhythmArt.laneWorld;
-const [gripX, gripY] = rhythmArt.malletGripWorld;
+const [malletX] = rhythmArt.malletGripWorld;
+const MALLET_REST = { y: LANE.hitY + 43, angle: 18 };
 const [ringW, ringH] = rhythmArt.hitringWorld;
-const D = { lane: 8, ring: 12, note: 16, athlete: 20, fx: 60, hud: 100, done: 200 };
+const D = { lane: 8, ring: 12, note: 16, mallet: 20, fx: 60, hud: 100, done: 200 };
 const COPY = menu.rhythm;
 type Phase = 'playing' | 'rounddone' | 'done';
-type Pose = 'idle' | 'happy' | 'sad';
 
 /** 입력(탭 시각)과 연출을 연결하고, 판정·점수·메달은 리듬 엔진의 결과를 표시한다. */
 export class RhythmScene extends Phaser.Scene {
@@ -52,12 +52,11 @@ export class RhythmScene extends Phaser.Scene {
   private athleteId = 'gimbap';
   private tournament?: TournamentCtx;
   private mods: RhythmMods = NEUTRAL_RHYTHM_MODS;
-  private athlete!: Phaser.GameObjects.Image;
-  private athleteTimer?: Phaser.Time.TimerEvent;
   private lane!: Phaser.GameObjects.Image;
   private ring!: Phaser.GameObjects.Image;
   private ringGfx!: Phaser.GameObjects.Graphics;
   private mallet!: Phaser.GameObjects.Image;
+  private malletShadow!: Phaser.GameObjects.Ellipse;
   private malletTimer?: Phaser.Time.TimerEvent;
   private roundText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
@@ -78,7 +77,6 @@ export class RhythmScene extends Phaser.Scene {
     this.tournament = data.tournament;
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.athleteId = data.athleteId ?? 'gimbap';
-    this.athleteTimer = undefined;
     this.malletTimer = undefined;
     rhythmFeedback.refreshPreferences();
     this.totalScore = 0;
@@ -90,14 +88,12 @@ export class RhythmScene extends Phaser.Scene {
   }
 
   preload() {
-    const id = this.athleteId;
     const shared = ['bg_clean', 'fx_perfect', 'fx_spark_01', 'medal_gold', 'medal_silver',
-      'medal_bronze', `char_${id}_face_happy`, `char_${id}_face_sad`];
+      'medal_bronze'];
     for (const key of shared) {
       if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     }
-    if (!this.textures.exists(`char_${id}`)) this.load.image(`char_${id}`, TEX[`char_${id}`]);
-    if (!this.textures.exists('icon_pause')) this.load.svg('icon_pause', TEX.icon_pause, { width: 64, height: 64 });
+    preloadEventHeader(this, this.athleteId);
     loadFestivalArt(this, ['rhythm_lane', 'rhythm_hitring', 'rhythm_mallet', 'rhythm_note', 'rhythm_fx_pound', 'hub_thumb_rhythm']);
   }
 
@@ -108,10 +104,10 @@ export class RhythmScene extends Phaser.Scene {
     this.ring = this.add.image(LANE.cx, LANE.hitY + 23, 'rhythm_hitring')
       .setDisplaySize(ringW, ringH).setDepth(D.ring);
     this.ringGfx = this.add.graphics().setDepth(D.ring + 1);
-    this.mallet = applyFestivalPivot(this.add.image(gripX, gripY, 'rhythm_mallet'), 'rhythm_mallet')
-      .setDisplaySize(139, 286).setAngle(24).setDepth(D.athlete + 1);
-    this.athlete = this.add.image(0, 0, `char_${this.athleteId}`).setDepth(D.athlete);
-    this.setAthlete('idle');
+    this.malletShadow = this.add.ellipse(malletX - 8, MALLET_REST.y + 24, 55, 14,
+      toInt(MENU_COLOR.shadow), 0.2).setDepth(D.mallet);
+    this.mallet = applyFestivalPivot(this.add.image(malletX, MALLET_REST.y, 'rhythm_mallet'), 'rhythm_mallet')
+      .setDisplaySize(139, 286).setAngle(MALLET_REST.angle).setDepth(D.mallet + 1);
     this.buildHud();
 
     // 멀티터치 허용: 리듬은 손가락을 빠르게 번갈아 치므로 동시 포인터가 1개(Phaser 기본)면
@@ -160,7 +156,7 @@ export class RhythmScene extends Phaser.Scene {
     const x = this.content.world.width / 2;
     const titlePanel = this.panel(x, EVENT_HEADER.y, EVENT_HEADER.width, EVENT_HEADER.height, D.hud);
     const title = this.label(56, EVENT_HEADER.y, COPY.title, 44, D.hud + 1).setOrigin(0, 0.5);
-    const pause = installPauseButton(this, {
+    const controls = createEventHeaderControls(this, {
       event: 'rhythm', fb: rhythmFeedback,
       athleteId: () => this.athleteId, canPause: () => this.phase === 'playing',
     });
@@ -169,7 +165,7 @@ export class RhythmScene extends Phaser.Scene {
     this.scoreText = this.label(661, 175, '', 39, D.hud + 1).setOrigin(1, 0.5);
     this.comboText = this.label(57, 222, '', 28, D.hud + 1, MENU_COLOR.secondary).setOrigin(0, 0.5);
     this.progress = this.add.graphics().setDepth(D.hud + 1);
-    this.hud = this.add.container(0, 0, [titlePanel, title, ...pause, matchPanel,
+    this.hud = this.add.container(0, 0, [titlePanel, title, ...controls, matchPanel,
       this.roundText, this.scoreText, this.comboText, this.progress]).setDepth(D.hud);
     this.hintText = this.label(x, 1128, COPY.tap, 34, D.fx + 1);
     this.hintPanel = this.panel(x, 1128, this.hintText.width + 48, 66, D.fx);
@@ -277,7 +273,6 @@ export class RhythmScene extends Phaser.Scene {
     if (res.grade === 'perfect') {
       rhythmFeedback.firePitched('rhythm_perfect', this.combo);
       this.swingMallet();
-      this.reactAthlete('happy');
       this.hitBurst(true);
     } else if (res.grade === 'good') {
       rhythmFeedback.fire('rhythm_good');
@@ -285,7 +280,6 @@ export class RhythmScene extends Phaser.Scene {
       this.hitBurst(false);
     } else {
       rhythmFeedback.fire('rhythm_miss');
-      this.reactAthlete('sad');
     }
   }
 
@@ -323,11 +317,17 @@ export class RhythmScene extends Phaser.Scene {
   private swingMallet() {
     this.malletTimer?.remove();
     this.tweens.killTweensOf(this.mallet);
-    this.mallet.setPosition(gripX, LANE.hitY - 5).setAngle(90);
+    this.mallet.setPosition(malletX, LANE.hitY - 5).setAngle(90);
+    this.malletShadow.setAlpha(0.45);
+    const settle = () => this.malletShadow.setAlpha(1);
     if (this.reduceMotion) {
-      this.malletTimer = this.time.delayedCall(135, () => this.mallet.setPosition(gripX, gripY).setAngle(24));
+      this.malletTimer = this.time.delayedCall(135, () => {
+        this.mallet.setPosition(malletX, MALLET_REST.y).setAngle(MALLET_REST.angle);
+        settle();
+      });
     } else {
-      this.tweens.add({ targets: this.mallet, angle: 24, y: gripY, delay: 80, duration: 235, ease: 'Cubic.easeOut' });
+      this.tweens.add({ targets: this.mallet, ...MALLET_REST, delay: 80, duration: 235,
+        ease: 'Cubic.easeOut', onComplete: settle });
     }
   }
 
@@ -355,26 +355,6 @@ export class RhythmScene extends Phaser.Scene {
     }
   }
 
-  private setAthlete(pose: Pose) {
-    const id = this.athleteId;
-    const reaction = `char_${id}_face_${pose}`;
-    const useReaction = pose !== 'idle' && this.textures.exists(reaction) && ART[reaction];
-    const art = useReaction ? ART[reaction] : ART[`char_${id}_idle`];
-    if (!art) return;
-    this.athlete.setTexture(useReaction ? reaction : `char_${id}`)
-      .setOrigin(art.pivotPx[0] / art.framePx[0], art.pivotPx[1] / art.framePx[1])
-      .setDisplaySize(158, 158).setPosition(110, LANE.hitY + 63);
-  }
-
-  private reactAthlete(pose: 'happy' | 'sad') {
-    this.athleteTimer?.remove();
-    this.setAthlete(pose);
-    this.athleteTimer = this.time.delayedCall(
-      pose === 'happy' ? MOTION.athlete.happyMs : MOTION.athlete.sadMs,
-      () => this.setAthlete('idle'),
-    );
-  }
-
   private endRound() {
     this.phase = 'rounddone';
     const next = this.roundIndex + 1;
@@ -395,8 +375,8 @@ export class RhythmScene extends Phaser.Scene {
     this.lane.setVisible(false);
     this.ring.setVisible(false);
     this.mallet.setVisible(false);
+    this.malletShadow.setVisible(false);
     this.ringGfx.setVisible(false);
-    this.athlete.setVisible(false);
     for (const n of this.notes) n?.setVisible(false);
     this.hintText.setVisible(false);
     this.hintPanel.setVisible(false);

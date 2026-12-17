@@ -13,24 +13,23 @@ import {
   type CatchMods,
 } from '../engine/catch';
 import { MENU_COLOR, CATCH_FEEDBACK } from './palette';
-import { ART, FONT, MOTION, TEX, toInt } from './art';
+import { FONT, TEX, toInt } from './art';
 import { burgerFeedback } from './burgerArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
 import { applyFestivalPivot, catchArt, catchFeedback, loadFestivalArt } from './festivalEventArt';
 import { bindMenuPress } from './menuPress';
-import { EVENT_HEADER, installPauseButton } from './pause';
+import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawCatch from '../content/catch-drop.json';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
 import { JUICE, flawlessFinale } from './juice';
 
 const BEST_KEY = 'foodolympic.catch.best.v1';
-const D = { item: 16, basket: 30, athlete: 24, fx: 60, hud: 100, done: 200 };
+const D = { item: 16, basket: 30, fx: 60, hud: 100, done: 200 };
 const COPY = menu.catch;
 const MATCH_HUD = { y: 198, height: 106 };
 
 type Phase = 'playing' | 'rounddone' | 'done';
-type Pose = 'idle' | 'happy' | 'sad';
 
 interface LiveItem {
   sp: CatchSpawn;
@@ -67,8 +66,6 @@ export class CatchScene extends Phaser.Scene {
 
   private basket!: Phaser.GameObjects.Image;
   private fallMask!: Phaser.Display.Masks.GeometryMask;
-  private athlete!: Phaser.GameObjects.Image;
-  private athleteTimer?: Phaser.Time.TimerEvent;
   private roundText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
   private comboText!: Phaser.GameObjects.Text;
@@ -97,19 +94,15 @@ export class CatchScene extends Phaser.Scene {
     this.live = [];
     this.resolvedGood = 0;
     this.basketX = this.content.world.width / 2;
-    this.athleteTimer = undefined;
     this.gradeLabel = undefined;
   }
 
   preload() {
-    const id = this.athleteId;
-    const shared = ['bg_clean', 'medal_gold', 'medal_silver', 'medal_bronze',
-      `char_${id}_face_happy`, `char_${id}_face_sad`];
+    const shared = ['bg_clean', 'medal_gold', 'medal_silver', 'medal_bronze'];
     for (const key of shared) {
       if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     }
-    if (!this.textures.exists(`char_${id}`)) this.load.image(`char_${id}`, TEX[`char_${id}`]);
-    if (!this.textures.exists('icon_pause')) this.load.svg('icon_pause', TEX.icon_pause, { width: 64, height: 64 });
+    preloadEventHeader(this, this.athleteId);
     loadFestivalArt(this, [
       ...catchArt.ingredients, 'catch_basket', 'catch_hazard', 'catch_fx_catch', 'hub_thumb_catch',
     ]);
@@ -120,8 +113,6 @@ export class CatchScene extends Phaser.Scene {
     this.basket = applyFestivalPivot(this.add.image(this.basketX, this.content.physics.catchY, 'catch_basket')
       .setDepth(D.basket), 'catch_basket');
     this.basket.displayHeight = catchArt.basketHeightWorld;
-    this.athlete = this.add.image(0, 0, `char_${this.athleteId}`).setDepth(D.athlete);
-    this.setAthlete('idle');
     this.buildHud();
     const { width, height } = this.content.world;
     const courtTop = MATCH_HUD.y + MATCH_HUD.height / 2 + 5;
@@ -152,7 +143,7 @@ export class CatchScene extends Phaser.Scene {
     const x = this.content.world.width / 2;
     const titlePanel = this.panel(x, EVENT_HEADER.y, EVENT_HEADER.width, EVENT_HEADER.height, D.hud);
     const title = this.label(56, EVENT_HEADER.y, COPY.title, 44, D.hud + 1).setOrigin(0, 0.5);
-    const pause = installPauseButton(this, {
+    const controls = createEventHeaderControls(this, {
       event: 'catch', fb: this.fb,
       athleteId: () => this.athleteId, canPause: () => this.phase === 'playing',
     });
@@ -161,7 +152,7 @@ export class CatchScene extends Phaser.Scene {
     this.scoreText = this.label(661, 175, '', 39, D.hud + 1).setOrigin(1, 0.5);
     this.comboText = this.label(57, 222, '', 28, D.hud + 1, MENU_COLOR.secondary).setOrigin(0, 0.5);
     this.progress = this.add.graphics().setDepth(D.hud + 1);
-    this.hud = this.add.container(0, 0, [titlePanel, title, ...pause, matchPanel,
+    this.hud = this.add.container(0, 0, [titlePanel, title, ...controls, matchPanel,
       this.roundText, this.scoreText, this.comboText, this.progress]).setDepth(D.hud);
     this.hintText = this.label(x, 1016, `${COPY.move}\n${COPY.warnBomb}`, 29, D.fx + 1)
       .setLineSpacing(6).setAlign('center');
@@ -282,7 +273,6 @@ export class CatchScene extends Phaser.Scene {
         if (res.score !== 0) this.floatScore(res.score, x, y);
         this.bombBurst(x, y);
         this.fb.fire('catch_bomb');
-        this.reactAthlete('sad');
       }
       // 폭탄을 피하면 아무 일 없음(중립)
       this.refreshHud();
@@ -309,7 +299,6 @@ export class CatchScene extends Phaser.Scene {
     this.floatScore(res.score, x, y);
     if (res.perfect) this.fb.firePitched('catch_perfect', this.combo);
     else this.fb.fire('catch_good');
-    if (res.perfect || this.combo % 3 === 0) this.reactAthlete('happy');
     this.refreshHud();
     this.hideHint();
   }
@@ -377,26 +366,6 @@ export class CatchScene extends Phaser.Scene {
     else this.tweens.add({ targets: t, y: y - 86, alpha: 0, duration: 460, ease: 'Quad.easeIn', onComplete: () => t.destroy() });
   }
 
-  private setAthlete(pose: Pose) {
-    const id = this.athleteId;
-    const reaction = `char_${id}_face_${pose}`;
-    const useReaction = pose !== 'idle' && this.textures.exists(reaction) && ART[reaction];
-    const art = useReaction ? ART[reaction] : ART[`char_${id}_idle`];
-    if (!art) return;
-    this.athlete.setTexture(useReaction ? reaction : `char_${id}`)
-      .setOrigin(art.pivotPx[0] / art.framePx[0], art.pivotPx[1] / art.framePx[1])
-      .setDisplaySize(150, 150).setPosition(108, 1066);
-  }
-
-  private reactAthlete(pose: 'happy' | 'sad') {
-    this.athleteTimer?.remove();
-    this.setAthlete(pose);
-    this.athleteTimer = this.time.delayedCall(
-      pose === 'happy' ? MOTION.athlete.happyMs : MOTION.athlete.sadMs,
-      () => this.setAthlete('idle'),
-    );
-  }
-
   private endRound() {
     this.phase = 'rounddone';
     this.fb.fire('catch_round_clear');
@@ -411,7 +380,6 @@ export class CatchScene extends Phaser.Scene {
   private showDone() {
     this.phase = 'done';
     this.hud.setVisible(false);
-    this.athlete.setVisible(false);
     this.basket.setVisible(false);
     this.hideHint();
     const newBest = this.totalScore > this.best;
