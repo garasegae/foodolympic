@@ -3,15 +3,15 @@
   "physics": { "spawnY": -60, "catchY": 1120, "itemRadius": 40, "basketHalfWidth": 96, "pairMinGap": 300 },
   "spawnMarginRatio": 0.11,
   "scoring": {
-    "base": 100,
-    "perfectBonus": 60,
-    "comboStep": 15,
-    "comboMax": 150,
-    "perfectReachRatio": 0.5,
-    "badPenalty": 120
+    "base": 30,
+    "perfectBonus": 180,
+    "comboStep": 6,
+    "comboMax": 45,
+    "perfectReachRatio": 0.3,
+    "badPenalty": 240
   },
   "statMods": { "reachSpan": 40, "perfectReachSpan": 30, "scoreMultSpan": 0.3 },
-  "medals": { "gold": 12000, "silver": 10400, "bronze": 8600 },
+  "medals": { "gold": 12800, "silver": 9600, "bronze": 8200 },
   "rounds": {
     "count": 5,
     "tiers": [
