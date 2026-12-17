@@ -22,7 +22,7 @@ import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './p
 import rawCatch from '../content/catch-drop.json';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
-import { addCoins, coinsForMedal } from '../meta/economy';
+import { getActiveAthlete, recordAthleteResults } from '../meta/economy';
 import { JUICE, flawlessFinale } from './juice';
 
 const BEST_KEY = 'foodolympic.catch.best.v1';
@@ -84,7 +84,7 @@ export class CatchScene extends Phaser.Scene {
     this.seed = data.seed ?? (Date.now() >>> 0);
     this.tournament = data.tournament;
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.athleteId = data.athleteId ?? 'gimbap';
+    this.athleteId = data.athleteId ?? getActiveAthlete();
     this.fb.refreshPreferences();
     this.totalScore = 0;
     this.combo = 0;
@@ -146,7 +146,7 @@ export class CatchScene extends Phaser.Scene {
     const title = this.label(56, EVENT_HEADER.y, COPY.title, 44, D.hud + 1).setOrigin(0, 0.5);
     const controls = createEventHeaderControls(this, {
       event: 'catch', fb: this.fb,
-      athleteId: () => this.athleteId, canPause: () => this.phase === 'playing',
+      athleteId: () => this.athleteId, tournament: this.tournament, canPause: () => this.phase === 'playing',
     });
     const matchPanel = this.panel(x, MATCH_HUD.y, 656, MATCH_HUD.height, D.hud);
     this.roundText = this.label(57, 175, '', 35, D.hud + 1).setOrigin(0, 0.5);
@@ -392,7 +392,7 @@ export class CatchScene extends Phaser.Scene {
     const x = width / 2;
     const medal = catchMedal(this.content, this.totalScore);
     if (this.tournament) { reportTournamentResult(this, this.tournament, this.totalScore, medal); return; }
-    addCoins(coinsForMedal(medal));
+    recordAthleteResults(this.athleteId, [{ event: 'catch', score: this.totalScore, medal }]);
     const next = catchPointsToNext(this.content, this.totalScore);
     const depth = D.done + 2;
     const copy = menu.result;

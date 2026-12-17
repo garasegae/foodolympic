@@ -3,6 +3,9 @@ import { MENU_COLOR } from './palette';
 import { FONT, TEX, toInt } from './art';
 import { createAthleteBadge, preloadAthleteBadge } from './athleteBadge';
 import { bindMenuPress } from './menuPress';
+import { collectionFrame, loadCollectionArt } from './collectionArt';
+import { equippedTitle, getAthleteProgress } from '../meta/economy';
+import { eventPlaySeed, type TournamentCtx } from './tournamentFlow';
 import menu from '../content/menu.json';
 
 // 1280-단위 캔버스에서 450px 뷰포트 44px 터치타깃 = 126단위.
@@ -15,6 +18,7 @@ const ATHLETE_BADGE_RIGHT_INSET = 215;
 
 export function preloadEventHeader(scene: Phaser.Scene, athleteId: string) {
   preloadAthleteBadge(scene, athleteId);
+  if (equippedTitle(getAthleteProgress(athleteId))) loadCollectionArt(scene, ['meta_title_ribbon']);
   if (!scene.textures.exists('icon_pause')) {
     scene.load.svg('icon_pause', TEX.icon_pause, { width: 64, height: 64 });
   }
@@ -133,6 +137,7 @@ interface EventHeaderOpts {
   fb: PauseBus;
   athleteId: () => string;
   canPause: () => boolean;
+  tournament?: TournamentCtx;
 }
 
 /** Keep the visible plate inset while preserving a larger touch target. */
@@ -164,6 +169,12 @@ export function createPauseButton(scene: Phaser.Scene, y: number, depth: number,
 export function createEventHeaderControls(scene: Phaser.Scene, opts: EventHeaderOpts) {
   const badge = createAthleteBadge(scene, opts.athleteId(),
     scene.scale.width - ATHLETE_BADGE_RIGHT_INSET, EVENT_HEADER.y);
+  const title = equippedTitle(getAthleteProgress(opts.athleteId()));
+  const ribbon = title && scene.textures.exists('meta_title_ribbon') ? [
+    collectionFrame(scene, 'meta_title_ribbon', 391, EVENT_HEADER.y, 138, 35, 99),
+    scene.add.text(391, EVENT_HEADER.y - 1, title.name, { fontFamily: FONT, fontSize: '23px', color: MENU_COLOR.ink })
+      .setOrigin(0.5).setDepth(100),
+  ] : [];
   const pause = createPauseButton(scene, EVENT_HEADER.y, 100, () => {
     if (!opts.canPause()) return;
     opts.fb.unlock();
@@ -178,11 +189,11 @@ export function createEventHeaderControls(scene: Phaser.Scene, opts: EventHeader
         scene.scene.resume();
       },
       restart: () => {
-        // 새 판은 새 시드(완료화면 '다시하기'와 동일) — 자유 플레이 기준.
         scene.scene.stop(PAUSE_OVERLAY_KEY);
         scene.sound.stopAll();
         scene.scene.resume();
-        scene.scene.restart({ athleteId: opts.athleteId() });
+        const ctx = opts.tournament;
+        scene.scene.restart({ athleteId: opts.athleteId(), tournament: ctx, seed: ctx ? eventPlaySeed(ctx, ctx.idx) : undefined });
       },
       back: () => {
         scene.scene.stop(PAUSE_OVERLAY_KEY);
@@ -191,5 +202,5 @@ export function createEventHeaderControls(scene: Phaser.Scene, opts: EventHeader
       },
     } satisfies PauseOverlayData);
   });
-  return [badge, ...pause];
+  return [...ribbon, badge, ...pause];
 }

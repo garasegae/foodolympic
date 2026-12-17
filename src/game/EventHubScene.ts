@@ -5,6 +5,7 @@ import { burgerFeedback, burgerTexture } from './burgerArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
 import { loadFestivalArt } from './festivalEventArt';
 import { bindMenuPress } from './menuPress';
+import { collectionFrame, loadCollectionArt } from './collectionArt';
 import menu from '../content/menu.json';
 
 const HUB = menu.hub;
@@ -32,13 +33,24 @@ export class EventHubScene extends Phaser.Scene {
     loadFestivalArt(this, ['hub_thumb_pour', 'hub_thumb_rhythm', 'hub_thumb_slice', 'hub_thumb_catch', 'hub_thumb_serve']);
     if (!this.textures.exists('medal_gold')) this.load.image('medal_gold', TEX.medal_gold);
     if (!this.textures.exists('icon_back')) this.load.svg('icon_back', TEX.icon_back, { width: 56, height: 56 });
+    loadCollectionArt(this, ['meta_card_frame']);
   }
 
   create() {
     mountFestivalBackdrop(this, 'bg', true);
     const x = this.scale.width / 2;
-    this.add.text(x, 222, HUB.title, { fontFamily: FONT, fontSize: '76px', color: MENU_COLOR.white })
+    this.add.text(249, 222, HUB.title, { fontFamily: FONT, fontSize: '71px', color: MENU_COLOR.white })
       .setOrigin(0.5).setShadow(0, 4, MENU_COLOR.shadow, 8, false, true);
+    collectionFrame(this, 'meta_card_frame', 578, 223, 212, 101, 5);
+    this.add.text(578, 222, menu.collection.title, { fontFamily: FONT, fontSize: '39px', color: MENU_COLOR.primaryEdge })
+      .setOrigin(0.5).setDepth(6);
+    const locker = this.add.zone(578, 223, 212, 101).setDepth(7).setInteractive({ useHandCursor: true });
+    bindMenuPress(locker, () => {
+      burgerFeedback.refreshPreferences();
+      burgerFeedback.unlock();
+      burgerFeedback.fire('select');
+      this.scene.start('collection');
+    });
     // 상단: 대회모드 = 가로 전체 와이드 카드(기존 그대로). 하단: 나머지 미니게임 = 2열 그리드.
     // 2열 전체 폭은 대회 카드 가로(fullW)에 맞춘다(좌우 라인 정렬).
     const fullW = 648;
