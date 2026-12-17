@@ -18,7 +18,7 @@
     "missPenalty": 0
   },
   "statMods": { "radiusSpan": 22, "hazardGraceSpan": 0.6, "scoreMultSpan": 0.3 },
-  "medals": { "gold": 4000, "silver": 2900, "bronze": 1700 },
+  "medals": { "gold": 4400, "silver": 3300, "bronze": 2300 },
   "rounds": {
     "count": 5,
     "tiers": [

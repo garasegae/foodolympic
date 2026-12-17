@@ -10,7 +10,7 @@
     "mistakePenalty": 40
   },
   "statMods": { "perfectBonusSpan": 40, "forgiveSpan": 0.5, "scoreMultSpan": 0.3 },
-  "medals": { "gold": 7400, "silver": 5200, "bronze": 3100 },
+  "medals": { "gold": 8850, "silver": 7800, "bronze": 7050 },
   "timePerRecipe": 1.6,
   "shuffleFromRound": 1,
   "rounds": {

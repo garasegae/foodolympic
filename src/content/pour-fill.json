@@ -4,7 +4,7 @@
   "perfectEps": 0.035,
   "scoring": { "base": 40, "accuracyBonus": 120, "perfectBonus": 80, "comboStep": 20, "comboMax": 160 },
   "statMods": { "perfectEpsSpan": 0.03, "graceSpan": 0.05, "scoreMultSpan": 0.3 },
-  "medals": { "gold": 6200, "silver": 4400, "bronze": 2800 },
+  "medals": { "gold": 5450, "silver": 4300, "bronze": 3600 },
   "rounds": {
     "count": 5,
     "glassesPerRound": 5,

@@ -6,7 +6,7 @@
   "travelHalf": 300,
   "scoring": { "base": 100, "heightBonus": 15, "perfectBonus": 120, "comboStep": 40, "comboMax": 400 },
   "statMods": { "perfectEpsSpan": 24, "graceSpan": 20, "scoreMultSpan": 0.3 },
-  "medals": { "gold": 13000, "silver": 9000, "bronze": 6500 },
+  "medals": { "gold": 9950, "silver": 7900, "bronze": 6750 },
   "rounds": {
     "count": 5,
     "layersPerRound": 8,

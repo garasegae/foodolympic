@@ -3,7 +3,7 @@
   "windows": { "perfect": 0.07, "good": 0.15 },
   "scoring": { "base": 30, "perfectBonus": 90, "goodFactor": 0.4, "comboStep": 15, "comboMax": 150 },
   "statMods": { "perfectWindowSpan": 0.05, "goodWindowSpan": 0.08, "scoreMultSpan": 0.3 },
-  "medals": { "gold": 6000, "silver": 4300, "bronze": 2700 },
+  "medals": { "gold": 5900, "silver": 3700, "bronze": 2950 },
   "rounds": {
     "count": 5,
     "beatsPerRound": 8,

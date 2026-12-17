@@ -11,7 +11,7 @@
     "badPenalty": 120
   },
   "statMods": { "reachSpan": 40, "perfectReachSpan": 30, "scoreMultSpan": 0.3 },
-  "medals": { "gold": 9600, "silver": 6800, "bronze": 4000 },
+  "medals": { "gold": 12000, "silver": 10400, "bronze": 8600 },
   "rounds": {
     "count": 5,
     "tiers": [
