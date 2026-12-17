@@ -15,12 +15,12 @@ import {
   type SliceMods,
 } from '../engine/slice';
 import { MENU_COLOR, SLICE_FEEDBACK } from './palette';
-import { ART, FONT, MOTION, TEX, toInt } from './art';
+import { FONT, TEX, toInt } from './art';
 import { burgerFeedback } from './burgerArt';
 import { sliceArt, sliceFeedback, loadFestivalArt } from './festivalEventArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
 import { bindMenuPress } from './menuPress';
-import { EVENT_HEADER, installPauseButton } from './pause';
+import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawSlice from '../content/slice-cut.json';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
@@ -30,11 +30,10 @@ const BEST_KEY = 'foodolympic.slice.best.v1';
 const MIN_SWIPE = 26; // 이보다 짧은 미세 이동은 썰기 판정 선분으로 안 침(탭 보호)
 const BOMB = 128; // 폭탄 표시 크기(px)
 const TRAIL_MAX = 10; // 칼자국 잔상 점 개수
-const D = { item: 16, half: 22, athlete: 20, trail: 40, fx: 60, hud: 100, done: 200 };
+const D = { item: 16, half: 22, trail: 40, fx: 60, hud: 100, done: 200 };
 const COPY = menu.slice;
 
 type Phase = 'playing' | 'rounddone' | 'done';
-type Pose = 'idle' | 'happy' | 'sad';
 
 interface LiveObj {
   sp: SliceSpawn;
@@ -79,8 +78,6 @@ export class SliceScene extends Phaser.Scene {
 
   private itemH = 40;
   private trailGfx!: Phaser.GameObjects.Graphics;
-  private athlete!: Phaser.GameObjects.Image;
-  private athleteTimer?: Phaser.Time.TimerEvent;
   private roundText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
   private comboText!: Phaser.GameObjects.Text;
@@ -103,7 +100,6 @@ export class SliceScene extends Phaser.Scene {
     this.athleteId = data.athleteId ?? 'gimbap';
     this.hitRadius = this.content.physics.radius + this.mods.radius;
     this.itemH = this.content.physics.objectWidth * (201 / 900);
-    this.athleteTimer = undefined;
     this.totalScore = 0;
     this.combo = 0;
     this.judged = 0;
@@ -121,14 +117,12 @@ export class SliceScene extends Phaser.Scene {
   }
 
   preload() {
-    const id = this.athleteId;
     const shared = ['bg_clean', 'fx_spark_01', 'medal_gold', 'medal_silver',
-      'medal_bronze', `char_${id}_face_happy`, `char_${id}_face_sad`];
+      'medal_bronze'];
     for (const key of shared) {
       if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     }
-    if (!this.textures.exists(`char_${id}`)) this.load.image(`char_${id}`, TEX[`char_${id}`]);
-    if (!this.textures.exists('icon_pause')) this.load.svg('icon_pause', TEX.icon_pause, { width: 64, height: 64 });
+    preloadEventHeader(this, this.athleteId);
     if (!this.textures.exists('slice_bomb')) this.load.svg('slice_bomb', TEX.slice_bomb, { width: 220, height: 220 });
     const produceArt = sliceArt.produce.flatMap((name) => [`slice_item_${name}`, `slice_item_face_${name}`]);
     loadFestivalArt(this, ['hub_thumb_slice', ...produceArt]);
@@ -137,8 +131,6 @@ export class SliceScene extends Phaser.Scene {
   create() {
     mountFestivalBackdrop(this, 'bg_clean');
     this.trailGfx = this.add.graphics().setDepth(D.trail);
-    this.athlete = this.add.image(0, 0, `char_${this.athleteId}`).setDepth(D.athlete);
-    this.setAthlete('idle');
     this.buildHud();
 
     this.input.on('pointerdown', this.onDown, this);
@@ -175,7 +167,7 @@ export class SliceScene extends Phaser.Scene {
     const x = this.content.world.width / 2;
     const titlePanel = this.panel(x, EVENT_HEADER.y, EVENT_HEADER.width, EVENT_HEADER.height, D.hud);
     const title = this.label(56, EVENT_HEADER.y, COPY.title, 44, D.hud + 1).setOrigin(0, 0.5);
-    const pause = installPauseButton(this, {
+    const controls = createEventHeaderControls(this, {
       event: 'slice', fb: sliceFeedback,
       athleteId: () => this.athleteId, canPause: () => this.phase === 'playing',
     });
@@ -184,7 +176,7 @@ export class SliceScene extends Phaser.Scene {
     this.scoreText = this.label(661, 175, '', 39, D.hud + 1).setOrigin(1, 0.5);
     this.comboText = this.label(57, 222, '', 28, D.hud + 1, MENU_COLOR.secondary).setOrigin(0, 0.5);
     this.progress = this.add.graphics().setDepth(D.hud + 1);
-    this.hud = this.add.container(0, 0, [titlePanel, title, ...pause, matchPanel,
+    this.hud = this.add.container(0, 0, [titlePanel, title, ...controls, matchPanel,
       this.roundText, this.scoreText, this.comboText, this.progress]).setDepth(D.hud);
     this.hintText = this.label(x, 1150, `${COPY.swipe}\n${COPY.warnBomb}`, 29, D.fx + 1)
       .setLineSpacing(6).setAlign('center');
@@ -368,7 +360,6 @@ export class SliceScene extends Phaser.Scene {
       this.flashGrade(COPY.bomb, SLICE_FEEDBACK.botch, 50, cx, cy);
       if (pen > 0) this.floatScore(-pen, cx, cy);
       sliceFeedback.fire('slice_botch');
-      this.reactAthlete('sad');
       this.refreshHud();
       this.hideHint();
       return;
@@ -393,7 +384,6 @@ export class SliceScene extends Phaser.Scene {
     this.flashGrade(label, color, this.combo >= 4 || multi ? 52 : 42, cx, cy);
     this.floatScore(pts, cx, cy);
     sliceFeedback.firePitched('slice_clean', this.combo);
-    if (multi || this.combo % 3 === 0) this.reactAthlete('happy');
     this.refreshHud();
     this.hideHint();
   }
@@ -491,26 +481,6 @@ export class SliceScene extends Phaser.Scene {
     else this.tweens.add({ targets: t, y: y + 10, alpha: 0, duration: 440, ease: 'Quad.easeIn', onComplete: () => t.destroy() });
   }
 
-  private setAthlete(pose: Pose) {
-    const id = this.athleteId;
-    const reaction = `char_${id}_face_${pose}`;
-    const useReaction = pose !== 'idle' && this.textures.exists(reaction) && ART[reaction];
-    const art = useReaction ? ART[reaction] : ART[`char_${id}_idle`];
-    if (!art) return;
-    this.athlete.setTexture(useReaction ? reaction : `char_${id}`)
-      .setOrigin(art.pivotPx[0] / art.framePx[0], art.pivotPx[1] / art.framePx[1])
-      .setDisplaySize(158, 158).setPosition(112, 1066);
-  }
-
-  private reactAthlete(pose: 'happy' | 'sad') {
-    this.athleteTimer?.remove();
-    this.setAthlete(pose);
-    this.athleteTimer = this.time.delayedCall(
-      pose === 'happy' ? MOTION.athlete.happyMs : MOTION.athlete.sadMs,
-      () => this.setAthlete('idle'),
-    );
-  }
-
   private endRound() {
     this.phase = 'rounddone';
     sliceFeedback.fire('slice_round_clear');
@@ -525,7 +495,6 @@ export class SliceScene extends Phaser.Scene {
   private showDone() {
     this.phase = 'done';
     this.hud.setVisible(false);
-    this.athlete.setVisible(false);
     this.trailGfx.clear();
     this.hideHint();
     const newBest = this.totalScore > this.best;

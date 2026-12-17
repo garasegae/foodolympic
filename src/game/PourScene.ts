@@ -12,12 +12,12 @@ import {
   type PourMods,
 } from '../engine/pour';
 import { MENU_COLOR } from './palette';
-import { ART, FONT, MOTION, TEX, toInt } from './art';
+import { FONT, TEX, toInt } from './art';
 import { burgerFeedback } from './burgerArt';
 import { applyFestivalPivot, loadFestivalArt, pourArt, pourFeedback, pourLoopGain, preloadPourLoop } from './festivalEventArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
 import { bindMenuPress } from './menuPress';
-import { EVENT_HEADER, installPauseButton } from './pause';
+import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawPour from '../content/pour-fill.json';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
@@ -32,11 +32,10 @@ const fillHeight = FILL.height * GLASS.height / 640;
 const fillTop = GLASS.y + FILL.top * GLASS.height / 640;
 const fillBottom = fillTop + fillHeight;
 const [nozzleX, nozzleY] = pourArt.nozzleWorld;
-const D = { glass: 10, liquid: 14, stream: 15, surface: 16, front: 17, target: 18, athlete: 20, fx: 60, hud: 100, done: 200 };
+const D = { glass: 10, liquid: 14, stream: 15, surface: 16, front: 17, target: 18, fx: 60, hud: 100, done: 200 };
 
 const COPY = menu.pour;
 type Phase = 'ready' | 'pouring' | 'resolving' | 'done';
-type Pose = 'idle' | 'happy' | 'sad';
 
 /** 입력(누름 길이)과 연출을 연결하고, 판정·점수·메달은 음료 엔진의 결과를 표시한다. */
 export class PourScene extends Phaser.Scene {
@@ -57,8 +56,6 @@ export class PourScene extends Phaser.Scene {
   private athleteId = 'gimbap';
   private tournament?: TournamentCtx;
   private mods: PourMods = NEUTRAL_POUR_MODS;
-  private athlete!: Phaser.GameObjects.Image;
-  private athleteTimer?: Phaser.Time.TimerEvent;
   private glassBack!: Phaser.GameObjects.Image;
   private glassFront!: Phaser.GameObjects.Image;
   private tap!: Phaser.GameObjects.Image;
@@ -89,7 +86,6 @@ export class PourScene extends Phaser.Scene {
     this.tournament = data.tournament;
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.athleteId = data.athleteId ?? 'gimbap';
-    this.athleteTimer = undefined;
     this.totalScore = 0;
     this.combo = 0;
     this.judged = 0;
@@ -100,14 +96,12 @@ export class PourScene extends Phaser.Scene {
   }
 
   preload() {
-    const id = this.athleteId;
     const shared = ['bg_clean', 'fx_perfect', 'fx_spark_01', 'medal_gold', 'medal_silver',
-      'medal_bronze', `char_${id}_face_happy`, `char_${id}_face_sad`];
+      'medal_bronze'];
     for (const key of shared) {
       if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     }
-    if (!this.textures.exists(`char_${id}`)) this.load.image(`char_${id}`, TEX[`char_${id}`]);
-    if (!this.textures.exists('icon_pause')) this.load.svg('icon_pause', TEX.icon_pause, { width: 64, height: 64 });
+    preloadEventHeader(this, this.athleteId);
     loadFestivalArt(this, ['pour_glass_back', 'pour_glass_front', 'pour_tap', 'hub_thumb_pour',
       ...pourArt.flavors.flatMap((flavor) => ['body', 'surface', 'stream', 'spill'].map((part) => `pour_${part}_${flavor}`))]);
     preloadPourLoop(this);
@@ -117,8 +111,6 @@ export class PourScene extends Phaser.Scene {
     mountFestivalBackdrop(this, 'bg_clean');
     this.buildStation();
     this.flowSound = this.cache.audio.exists('pour_loop') ? this.sound.add('pour_loop', { loop: true, volume: pourLoopGain }) : undefined;
-    this.athlete = this.add.image(0, 0, `char_${this.athleteId}`).setDepth(D.athlete);
-    this.setAthlete('idle');
     this.buildHud();
 
     this.input.on('pointerdown', this.onDown, this);
@@ -304,7 +296,7 @@ export class PourScene extends Phaser.Scene {
     const x = this.content.world.width / 2;
     const titlePanel = this.panel(x, EVENT_HEADER.y, EVENT_HEADER.width, EVENT_HEADER.height, D.hud);
     const title = this.label(56, EVENT_HEADER.y, COPY.title, 44, D.hud + 1).setOrigin(0, 0.5);
-    const pause = installPauseButton(this, {
+    const controls = createEventHeaderControls(this, {
       event: 'pour', fb: pourFeedback,
       athleteId: () => this.athleteId, canPause: () => this.phase === 'ready' || this.phase === 'pouring',
     });
@@ -313,7 +305,7 @@ export class PourScene extends Phaser.Scene {
     this.scoreText = this.label(661, 175, '', 39, D.hud + 1).setOrigin(1, 0.5);
     const glasses = this.label(57, 222, COPY.glasses, 28, D.hud + 1, MENU_COLOR.secondary).setOrigin(0, 0.5);
     this.progress = this.add.graphics().setDepth(D.hud + 1);
-    this.hud = this.add.container(0, 0, [titlePanel, title, ...pause, matchPanel,
+    this.hud = this.add.container(0, 0, [titlePanel, title, ...controls, matchPanel,
       this.roundText, this.scoreText, glasses, this.progress]).setDepth(D.hud);
     this.hintText = this.label(x, 1108, COPY.hold, 34, D.fx + 1);
     this.hintPanel = this.panel(x, 1108, this.hintText.width + 48, 66, D.fx);
@@ -371,7 +363,6 @@ export class PourScene extends Phaser.Scene {
       this.combo = 0;
       this.flawed = true;
       pourFeedback.fire('pour_overflow');
-      this.reactAthlete('sad');
       this.showReaction(COPY.overflow, CX, Math.max(360, y - 70));
       this.spill();
     } else {
@@ -380,7 +371,6 @@ export class PourScene extends Phaser.Scene {
       else { this.flawed = true; pourFeedback.fire('pour_drop'); }
       if (res.perfect) {
         this.perfect(CX, y - 54);
-        this.reactAthlete('happy');
       }
       this.floatScore(res.score, CX, y);
     }
@@ -451,26 +441,6 @@ export class PourScene extends Phaser.Scene {
     }
   }
 
-  private setAthlete(pose: Pose) {
-    const id = this.athleteId;
-    const reaction = `char_${id}_face_${pose}`;
-    const useReaction = pose !== 'idle' && this.textures.exists(reaction) && ART[reaction];
-    const art = useReaction ? ART[reaction] : ART[`char_${id}_idle`];
-    if (!art) return;
-    this.athlete.setTexture(useReaction ? reaction : `char_${id}`)
-      .setOrigin(art.pivotPx[0] / art.framePx[0], art.pivotPx[1] / art.framePx[1])
-      .setDisplaySize(158, 158).setPosition(108, 930);
-  }
-
-  private reactAthlete(pose: 'happy' | 'sad') {
-    this.athleteTimer?.remove();
-    this.setAthlete(pose);
-    this.athleteTimer = this.time.delayedCall(
-      pose === 'happy' ? MOTION.athlete.happyMs : MOTION.athlete.sadMs,
-      () => this.setAthlete('idle'),
-    );
-  }
-
   private showReaction(text: string, x: number, y: number) {
     const label = this.label(x, y, text, 58, D.fx + 2, MENU_COLOR.primaryEdge).setStroke(MENU_COLOR.paper, 10);
     if (!this.reduceMotion) {
@@ -486,7 +456,6 @@ export class PourScene extends Phaser.Scene {
     for (const item of [this.glassBack, this.glassFront, this.tap, this.liquid, this.stream,
       this.surface, this.targetGfx, this.targetText, this.rateBandGfx, this.rateTagGfx]) item.setVisible(false);
     this.rateTags.forEach((t) => t.setVisible(false));
-    this.athlete.setVisible(false);
     this.hintText.setVisible(false);
     this.hintPanel.setVisible(false);
     const newBest = this.totalScore > this.best;

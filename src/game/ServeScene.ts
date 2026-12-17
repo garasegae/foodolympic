@@ -16,7 +16,7 @@ import { burgerFeedback } from './burgerArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
 import { loadFestivalArt, serveFeedback } from './festivalEventArt';
 import { bindMenuPress } from './menuPress';
-import { EVENT_HEADER, installPauseButton } from './pause';
+import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawServe from '../content/serve-order.json';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
@@ -100,7 +100,7 @@ export class ServeScene extends Phaser.Scene {
     for (const key of shared) {
       if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     }
-    if (!this.textures.exists('icon_pause')) this.load.svg('icon_pause', TEX.icon_pause, { width: 64, height: 64 });
+    preloadEventHeader(this, this.athleteId);
     loadFestivalArt(this, [
       ...this.content.ingredients.map((_, index) => this.ingredientTexture(index)),
       'serve_check', 'serve_fx_perfect', 'serve_fx_mistake', 'hub_thumb_serve',
@@ -132,7 +132,7 @@ export class ServeScene extends Phaser.Scene {
     const x = this.content.world.width / 2;
     const titlePanel = this.panel(x, EVENT_HEADER.y, EVENT_HEADER.width, EVENT_HEADER.height, D.hud);
     const title = this.label(56, EVENT_HEADER.y, COPY.title, 44, D.hud + 1).setOrigin(0, 0.5);
-    const pause = installPauseButton(this, {
+    const controls = createEventHeaderControls(this, {
       event: 'serve', fb: this.fb,
       athleteId: () => this.athleteId, canPause: () => this.phase === 'playing',
     });
@@ -141,7 +141,7 @@ export class ServeScene extends Phaser.Scene {
     this.scoreText = this.label(661, 175, '', 39, D.hud + 1).setOrigin(1, 0.5);
     this.comboText = this.label(57, 222, '', 28, D.hud + 1, MENU_COLOR.secondary).setOrigin(0, 0.5);
     this.progress = this.add.graphics().setDepth(D.hud + 1);
-    this.hud = this.add.container(0, 0, [titlePanel, title, ...pause, matchPanel,
+    this.hud = this.add.container(0, 0, [titlePanel, title, ...controls, matchPanel,
       this.roundText, this.scoreText, this.comboText, this.progress]).setDepth(D.hud);
     this.orderLabel = this.label(x, 325, '', 31, D.order + 1, MENU_COLOR.primaryEdge);
   }

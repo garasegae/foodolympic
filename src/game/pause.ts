@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { MENU_COLOR } from './palette';
 import { FONT, TEX, toInt } from './art';
+import { createAthleteBadge, preloadAthleteBadge } from './athleteBadge';
 import { bindMenuPress } from './menuPress';
 import menu from '../content/menu.json';
 
@@ -9,6 +10,15 @@ const MIN_TOUCH_WORLD = 126;
 const PAUSE_OVERLAY_KEY = 'pauseOverlay';
 
 export const EVENT_HEADER = { y: 79, width: 656, height: 100 } as const;
+const PAUSE_RIGHT_INSET = 100;
+const ATHLETE_BADGE_RIGHT_INSET = 215;
+
+export function preloadEventHeader(scene: Phaser.Scene, athleteId: string) {
+  preloadAthleteBadge(scene, athleteId);
+  if (!scene.textures.exists('icon_pause')) {
+    scene.load.svg('icon_pause', TEX.icon_pause, { width: 64, height: 64 });
+  }
+}
 
 // 일시정지가 건드리는 피드백 버스 인터페이스(종목별 버스 공용).
 export interface PauseBus {
@@ -118,7 +128,7 @@ export class PauseOverlayScene extends Phaser.Scene {
   }
 }
 
-export interface PauseButtonOpts {
+interface EventHeaderOpts {
   event: 'burger' | 'pour' | 'rhythm' | 'slice' | 'catch' | 'serve';
   fb: PauseBus;
   athleteId: () => string;
@@ -127,7 +137,7 @@ export interface PauseButtonOpts {
 
 /** Keep the visible plate inset while preserving a larger touch target. */
 export function createPauseButton(scene: Phaser.Scene, y: number, depth: number, onPause: () => void) {
-  const x = scene.scale.width - 100;
+  const x = scene.scale.width - PAUSE_RIGHT_INSET;
   const size = 76;
   const left = x - size / 2;
   const top = y - size / 2;
@@ -150,9 +160,11 @@ export function createPauseButton(scene: Phaser.Scene, y: number, depth: number,
   return [plate, icon, zone];
 }
 
-/** Link the HUD button to the overlay that pauses the active scene and its audio. */
-export function installPauseButton(scene: Phaser.Scene, opts: PauseButtonOpts): Phaser.GameObjects.GameObject[] {
-  return createPauseButton(scene, EVENT_HEADER.y, 100, () => {
+/** The title row shares its mascot badge and pause control across the six events. */
+export function createEventHeaderControls(scene: Phaser.Scene, opts: EventHeaderOpts) {
+  const badge = createAthleteBadge(scene, opts.athleteId(),
+    scene.scale.width - ATHLETE_BADGE_RIGHT_INSET, EVENT_HEADER.y);
+  const pause = createPauseButton(scene, EVENT_HEADER.y, 100, () => {
     if (!opts.canPause()) return;
     opts.fb.unlock();
     opts.fb.fire('select');
@@ -179,4 +191,5 @@ export function installPauseButton(scene: Phaser.Scene, opts: PauseButtonOpts): 
       },
     } satisfies PauseOverlayData);
   });
+  return [badge, ...pause];
 }
