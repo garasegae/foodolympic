@@ -23,6 +23,7 @@
 | 게임센터/Play 리더보드·업적 | `product/game-services.md` |
 | 종목2 햄버거 쌓기 기획 | `product/event2-burger-stack.md` |
 | 재미 4기둥(대회·정체성·손맛·오늘의 대회/스트릭/성적표) 설계 | [product/fun-pillars.md](product/fun-pillars.md) — D-019 |
+| 수집·성장(코인·결정론 상점·도감·데일리 미션) 설계 | [product/collection-progression.md](product/collection-progression.md) — D-034(제안) |
 | 대회 메타 엔진·콘텐츠 | `src/engine/tournament.ts` + `content/tournament.json`·`rivals.json` (SSOT) · 흐름 `src/game/tournamentFlow.ts` · 씬 `TournamentScene`/`TournamentResultScene` |
 | 손맛(콤보 크레셴도·올퍼펙트 피날레) | `src/game/juice.ts` + `content/juice.json`(SSOT) · `FeedbackBus.firePitched` |
 | 오늘의 대회 날짜 시드·스트릭·성적표 카드 | `src/game/daily.ts`(시드·스트릭 세이브) · `src/game/scorecard.ts`(PNG 공유, 서버 0) |
