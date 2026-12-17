@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import {
   getCoins, addCoins, coinsForMedal,
   isAthleteUnlocked, priceOf, buyAthlete, _resetForTests,
+  getActiveAthlete, setActiveAthlete, getAthleteProgress, recordAthleteResults,
+  equippedCostume, equipCostume, equippedTitle, equipTitle, athleteLevel,
 } from '../src/meta/economy';
 import collection from '../src/content/collection.json';
 
@@ -26,6 +28,56 @@ describe('coins', () => {
     expect(coinsForMedal('silver')).toBe(r.silver);
     expect(coinsForMedal('bronze')).toBe(r.bronze);
     expect(coinsForMedal('none')).toBe(r.none);
+  });
+});
+
+describe('라커룸 기록과 장착', () => {
+  it('잠긴 선수는 현재 선수로 지정할 수 없고 해금 후 지정된다', () => {
+    expect(getActiveAthlete()).toBe('gimbap');
+    expect(setActiveAthlete('macaron')).toBe(false);
+    addCoins(priceOf('macaron'));
+    expect(buyAthlete('macaron').ok).toBe(true);
+    expect(setActiveAthlete('macaron')).toBe(true);
+    expect(getActiveAthlete()).toBe('macaron');
+    expect(getAthleteProgress('macaron').acquiredAt).toBeDefined();
+  });
+
+  it('출전한 선수 앞으로 단일 경기와 대회 종목별 기록을 누적한다', () => {
+    const at = '2026-12-17T12:00:00Z';
+    recordAthleteResults('hotdog', [{ event: 'burger', score: 2_000, medal: 'gold' }], at);
+    setActiveAthlete('gimbap');
+    recordAthleteResults('hotdog', [
+      { event: 'burger', score: 1_000, medal: 'silver' },
+      { event: 'serve', score: 750, medal: 'none' },
+    ]);
+    expect(getAthleteProgress('gimbap').plays).toBe(0);
+    const record = getAthleteProgress('hotdog');
+    expect(record).toMatchObject({ plays: 3, best: { burger: 2_000, serve: 750 }, medals: { gold: 1, silver: 1, bronze: 0 }, firstPlayedAt: at });
+    expect(athleteLevel(record.xp).level).toBe(2);
+    expect(getCoins()).toBe(coinsForMedal('gold') + coinsForMedal('silver') + coinsForMedal('none'));
+  });
+
+  it('구매한 코스튬 재장착에는 비용이 없고 다른 선수에게는 장착되지 않는다', () => {
+    const outfit = collection.costumes.find(({ athleteId }) => athleteId === 'hotdog')!;
+    expect(equipCostume('hotdog', outfit.id)).toMatchObject({ ok: false, reason: 'insufficient' });
+    addCoins(outfit.price);
+    expect(equipCostume('gimbap', outfit.id).ok).toBe(false);
+    expect(equipCostume('hotdog', outfit.id).ok).toBe(true);
+    expect(equippedCostume('hotdog')?.id).toBe(outfit.id);
+    expect(equipCostume('hotdog', outfit.id).ok).toBe(true);
+    expect(equippedCostume('hotdog')).toBeUndefined();
+    expect(equipCostume('hotdog', outfit.id).ok).toBe(true);
+    expect(getCoins()).toBe(0);
+  });
+
+  it('칭호 조건은 선수별로 체크하고 장착과 해제를 저장한다', () => {
+    expect(equipTitle('gimbap', 'gold-debut')).toBe(false);
+    recordAthleteResults('gimbap', [{ event: 'burger', score: 2000, medal: 'gold' }]);
+    expect(equipTitle('gimbap', 'gold-debut')).toBe(true);
+    expect(equippedTitle(getAthleteProgress('gimbap'))?.id).toBe('gold-debut');
+    expect(equipTitle('hotdog', 'gold-debut')).toBe(false);
+    expect(equipTitle('gimbap', 'gold-debut')).toBe(true);
+    expect(equippedTitle(getAthleteProgress('gimbap'))).toBeUndefined();
   });
 });
 

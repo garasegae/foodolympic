@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { EventHubScene } from './game/EventHubScene';
+import { CollectionScene, AthleteDetailScene } from './game/CollectionScene';
 import { GameScene } from './game/GameScene';
 import { BurgerScene } from './game/BurgerScene';
 import { PourScene } from './game/PourScene';
@@ -32,5 +33,5 @@ new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [EventHubScene, GameScene, BurgerScene, PourScene, RhythmScene, SliceScene, CatchScene, ServeScene, TournamentScene, TournamentResultScene, PauseOverlayScene],
+  scene: [EventHubScene, CollectionScene, AthleteDetailScene, GameScene, BurgerScene, PourScene, RhythmScene, SliceScene, CatchScene, ServeScene, TournamentScene, TournamentResultScene, PauseOverlayScene],
 });

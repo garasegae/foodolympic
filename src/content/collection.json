@@ -1,7 +1,19 @@
 {
   "defaultUnlocked": ["gimbap", "hotdog"],
+  "defaultAthlete": "gimbap",
   "coinReward": { "gold": 30, "silver": 18, "bronze": 10, "none": 4 },
+  "xpReward": { "gold": 30, "silver": 22, "bronze": 16, "none": 10 },
+  "xpPerLevel": 60,
   "shop": [
     { "id": "macaron", "type": "athlete", "name": "마카롱", "price": 120 }
+  ],
+  "costumes": [
+    { "id": "gimbap_rosette", "athleteId": "gimbap", "name": "옥빛 응원 배지", "price": 45 },
+    { "id": "hotdog_headband", "athleteId": "hotdog", "name": "머스터드 헤어밴드", "price": 45 },
+    { "id": "macaron_bow", "athleteId": "macaron", "name": "베리 리본", "price": 45 }
+  ],
+  "titles": [
+    { "id": "gold-debut", "name": "황금 데뷔", "gold": 1, "plays": 0, "requirement": "이 선수로 금메달 1개" },
+    { "id": "festival-regular", "name": "축제 단골", "gold": 0, "plays": 5, "requirement": "이 선수로 5경기 완주" }
   ]
 }

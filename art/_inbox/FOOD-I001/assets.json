@@ -1,0 +1,131 @@
+{
+  "designWorld": [
+    720,
+    1280
+  ],
+  "items": {
+    "meta_card_frame": {
+      "file": "assets/meta_card_frame.png",
+      "framePx": [
+        192,
+        192
+      ],
+      "slicePx": 38
+    },
+    "meta_progress_track": {
+      "file": "assets/meta_progress_track.png",
+      "framePx": [
+        96,
+        24
+      ],
+      "slicePx": 12
+    },
+    "meta_progress_fill": {
+      "file": "assets/meta_progress_fill.png",
+      "framePx": [
+        96,
+        24
+      ],
+      "slicePx": 12
+    },
+    "meta_level_ring": {
+      "file": "assets/meta_level_ring.png",
+      "framePx": [
+        88,
+        88
+      ]
+    },
+    "meta_slot": {
+      "file": "assets/meta_slot.png",
+      "framePx": [
+        188,
+        100
+      ],
+      "slicePx": 25
+    },
+    "meta_title_ribbon": {
+      "file": "assets/meta_title_ribbon.png",
+      "framePx": [
+        192,
+        48
+      ],
+      "slicePx": 22
+    },
+    "icon_coin": {
+      "file": "assets/icon_coin.png",
+      "framePx": [
+        96,
+        96
+      ]
+    },
+    "icon_lock": {
+      "file": "assets/icon_lock.png",
+      "framePx": [
+        96,
+        96
+      ]
+    },
+    "costume_gimbap_rosette": {
+      "file": "assets/costume_gimbap_rosette.png",
+      "framePx": [
+        104,
+        112
+      ],
+      "athleteId": "gimbap",
+      "characterAnchorPx": [
+        162,
+        328
+      ],
+      "accessoryAnchorPx": [
+        50,
+        44
+      ],
+      "characterWidthPx": 90
+    },
+    "costume_hotdog_headband": {
+      "file": "assets/costume_hotdog_headband.png",
+      "framePx": [
+        222,
+        65
+      ],
+      "athleteId": "hotdog",
+      "characterAnchorPx": [
+        241,
+        115
+      ],
+      "accessoryAnchorPx": [
+        111,
+        32
+      ],
+      "characterWidthPx": 181
+    },
+    "costume_macaron_bow": {
+      "file": "assets/costume_macaron_bow.png",
+      "framePx": [
+        156,
+        96
+      ],
+      "athleteId": "macaron",
+      "characterAnchorPx": [
+        152,
+        171
+      ],
+      "accessoryAnchorPx": [
+        78,
+        51
+      ],
+      "characterWidthPx": 137
+    },
+    "meta_detail_bg": {
+      "file": "assets/meta_detail_bg.webp",
+      "framePx": [
+        1080,
+        684
+      ],
+      "podiumAnchorPx": [
+        540,
+        608
+      ]
+    }
+  }
+}

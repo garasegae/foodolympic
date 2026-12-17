@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import { TEX } from './art';
 import { MENU_COLOR } from './palette';
+import { costumeRect, loadCollectionArt } from './collectionArt';
+import { equippedCostume } from '../meta/economy';
 
 // FOOD-H001: the frame stays shared, with the crop centred on each costume's face.
 const FACE = {
@@ -18,11 +20,14 @@ function costume(id: string) {
 export function preloadAthleteBadge(scene: Phaser.Scene, athleteId: string) {
   const key = `char_${costume(athleteId)}`;
   if (!scene.textures.exists(key)) scene.load.image(key, TEX[key]);
+  const outfit = equippedCostume(athleteId);
+  if (outfit) loadCollectionArt(scene, [`costume_${outfit.id}`]);
 }
 
 export function createAthleteBadge(scene: Phaser.Scene, athleteId: string, x: number, y: number) {
   const id = costume(athleteId);
-  const key = `event_athlete_badge_${id}`;
+  const outfit = equippedCostume(id);
+  const key = `event_athlete_badge_${id}_${outfit?.id ?? 'idle'}`;
   if (!scene.textures.exists(key)) {
     const atlas = scene.textures.createCanvas(key, DIAMETER * 2, (DIAMETER + 4) * 2)!;
     const ctx = atlas.getContext();
@@ -55,6 +60,16 @@ export function createAthleteBadge(scene: Phaser.Scene, athleteId: string, x: nu
       const inset = (DIAMETER - FACE_DIAMETER) / 2;
       ctx.drawImage(source, faceX - size / 2, faceY - size / 2, size, size,
         inset, inset, FACE_DIAMETER, FACE_DIAMETER);
+      const outfitKey = `costume_${outfit?.id}`;
+      const art = costumeRect(outfitKey);
+      if (art && scene.textures.exists(outfitKey)) {
+        const ratio = FACE_DIAMETER / size;
+        const accessory = scene.textures.get(outfitKey).getSourceImage();
+        if (accessory instanceof HTMLImageElement || accessory instanceof HTMLCanvasElement) {
+          ctx.drawImage(accessory, inset + (art.x - faceX + size / 2) * ratio,
+            inset + (art.y - faceY + size / 2) * ratio, art.width * ratio, art.height * ratio);
+        }
+      }
     }
     ctx.restore();
     atlas.refresh();

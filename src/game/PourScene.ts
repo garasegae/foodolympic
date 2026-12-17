@@ -21,7 +21,7 @@ import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './p
 import rawPour from '../content/pour-fill.json';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
-import { addCoins, coinsForMedal } from '../meta/economy';
+import { getActiveAthlete, recordAthleteResults } from '../meta/economy';
 import { JUICE, flawlessFinale } from './juice';
 
 const BEST_KEY = 'foodolympic.pour.best.v1';
@@ -86,7 +86,7 @@ export class PourScene extends Phaser.Scene {
     this.seed = data.seed ?? (Date.now() >>> 0); // 씬 시드(렌더 입력 — 엔진 밖). 대회는 고정 시드 주입.
     this.tournament = data.tournament;
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.athleteId = data.athleteId ?? 'gimbap';
+    this.athleteId = data.athleteId ?? getActiveAthlete();
     this.totalScore = 0;
     this.combo = 0;
     this.judged = 0;
@@ -299,7 +299,7 @@ export class PourScene extends Phaser.Scene {
     const title = this.label(56, EVENT_HEADER.y, COPY.title, 44, D.hud + 1).setOrigin(0, 0.5);
     const controls = createEventHeaderControls(this, {
       event: 'pour', fb: pourFeedback,
-      athleteId: () => this.athleteId, canPause: () => this.phase === 'ready' || this.phase === 'pouring',
+      athleteId: () => this.athleteId, tournament: this.tournament, canPause: () => this.phase === 'ready' || this.phase === 'pouring',
     });
     const matchPanel = this.panel(x, 198, 656, 106, D.hud);
     this.roundText = this.label(57, 175, '', 35, D.hud + 1).setOrigin(0, 0.5);
@@ -468,7 +468,7 @@ export class PourScene extends Phaser.Scene {
     const x = width / 2;
     const medal = pourMedal(this.content, this.totalScore);
     if (this.tournament) { reportTournamentResult(this, this.tournament, this.totalScore, medal); return; }
-    addCoins(coinsForMedal(medal));
+    recordAthleteResults(this.athleteId, [{ event: 'pour', score: this.totalScore, medal }]);
     const next = pourPointsToNext(this.content, this.totalScore);
     const depth = D.done + 2;
     const copy = menu.result;

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { getActiveAthlete, isAthleteUnlocked, setActiveAthlete } from '../meta/economy';
 import type { Content, RoundState, ThrowResult, Vec2 } from '../engine/types';
 import { aimToVelocity, simulateThrow, validateContent } from '../engine/sim';
 import { generateRound, obstaclePos, plateCenterX } from '../engine/level';
@@ -134,6 +135,7 @@ export class GameScene extends Phaser.Scene {
 
   init(data: { event?: 'sushi' | 'burger' | 'pour' | 'rhythm' | 'slice' | 'catch' | 'serve'; seed?: number; tournament?: TournamentCtx } = {}) {
     this.selectionEvent = data.event ?? 'sushi';
+    this.featuredId = getActiveAthlete();
     this.tournament = data.tournament;
     this.content = validateContent(rawContent);
     this.chars = validateCharacters(rawChars);
@@ -352,7 +354,7 @@ export class GameScene extends Phaser.Scene {
     this.selectObjects = [];
     const items = this.selectObjects;
     const copy = menu.selection;
-    const roster = this.chars.roster;
+    const roster = this.chars.roster.filter((character) => isAthleteUnlocked(character.id));
     const active = Math.max(0, roster.findIndex((character) => character.id === this.featuredId));
     const featured = roster[active];
     const center = this.content.world.width / 2;
@@ -474,6 +476,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private pickCharacter(c: Character) {
+    if (!setActiveAthlete(c.id)) return;
     this.fb.unlock();
     this.fb.fire('select');
     this.featuredId = c.id;

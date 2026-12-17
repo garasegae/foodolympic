@@ -15,7 +15,7 @@ import type { MedalTier } from '../engine/medal';
 import type { TournamentCtx } from './tournamentFlow';
 import { recordDailyCompletion, todayKey, prettyDay } from './daily';
 import { renderScorecard, saveScorecard } from './scorecard';
-import { addCoins, coinsForMedal } from '../meta/economy';
+import { equippedTitle, getAthleteProgress, recordAthleteResults } from '../meta/economy';
 
 const T = menu.tournament;
 const BEST_KEY = 'foodolympic.tourney.best.v1';
@@ -64,12 +64,14 @@ export class TournamentResultScene extends Phaser.Scene {
     for (const r of this.ctx.results) tally[r.medal] += 1;
 
     // 대회 완주 보상: 6종목 메달 합산 코인(단일 게임은 tournament면 early-return이라 여기서만 지급).
-    for (const r of this.ctx.results) addCoins(coinsForMedal(r.medal));
+    recordAthleteResults(this.ctx.athleteId, this.ctx.results);
 
     // 오늘의 대회: 스트릭 1회 반영(같은 날 재완료는 불변).
     const date = prettyDay(todayKey());
     const streak = this.ctx.mode === 'daily' ? recordDailyCompletion().count : undefined;
-    this.card = { athleteName, rank: myRank, tally, points, date, streak };
+    const title = equippedTitle(getAthleteProgress(this.ctx.athleteId));
+    const athleteLabel = title ? `${athleteName} · ${title.name}` : athleteName;
+    this.card = { athleteName: athleteLabel, rank: myRank, tally, points, date, streak };
 
     // 어둠 + 패널
     const dim = this.add.graphics().setDepth(1);
@@ -77,7 +79,7 @@ export class TournamentResultScene extends Phaser.Scene {
     this.panel(x, 640, 660, 1120, 2);
 
     this.text(x, 150, T.resultTitle, 54, MENU_COLOR.ink, 3);
-    this.text(x, 206, `${athleteName}  ·  ${menu.hub.tourneyName}`, 28, MENU_COLOR.secondary, 3);
+    this.text(x, 206, `${athleteLabel}  ·  ${menu.hub.tourneyName}`, 28, MENU_COLOR.secondary, 3);
 
     // 큰 순위
     this.text(x, 294, `${myRank}${T.rankUnit}`, 90, MENU_COLOR.primaryEdge, 3);
