@@ -1,0 +1,7 @@
+{
+  "defaultUnlocked": ["gimbap", "hotdog"],
+  "coinReward": { "gold": 30, "silver": 18, "bronze": 10, "none": 4 },
+  "shop": [
+    { "id": "macaron", "type": "athlete", "name": "마카롱", "price": 120 }
+  ]
+}

@@ -6,7 +6,11 @@
     "haptics": "진동",
     "on": "켬",
     "off": "끔",
-    "stats": ["파워", "정밀", "안정"]
+    "stats": [
+      "파워",
+      "정밀",
+      "안정"
+    ]
   },
   "play": {
     "round": "라운드",
@@ -72,8 +76,16 @@
     "saveCard": "성적표 저장",
     "cardSaved": "성적표를 저장했어요",
     "cardTitle": "푸드림픽 성적표",
-    "cardMode": { "free": "자유 대회", "daily": "오늘의 대회" },
-    "medal": { "gold": "금", "silver": "은", "bronze": "동", "none": "-" }
+    "cardMode": {
+      "free": "자유 대회",
+      "daily": "오늘의 대회"
+    },
+    "medal": {
+      "gold": "금",
+      "silver": "은",
+      "bronze": "동",
+      "none": "-"
+    }
   },
   "burger": {
     "title": "햄버거 쌓기",
@@ -88,7 +100,12 @@
     "untilMedal": "{medal}까지",
     "hub": "종목 선택",
     "layers": "쌓은 층",
-    "medal": { "gold": "금메달", "silver": "은메달", "bronze": "동메달", "none": "메달 없음" }
+    "medal": {
+      "gold": "금메달",
+      "silver": "은메달",
+      "bronze": "동메달",
+      "none": "메달 없음"
+    }
   },
   "pour": {
     "target": "목표선",
@@ -106,7 +123,12 @@
     "untilMedal": "{medal}까지",
     "hub": "종목 선택",
     "glasses": "채운 잔",
-    "medal": { "gold": "금메달", "silver": "은메달", "bronze": "동메달", "none": "메달 없음" }
+    "medal": {
+      "gold": "금메달",
+      "silver": "은메달",
+      "bronze": "동메달",
+      "none": "메달 없음"
+    }
   },
   "rhythm": {
     "title": "리듬 떡메",
@@ -119,8 +141,17 @@
     "untilMedal": "{medal}까지",
     "hub": "종목 선택",
     "combo": "콤보",
-    "grade": { "perfect": "퍼펙트!", "good": "굿", "miss": "놓침" },
-    "medal": { "gold": "금메달", "silver": "은메달", "bronze": "동메달", "none": "메달 없음" }
+    "grade": {
+      "perfect": "퍼펙트!",
+      "good": "굿",
+      "miss": "놓침"
+    },
+    "medal": {
+      "gold": "금메달",
+      "silver": "은메달",
+      "bronze": "동메달",
+      "none": "메달 없음"
+    }
   },
   "slice": {
     "title": "재료 썰기",
@@ -139,7 +170,12 @@
     "multi": "멀티컷!",
     "bomb": "앗! 폭탄",
     "miss": "놓쳤다",
-    "medal": { "gold": "금메달", "silver": "은메달", "bronze": "동메달", "none": "메달 없음" }
+    "medal": {
+      "gold": "금메달",
+      "silver": "은메달",
+      "bronze": "동메달",
+      "none": "메달 없음"
+    }
   },
   "catch": {
     "title": "재료 받기",
@@ -157,7 +193,12 @@
     "perfect": "퍼펙트!",
     "bomb": "앗! 폭탄",
     "miss": "놓쳤다",
-    "medal": { "gold": "금메달", "silver": "은메달", "bronze": "동메달", "none": "메달 없음" }
+    "medal": {
+      "gold": "금메달",
+      "silver": "은메달",
+      "bronze": "동메달",
+      "none": "메달 없음"
+    }
   },
   "serve": {
     "title": "주문 조립",
@@ -175,9 +216,21 @@
     "served": "완성!",
     "perfect": "퍼펙트!",
     "mistake": "앗! 틀렸다",
-    "medal": { "gold": "금메달", "silver": "은메달", "bronze": "동메달", "none": "메달 없음" }
+    "medal": {
+      "gold": "금메달",
+      "silver": "은메달",
+      "bronze": "동메달",
+      "none": "메달 없음"
+    }
   },
   "juice": {
     "flawless": "올 퍼펙트!"
+  },
+  "collection": {
+    "coins": "코인",
+    "price": "코인 {n}",
+    "unlocked": "{name} 해금!",
+    "insufficient": "코인이 부족해요",
+    "locked": "잠김"
   }
 }

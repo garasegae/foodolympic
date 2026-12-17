@@ -20,6 +20,7 @@ import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './p
 import rawServe from '../content/serve-order.json';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
+import { addCoins, coinsForMedal } from '../meta/economy';
 import { JUICE, flawlessFinale } from './juice';
 
 const BEST_KEY = 'foodolympic.serve.best.v1';
@@ -400,6 +401,7 @@ export class ServeScene extends Phaser.Scene {
     const x = width / 2;
     const medal = serveMedal(this.content, this.totalScore);
     if (this.tournament) { reportTournamentResult(this, this.tournament, this.totalScore, medal); return; }
+    addCoins(coinsForMedal(medal));
     const next = servePointsToNext(this.content, this.totalScore);
     const depth = D.done + 2;
     const copy = menu.result;

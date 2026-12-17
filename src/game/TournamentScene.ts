@@ -10,8 +10,10 @@ import rawChars from '../content/characters.json';
 import menu from '../content/menu.json';
 import { TOURNEY, startTournamentEvent, type TournamentCtx } from './tournamentFlow';
 import { todayKey, readStreak } from './daily';
+import { getCoins, isAthleteUnlocked, buyAthlete, priceOf } from '../meta/economy';
 
 const T = menu.tournament;
+const COL = menu.collection;
 
 // 종목 키 → 허브 썸네일 텍스처.
 const EVENT_THUMB: Record<string, string> = {
@@ -35,6 +37,9 @@ export class TournamentScene extends Phaser.Scene {
   private rings: Record<string, Phaser.GameObjects.Graphics> = {};
   private infoObjects: Phaser.GameObjects.GameObject[] = [];
   private modeObjects: Phaser.GameObjects.GameObject[] = [];
+  private coinObjects: Phaser.GameObjects.GameObject[] = [];
+  private lockObjects: Phaser.GameObjects.GameObject[] = [];
+  private portraitY = 420;
   private cx = 360;
   private mode: 'free' | 'daily' = 'free';
   private daySeed = 0;
@@ -46,7 +51,8 @@ export class TournamentScene extends Phaser.Scene {
     // 오늘의 대회: 로컬 날짜(YYYYMMDD) 시드 — 전 세계 동일 대진. 테스트용 seed 주입 허용.
     this.daySeed = (data.seed ?? Number(todayKey())) >>> 0;
     this.roster = validateCharacters(rawChars).roster;
-    this.selectedId = this.roster[0].id;
+    // 잠긴 선수는 기본 선택 불가 — 첫 해금 선수를 선택.
+    this.selectedId = (this.roster.find((r) => isAthleteUnlocked(r.id)) ?? this.roster[0]).id;
   }
 
   preload() {
@@ -69,18 +75,23 @@ export class TournamentScene extends Phaser.Scene {
     // 모드 전환(자유 / 오늘의 대회) + 안내 한 줄
     this.renderModeRow();
 
+    // 코인 잔액(우상단)
+    this.renderCoins();
+
     // 선수 포트레이트 3열
-    const portraitY = 420;
+    const portraitY = this.portraitY;
     this.roster.forEach((c, i) => {
-      const px = x + (i - (this.roster.length - 1) / 2) * 196;
+      const px = this.portraitX(i);
       const ring = this.add.graphics().setDepth(6);
       this.rings[c.id] = ring;
       this.add.circle(px, portraitY, 86, toInt(MENU_COLOR.courtTint)).setDepth(5);
       this.portrait(c.id, px, portraitY + 44, 150);
       const zone = this.add.zone(px, portraitY, 180, 196).setDepth(8).setInteractive({ useHandCursor: true });
-      bindMenuPress(zone, () => { this.selectedId = c.id; this.redraw(); });
+      bindMenuPress(zone, () => this.onPortraitTap(c.id));
     });
 
+    // 잠금 오버레이(자물쇠 + 가격) — 구매 후 재구성.
+    this.renderLocks();
     this.buildInfo();
 
     // 종목 순서
@@ -114,6 +125,88 @@ export class TournamentScene extends Phaser.Scene {
 
   private redraw() {
     this.buildInfo();
+  }
+
+  private portraitX(i: number): number {
+    return this.cx + (i - (this.roster.length - 1) / 2) * 196;
+  }
+
+  // 코인 잔액 알약(우상단). 구매 후 갱신.
+  private renderCoins() {
+    for (const o of this.coinObjects) o.destroy();
+    this.coinObjects = [];
+    const label = `${getCoins()}`;
+    const t = this.add.text(636, 86, label, { fontFamily: FONT, fontSize: '34px', color: MENU_COLOR.ink })
+      .setOrigin(1, 0.5).setDepth(9);
+    const w = t.width + 108;
+    const left = 636 + 14 - w;
+    const g = this.add.graphics().setDepth(8);
+    g.fillStyle(toInt(MENU_COLOR.paper)).fillRoundedRect(left, 64, w, 46, 23);
+    g.lineStyle(3, toInt(MENU_COLOR.paperEdge)).strokeRoundedRect(left, 64, w, 46, 23);
+    const coin = this.add.graphics().setDepth(9);
+    coin.fillStyle(toInt(MENU_COLOR.brass)).fillCircle(left + 28, 87, 15);
+    coin.lineStyle(3, toInt(MENU_COLOR.ink)).strokeCircle(left + 28, 87, 15);
+    this.coinObjects.push(t, g, coin);
+  }
+
+  // 잠긴 선수: 포트레이트 디밍 + 자물쇠 + 가격 알약. 구매 후 사라짐.
+  private renderLocks() {
+    for (const o of this.lockObjects) o.destroy();
+    this.lockObjects = [];
+    this.roster.forEach((c, i) => {
+      if (isAthleteUnlocked(c.id)) return;
+      const px = this.portraitX(i);
+      const py = this.portraitY;
+      const dim = this.add.graphics().setDepth(7);
+      dim.fillStyle(toInt(MENU_COLOR.overlay), 0.52).fillCircle(px, py, 86);
+      // 자물쇠(인라인 그래픽, 이모지 금지)
+      const lock = this.add.graphics().setDepth(8);
+      lock.fillStyle(toInt(MENU_COLOR.white));
+      lock.fillRoundedRect(px - 22, py - 4, 44, 36, 7);
+      lock.lineStyle(7, toInt(MENU_COLOR.white));
+      lock.beginPath();
+      lock.arc(px, py - 4, 15, Math.PI, 0, false);
+      lock.strokePath();
+      lock.fillStyle(toInt(MENU_COLOR.ink)).fillCircle(px, py + 12, 4);
+      // 가격 알약
+      const priceLabel = COL.price.replace('{n}', String(priceOf(c.id)));
+      const pt = this.add.text(px, py + 96, priceLabel, { fontFamily: FONT, fontSize: '26px', color: MENU_COLOR.ink })
+        .setOrigin(0.5).setDepth(9);
+      const pw = pt.width + 56;
+      const pg = this.add.graphics().setDepth(8);
+      pg.fillStyle(toInt(MENU_COLOR.brass)).fillRoundedRect(px - pw / 2, py + 96 - 22, pw, 44, 22);
+      const dot = this.add.graphics().setDepth(9);
+      dot.fillStyle(toInt(MENU_COLOR.white)).fillCircle(px - pw / 2 + 22, py + 96, 11);
+      dot.lineStyle(2, toInt(MENU_COLOR.ink)).strokeCircle(px - pw / 2 + 22, py + 96, 11);
+      pt.setX(px + 14);
+      this.lockObjects.push(dim, lock, pt, pg, dot);
+    });
+  }
+
+  // 포트레이트 탭: 해금 선수는 선택, 잠긴 선수는 구매 시도.
+  private onPortraitTap(id: string) {
+    if (isAthleteUnlocked(id)) { this.selectedId = id; this.redraw(); return; }
+    const res = buyAthlete(id);
+    if (res.ok) {
+      this.selectedId = id;
+      this.renderCoins();
+      this.renderLocks();
+      this.redraw();
+      const c = this.roster.find((r) => r.id === id);
+      this.toast(COL.unlocked.replace('{name}', c?.name ?? ''));
+    } else if (res.reason === 'insufficient') {
+      this.toast(COL.insufficient);
+    }
+  }
+
+  private toast(message: string) {
+    const t = this.add.text(this.cx, 940, message, { fontFamily: FONT, fontSize: '30px', color: MENU_COLOR.white })
+      .setOrigin(0.5).setDepth(11);
+    const w = t.width + 64;
+    const bg = this.add.graphics().setDepth(10);
+    bg.fillStyle(toInt(MENU_COLOR.overlay), 0.92).fillRoundedRect(this.cx - w / 2, 916, w, 48, 24);
+    this.tweens.add({ targets: [t, bg], alpha: 0, delay: 1400, duration: 400,
+      onComplete: () => { t.destroy(); bg.destroy(); } });
   }
 
   // 모드 칩 2개 + 안내 한 줄(모드에 따라 교체). 토글 시 재구성.

@@ -596,3 +596,15 @@
 - **게이트:** tsc0 / vitest **199** / build OK. 실기(Playwright, 음소거): 받기 5라운드 완주·완벽추적 자동플레이 14,355점→금메달·결과화면 정상·콘솔0.
 - **튜닝 프로브:** 미커밋(scratchpad `catch-tune*.txt`·`catch-c7.txt` 보관).
 - **미배포:** 마스터 푸시·배포(아티팩트) 승인 대기.
+
+## (52) 수집·성장 최소 증명 루프 — 코인→상점 해금 (D-034a)
+- **무엇:** 마스터 "우리 게임 왜 해야 하나" 논의 끝에 두 번째 "왜"로 수집·성장 선택(D-034), "최소 범위로 먼저 증명하고 푸시해" → **최소 검증 가능 고리만** 구현: 플레이로 코인 적립 → 결정론 상점에서 선수 영구 해금 → 대회 선택화면 반영.
+- **왜 최소:** 풀 스코프(코스튬·칭호·도감·데일리미션·레벨)를 한 번에 짓기 전에 "해금 루프가 실제로 돌아가고 재미/동기를 주는가"를 0원(기존 아트)으로 먼저 증명. 신규 선수 아트 발주 없이 **기존 로스터의 마카롱**을 잠금/해금 대상으로 사용.
+- **SSOT(content):** `content/collection.json` — `defaultUnlocked [gimbap,hotdog]`·`coinReward {금30·은18·동10·무4}`·`shop [{macaron, athlete, 120}]`. 카피는 `menu.json.collection`(코인·가격 `코인 {n}`·`{name} 해금!`·`코인이 부족해요`).
+- **메타 레이어:** `src/meta/economy.ts` — 저장 localStorage(없으면 메모리 폴백·`_resetForTests`), 키 `foodolympic.wallet.v1 {coins}`·`foodolympic.collection.v1 {unlocked[]}`. 순수/판정 함수 `getCoins·addCoins(양수만)·coinsForMedal·isAthleteUnlocked(defaultUnlocked OR 저장)·priceOf·buyAthlete(already/notfound/insufficient 사유)`. 해금 판정 **한 곳**(`isAthleteUnlocked`).
+- **지급 지점:** 6종목 단일플레이 `showDone`에서 `addCoins(coinsForMedal(medal))` — **대회면 바로 위 줄 `if(this.tournament){...return;}`로 early-return**이라 단일플레이만 적립. 대회는 `TournamentResultScene`에서 6종목 메달 합산 1회 지급(중복 없음).
+- **UI(`TournamentScene`):** 우상단 코인 알약(동전 그래픽+숫자, `renderCoins`) / 잠긴 선수 포트레이트 디밍+자물쇠(인라인 그래픽, **이모지 금지**)+가격 알약(`renderLocks`). 포트레이트 탭 = 해금 선수 선택 / 잠긴 선수 구매 시도(부족 시 토스트), 구매 성공 시 코인·잠금 재구성+선택+해금 토스트. 기본 선택은 첫 해금 선수로 가드.
+- **적색선:** 성장=코스메틱(코인·해금이 엔진·메달·난이도에 영향 0) → D-029·페이투윈 금지 정합. 가챠 없음(고정가). 소모성 과금 없음(코인은 플레이로만·IAP 플래그 OFF 유지). 서버 0. 결정론 엔진 불변(메타/렌더만 추가). 세이브는 **신규 키 추가(기본값+merge)**로 기존 세이브 무영향·migration 불요(중앙 SAVE_VERSION 없음, 키별 독립).
+- **테스트:** `test/economy.test.ts` 9종(지갑 0 시작·누적·음수무시·coinsForMedal·기본해금·상점잠김·부족실패유지·충분시차감해금·이미해금불변·priceOf).
+- **게이트:** tsc0 / vitest **208**(economy +9) / build OK. 실기(Playwright, 음소거): 로비 코인0·마카롱 잠김 표시 / 코인0 탭→"코인이 부족해요" 토스트·선택 불변 / 코인200 주입 후 탭→차감 80·해금·선택·"마카롱 해금!" 토스트, 콘솔0.
+- **배포/푸시:** 마스터 "최소 범위로 먼저 증명하고 푸시해" → 푸시 승인됨. 아티팩트 재배포는 미언급(확인 후).

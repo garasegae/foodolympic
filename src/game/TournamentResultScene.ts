@@ -15,6 +15,7 @@ import type { MedalTier } from '../engine/medal';
 import type { TournamentCtx } from './tournamentFlow';
 import { recordDailyCompletion, todayKey, prettyDay } from './daily';
 import { renderScorecard, saveScorecard } from './scorecard';
+import { addCoins, coinsForMedal } from '../meta/economy';
 
 const T = menu.tournament;
 const BEST_KEY = 'foodolympic.tourney.best.v1';
@@ -61,6 +62,9 @@ export class TournamentResultScene extends Phaser.Scene {
     // 메달 집계
     const tally: Record<MedalTier, number> = { gold: 0, silver: 0, bronze: 0, none: 0 };
     for (const r of this.ctx.results) tally[r.medal] += 1;
+
+    // 대회 완주 보상: 6종목 메달 합산 코인(단일 게임은 tournament면 early-return이라 여기서만 지급).
+    for (const r of this.ctx.results) addCoins(coinsForMedal(r.medal));
 
     // 오늘의 대회: 스트릭 1회 반영(같은 날 재완료는 불변).
     const date = prettyDay(todayKey());

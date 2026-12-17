@@ -21,6 +21,7 @@ import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './p
 import rawRhythm from '../content/rhythm-pound.json';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
+import { addCoins, coinsForMedal } from '../meta/economy';
 import { JUICE, flawlessFinale } from './juice';
 
 const BEST_KEY = 'foodolympic.rhythm.best.v1';
@@ -389,6 +390,7 @@ export class RhythmScene extends Phaser.Scene {
     const x = width / 2;
     const medal = rhythmMedal(this.content, this.totalScore);
     if (this.tournament) { reportTournamentResult(this, this.tournament, this.totalScore, medal); return; }
+    addCoins(coinsForMedal(medal));
     const next = rhythmPointsToNext(this.content, this.totalScore);
     const depth = D.done + 2;
     const copy = menu.result;
