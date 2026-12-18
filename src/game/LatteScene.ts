@@ -14,7 +14,7 @@ import { MENU_COLOR, LATTE_FEEDBACK } from './palette';
 import { FONT, TEX, toInt } from './art';
 import { burgerFeedback } from './burgerArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
-import { loadFestivalArt, sliceFeedback } from './festivalEventArt';
+import { applyFestivalPivot, latteFeedback, loadFestivalArt } from './festivalEventArt';
 import { bindMenuPress } from './menuPress';
 import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawLatte from '../content/latte-art.json';
@@ -24,10 +24,16 @@ import { getActiveAthlete, recordAthleteResults } from '../meta/economy';
 
 const BEST_KEY = 'foodolympic.latte.best.v1';
 const ONBOARD_KEY = 'foodolympic.latte.onboarded.v1';
-const D = { guide: 16, trail: 24, fx: 60, hud: 100, done: 200 };
+const D = { surface: 12, guide: 16, trail: 24, fx: 60, hud: 100, done: 200 };
 const COPY = menu.latte;
 const AREA = { x: 48, y: 318, w: 624, h: 624 }; // 그리는 정사각 영역
 const MIN_POINT_GAP = 0.01; // 정규화 좌표 최소 간격(샘플 과밀 방지)
+const GUIDE_STEP = 22;
+const CREAM_SIZE = 23;
+const POUR_CUE_INTERVAL = 360;
+const TRAIL_KEY = 'latte-trail';
+const FX = { perfect: 'latte_fx_perfect', good: 'latte_fx_good', miss: 'latte_fx_miss' } as const;
+type Grade = keyof typeof FX;
 
 type Phase = 'playing' | 'grading' | 'rounddone' | 'done';
 
@@ -50,14 +56,18 @@ export class LatteScene extends Phaser.Scene {
   private current: Vec[] = []; // 그리는 중 스트로크
   private drawing = false;
 
-  private readonly fb = sliceFeedback;
+  private readonly fb = latteFeedback;
   private roundText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
   private designLabel!: Phaser.GameObjects.Text;
   private hud!: Phaser.GameObjects.Container;
-  private guideGfx!: Phaser.GameObjects.Graphics;
-  private trailGfx!: Phaser.GameObjects.Graphics;
-  private gradeLabel?: Phaser.GameObjects.Text;
+  private surface!: Phaser.GameObjects.Image;
+  private guide!: Phaser.GameObjects.Container;
+  private trail!: Phaser.Textures.CanvasTexture;
+  private trailImage!: Phaser.GameObjects.Image;
+  private cream!: HTMLImageElement;
+  private trailDirty = false;
+  private nextDrawCue = 0;
 
   constructor() { super('latte'); }
 
@@ -75,7 +85,8 @@ export class LatteScene extends Phaser.Scene {
     this.collected = [];
     this.current = [];
     this.drawing = false;
-    this.gradeLabel = undefined;
+    this.trailDirty = false;
+    this.nextDrawCue = 0;
   }
 
   preload() {
@@ -84,16 +95,23 @@ export class LatteScene extends Phaser.Scene {
       if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     }
     preloadEventHeader(this, this.athleteId);
-    loadFestivalArt(this, ['hub_thumb_slice']); // done 화면 placeholder 썸네일(정식 FOOD-J001 전)
+    loadFestivalArt(this, ['latte_canvas', 'latte_guide', 'latte_start', 'latte_cream', ...Object.values(FX), 'hub_thumb_latte']);
   }
 
   create() {
     mountFestivalBackdrop(this, 'bg_clean');
-    this.guideGfx = this.add.graphics().setDepth(D.guide);
-    this.trailGfx = this.add.graphics().setDepth(D.trail);
+    const cx = AREA.x + AREA.w / 2;
+    const cy = AREA.y + AREA.h / 2;
+    this.surface = applyFestivalPivot(this.add.image(cx, cy, 'latte_canvas'), 'latte_canvas')
+      .setDisplaySize(AREA.w, AREA.h).setDepth(D.surface);
+    this.guide = this.add.container(0, 0).setDepth(D.guide);
+    this.trail = this.textures.createCanvas(TRAIL_KEY, AREA.w, AREA.h)!;
+    this.trailImage = this.add.image(AREA.x, AREA.y, TRAIL_KEY).setOrigin(0).setDepth(D.trail);
+    this.cream = this.textures.get('latte_cream').getSourceImage() as HTMLImageElement;
     this.buildHud();
     this.bindInput();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.textures.remove(TRAIL_KEY);
       document.body.classList.remove('game-overlay');
     });
     this.maybeOnboard();
@@ -119,7 +137,9 @@ export class LatteScene extends Phaser.Scene {
     this.roundText = this.label(57, 198, '', 35, D.hud + 1).setOrigin(0, 0.5);
     this.scoreText = this.label(661, 198, '', 39, D.hud + 1).setOrigin(1, 0.5);
     this.hud = this.add.container(0, 0, [titlePanel, title, ...controls, infoPanel, this.roundText, this.scoreText]).setDepth(D.hud);
-    this.designLabel = this.label(x, 285, '', 30, D.guide + 1, MENU_COLOR.primaryEdge);
+    const prompt = this.panel(x, 285, 584, 52, D.hud);
+    this.designLabel = this.label(x, 285, '', 28, D.hud + 1, MENU_COLOR.primaryEdge);
+    this.hud.add([prompt, this.designLabel]);
   }
 
   private refreshHud() {
@@ -152,29 +172,33 @@ export class LatteScene extends Phaser.Scene {
     this.current = [];
     this.drawing = false;
     this.phase = 'playing';
-    this.trailGfx.clear();
+    this.clearTrail();
     const design = this.content.designs[this.round.designIds[this.slot]];
     this.designLabel.setText(`${COPY.designLabel} ${this.slot + 1}/${this.round.designIds.length} · ${design.name} · ${COPY.trace}`);
     this.drawGuide();
   }
 
-  // 가이드: 영역 배경 + 디자인 폴리라인(연함) + 시작점 표식.
   private drawGuide() {
+    this.guide.removeAll(true);
     const design = this.content.designs[this.round.designIds[this.slot]];
-    const g = this.guideGfx.clear();
-    g.fillStyle(toInt(MENU_COLOR.paper), 0.55).fillRoundedRect(AREA.x, AREA.y, AREA.w, AREA.h, 28);
-    g.lineStyle(3, toInt(MENU_COLOR.paperEdge), 0.9).strokeRoundedRect(AREA.x, AREA.y, AREA.w, AREA.h, 28);
     for (const stroke of design.strokes) {
-      g.lineStyle(16, toInt(LATTE_FEEDBACK.guide), 0.55);
-      g.beginPath();
-      stroke.forEach((p, i) => {
-        const [sx, sy] = this.toScreen(p);
-        if (i === 0) g.moveTo(sx, sy); else g.lineTo(sx, sy);
-      });
-      g.strokePath();
-      const [hx, hy] = this.toScreen(stroke[0]);
-      g.fillStyle(toInt(MENU_COLOR.primary), 0.9).fillCircle(hx, hy, 14);
-      g.fillStyle(toInt(MENU_COLOR.white), 1).fillCircle(hx, hy, 5);
+      let nextDot = GUIDE_STEP;
+      for (let i = 1; i < stroke.length; i++) {
+        const [x, y] = this.toScreen(stroke[i - 1]);
+        const [endX, endY] = this.toScreen(stroke[i]);
+        const dx = endX - x;
+        const dy = endY - y;
+        const length = Math.hypot(dx, dy);
+        for (; nextDot <= length; nextDot += GUIDE_STEP) {
+          this.guide.add(this.add.image(x + dx * nextDot / length, y + dy * nextDot / length, 'latte_guide')
+            .setDisplaySize(15, 15));
+        }
+        nextDot -= length;
+      }
+      const [x, y] = this.toScreen(stroke[0]);
+      const [toX, toY] = this.toScreen(stroke[1]);
+      this.guide.add(this.add.image(x, y, 'latte_start').setDisplaySize(44, 44)
+        .setRotation(Math.atan2(toY - y, toX - x)));
     }
   }
 
@@ -185,16 +209,19 @@ export class LatteScene extends Phaser.Scene {
       if (this.fb.isSoundOn()) this.fb.unlock();
       this.drawing = true;
       this.current = [this.toNorm(p.x, p.y)];
-      this.fb.fire('slice_swipe');
-      this.redrawTrail();
+      this.nextDrawCue = 0;
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!this.drawing || this.phase !== 'playing') return;
       const n = this.toNorm(p.x, p.y);
       const last = this.current[this.current.length - 1];
-      if (!last || Math.hypot(n[0] - last[0], n[1] - last[1]) >= MIN_POINT_GAP) {
+      if (last && Math.hypot(n[0] - last[0], n[1] - last[1]) >= MIN_POINT_GAP) {
         this.current.push(n);
-        this.redrawTrail();
+        this.drawCream(last, n);
+        if (this.time.now >= this.nextDrawCue) {
+          this.fb.fire('latte_draw');
+          this.nextDrawCue = this.time.now + POUR_CUE_INTERVAL;
+        }
       }
     });
     this.input.on('pointerup', () => {
@@ -207,40 +234,46 @@ export class LatteScene extends Phaser.Scene {
     });
   }
 
-  private redrawTrail() {
-    const g = this.trailGfx.clear();
-    const drawOne = (stroke: Vec[]) => {
-      if (stroke.length < 2) return;
-      g.lineStyle(14, toInt(LATTE_FEEDBACK.stroke), 0.95);
-      g.beginPath();
-      stroke.forEach((p, i) => {
-        const [sx, sy] = this.toScreen(p);
-        if (i === 0) g.moveTo(sx, sy); else g.lineTo(sx, sy);
-      });
-      g.strokePath();
-    };
-    this.collected.forEach(drawOne);
-    drawOne(this.current);
+  private drawCream(from: Vec, to: Vec) {
+    const x = from[0] * AREA.w;
+    const y = from[1] * AREA.h;
+    const dx = (to[0] - from[0]) * AREA.w;
+    const dy = (to[1] - from[1]) * AREA.h;
+    const steps = Math.ceil(Math.hypot(dx, dy) / 4);
+    const ctx = this.trail.context;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(AREA.w / 2, AREA.h / 2, AREA.w * 0.434, 0, Math.PI * 2);
+    ctx.clip();
+    for (let i = 0; i <= steps; i++) {
+      const sx = x + dx * i / steps - CREAM_SIZE / 2;
+      const sy = y + dy * i / steps - CREAM_SIZE / 2;
+      ctx.drawImage(this.cream, sx, sy, CREAM_SIZE, CREAM_SIZE);
+    }
+    ctx.restore();
+    this.trailDirty = true;
+  }
+
+  private clearTrail() {
+    this.trail.context.clearRect(0, 0, AREA.w, AREA.h);
+    this.trail.refresh();
+    this.trailDirty = false;
+  }
+
+  update() {
+    if (!this.trailDirty) return;
+    this.trail.refresh();
+    this.trailDirty = false;
   }
 
   private evaluateDesign() {
     this.phase = 'grading';
     const res = resolveDesign(this.content, this.round, this.slot, this.collected, NEUTRAL_LATTE_MODS);
     this.totalScore += res.score;
-    const cx = AREA.x + AREA.w / 2;
-    const cy = AREA.y + AREA.h / 2;
-    if (res.perfect) {
-      this.perfectCount += 1;
-      this.flashGrade(COPY.perfect, LATTE_FEEDBACK.perfect, 52, cx, cy);
-      this.fb.fire('slice_clean');
-    } else if (res.score > 0) {
-      this.flashGrade(COPY.good, LATTE_FEEDBACK.good, 46, cx, cy);
-      this.fb.fire('slice_ok');
-    } else {
-      this.flashGrade(COPY.miss, LATTE_FEEDBACK.miss, 44, cx, cy);
-      this.fb.fire('slice_botch');
-    }
-    this.floatScore(res.score, cx, cy + 70);
+    if (res.perfect) this.perfectCount += 1;
+    const grade = res.perfect ? 'perfect' : res.score > 0 ? 'good' : 'miss';
+    this.flashGrade(grade, res.score);
+    this.fb.fire(`latte_${grade}`);
     this.refreshHud();
     const delay = this.reduceMotion ? 340 : 640;
     this.time.delayedCall(delay, () => this.advance());
@@ -254,9 +287,9 @@ export class LatteScene extends Phaser.Scene {
 
   private endRound() {
     this.phase = 'rounddone';
-    this.trailGfx.clear();
-    this.guideGfx.clear();
-    this.fb.fire('slice_round_clear');
+    this.clearTrail();
+    this.guide.removeAll(true);
+    this.fb.fire('latte_round_clear');
     const next = this.roundIndex + 1;
     const delay = this.reduceMotion ? 280 : 520;
     this.time.delayedCall(delay, () => {
@@ -268,9 +301,9 @@ export class LatteScene extends Phaser.Scene {
   private showDone() {
     this.phase = 'done';
     this.hud.setVisible(false);
-    this.guideGfx.clear();
-    this.trailGfx.clear();
-    this.designLabel.setVisible(false);
+    this.surface.setVisible(false);
+    this.guide.setVisible(false);
+    this.trailImage.setVisible(false);
     const newBest = this.totalScore > this.best;
     if (newBest) {
       this.best = this.totalScore;
@@ -292,7 +325,7 @@ export class LatteScene extends Phaser.Scene {
 
     this.add.circle(x, 418, 87, toInt(MENU_COLOR.courtTint)).setDepth(depth);
     if (medal === 'none') {
-      this.label(x, 418, COPY.title, 34, depth + 1, MENU_COLOR.primaryEdge);
+      this.add.image(x, 418, 'hub_thumb_latte').setDisplaySize(144, 144).setDepth(depth + 1);
     } else {
       this.add.image(x, 418, `medal_${medal}`).setDisplaySize(157, 157).setDepth(depth + 1);
     }
@@ -336,37 +369,38 @@ export class LatteScene extends Phaser.Scene {
     document.body.classList.add('game-overlay');
     const zone = this.add.zone(x, height / 2, width, height).setDepth(depth - 1).setInteractive();
     const panel = this.panel(x, height / 2, 600, 300, depth);
-    const t1 = this.label(x, height / 2 - 60, COPY.title, 46, depth + 1);
-    const t2 = this.label(x, height / 2 + 10, COPY.trace, 32, depth + 1, MENU_COLOR.secondary);
-    const t3 = this.label(x, height / 2 + 74, COPY.hub, 26, depth + 1, MENU_COLOR.primaryEdge).setAlpha(0);
-    void t3;
+    const t1 = this.label(x, height / 2 - 78, COPY.title, 46, depth + 1);
+    const t2 = this.label(x, height / 2 - 21, COPY.trace, 32, depth + 1, MENU_COLOR.secondary);
+    const start = this.panel(x, height / 2 + 66, 290, 74, depth + 1, true);
+    const startLabel = this.label(x, height / 2 + 66, menu.selection.start, 32, depth + 2, MENU_COLOR.white);
     const dismiss = () => {
       try { localStorage.setItem(ONBOARD_KEY, '1'); } catch { /* 무시 */ }
       document.body.classList.remove('game-overlay');
-      zone.destroy(); panel.destroy(); t1.destroy(); t2.destroy(); t3.destroy();
+      zone.destroy(); panel.destroy(); t1.destroy(); t2.destroy(); start.destroy(); startLabel.destroy();
     };
-    zone.once('pointerdown', dismiss);
+    zone.once('pointerdown', (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
+      event.stopPropagation();
+      dismiss();
+    });
   }
 
   /* ── FX ── */
-  private flashGrade(text: string, color: string | number, size: number, x: number, y: number) {
-    this.gradeLabel?.destroy();
-    const c = typeof color === 'number' ? `#${color.toString(16).padStart(6, '0')}` : color;
-    const label = this.label(x, y, text, size, D.fx + 2, c).setStroke(MENU_COLOR.paper, 9);
-    this.gradeLabel = label;
-    if (!this.reduceMotion) {
-      label.setScale(0.7);
-      this.tweens.add({ targets: label, scale: 1, duration: 150, ease: 'Back.easeOut' });
+  private flashGrade(grade: Grade, score: number) {
+    const x = AREA.x + AREA.w / 2;
+    const y = AREA.y + AREA.h + 76;
+    const size = grade === 'miss' ? 376 : 326;
+    const plate = this.panel(0, 0, size, 108, 0);
+    const stamp = this.add.image(-size / 2 + 56, 0, FX[grade]).setDisplaySize(92, 92);
+    const title = this.label(-size / 2 + 112, -20, COPY[grade], 32, 0, LATTE_FEEDBACK[grade]).setOrigin(0, 0.5);
+    const points = this.label(-size / 2 + 112, 22, `+${score.toLocaleString('ko-KR')}`, 31, 0).setOrigin(0, 0.5);
+    const notice = this.add.container(x, y, [plate, stamp, title, points]).setDepth(D.fx);
+    if (this.reduceMotion) {
+      this.time.delayedCall(330, () => notice.destroy());
+    } else {
+      notice.setAlpha(0).setY(y + 12);
+      this.tweens.add({ targets: notice, y, alpha: 1, duration: 120, ease: 'Quad.easeOut' });
+      this.tweens.add({ targets: notice, alpha: 0, delay: 460, duration: 150, onComplete: () => notice.destroy() });
     }
-    this.time.delayedCall(560, () => label.destroy());
-  }
-
-  private floatScore(score: number, x: number, y: number) {
-    const sign = score < 0 ? '' : '+';
-    const t = this.label(x, y, `${sign}${score.toLocaleString('ko-KR')}`, 34, D.fx,
-      score <= 0 ? LATTE_FEEDBACK.miss : MENU_COLOR.ink).setStroke(MENU_COLOR.paper, 8);
-    if (this.reduceMotion) this.time.delayedCall(360, () => t.destroy());
-    else this.tweens.add({ targets: t, y: y - 46, alpha: 0, duration: 520, ease: 'Quad.easeIn', onComplete: () => t.destroy() });
   }
 
   /* ── 공용 UI 헬퍼(serve/catch와 동형) ── */

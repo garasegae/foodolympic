@@ -49,5 +49,15 @@
       "serve_timeout": {"freq": 440, "freqTo": 260, "dur": 0.23, "gain": 0.085, "sampleGain": 0.43}
     },
     "haptics": {"serve_tap": 8, "serve_complete": 17, "serve_perfect": [12, 24, 16], "serve_mistake": 15, "serve_timeout": [16, 26, 16]}
+  },
+  "latte": {
+    "cues": {
+      "latte_draw": { "freq": 245, "freqTo": 210, "dur": 0.19, "gain": 0.020, "sampleGain": 0.38},
+      "latte_good": {"freq": 734, "freqTo": 988, "dur": 0.19, "gain": 0.071, "sampleGain": 0.51},
+      "latte_perfect": {"freq": 784, "freqTo": 1319, "dur": 0.28, "gain": 0.09, "sampleGain": 0.58},
+      "latte_miss": {"freq": 295, "freqTo": 179, "dur": 0.23, "gain": 0.075, "sampleGain": 0.45},
+      "latte_round_clear": {"freq": 523, "freqTo": 1047, "dur": 0.34, "gain": 0.082, "sampleGain": 0.51}
+    },
+    "haptics": {"latte_good": 11, "latte_perfect": [12, 24, 16], "latte_miss": 17, "latte_round_clear": [12, 28, 20]}
   }
 }

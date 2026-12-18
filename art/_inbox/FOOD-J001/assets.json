@@ -1,0 +1,92 @@
+{
+  "items": {
+    "hub_thumb_latte": {
+      "file": "assets/hub_thumb_latte.png",
+      "framePx": [
+        336,
+        336
+      ],
+      "pivotPx": [
+        168,
+        168
+      ]
+    },
+    "latte_canvas": {
+      "file": "assets/latte_canvas.png",
+      "framePx": [
+        1056,
+        1056
+      ],
+      "pivotPx": [
+        528,
+        528
+      ]
+    },
+    "latte_cream": {
+      "file": "assets/latte_cream.png",
+      "framePx": [
+        64,
+        64
+      ],
+      "pivotPx": [
+        32,
+        32
+      ]
+    },
+    "latte_fx_good": {
+      "file": "assets/latte_fx_good.png",
+      "framePx": [
+        256,
+        256
+      ],
+      "pivotPx": [
+        128,
+        128
+      ]
+    },
+    "latte_fx_miss": {
+      "file": "assets/latte_fx_miss.png",
+      "framePx": [
+        256,
+        256
+      ],
+      "pivotPx": [
+        128,
+        128
+      ]
+    },
+    "latte_fx_perfect": {
+      "file": "assets/latte_fx_perfect.png",
+      "framePx": [
+        256,
+        256
+      ],
+      "pivotPx": [
+        128,
+        128
+      ]
+    },
+    "latte_guide": {
+      "file": "assets/latte_guide.png",
+      "framePx": [
+        42,
+        42
+      ],
+      "pivotPx": [
+        21,
+        21
+      ]
+    },
+    "latte_start": {
+      "file": "assets/latte_start.png",
+      "framePx": [
+        132,
+        132
+      ],
+      "pivotPx": [
+        66,
+        66
+      ]
+    }
+  }
+}

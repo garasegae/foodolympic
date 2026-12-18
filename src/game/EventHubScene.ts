@@ -31,7 +31,7 @@ export class EventHubScene extends Phaser.Scene {
   preload() {
     if (!this.textures.exists('bg')) this.load.image('bg', TEX.bg);
     if (!this.textures.exists('hub_thumb_burger')) this.load.image('hub_thumb_burger', burgerTexture('hub_thumb_burger'));
-    loadFestivalArt(this, ['hub_thumb_pour', 'hub_thumb_rhythm', 'hub_thumb_slice', 'hub_thumb_catch', 'hub_thumb_serve']);
+    loadFestivalArt(this, ['hub_thumb_pour', 'hub_thumb_rhythm', 'hub_thumb_slice', 'hub_thumb_catch', 'hub_thumb_serve', 'hub_thumb_latte']);
     if (!this.textures.exists('medal_gold')) this.load.image('medal_gold', TEX.medal_gold);
     if (!this.textures.exists('icon_back')) this.load.svg('icon_back', TEX.icon_back, { width: 56, height: 56 });
     loadCollectionArt(this, ['meta_card_frame']);
