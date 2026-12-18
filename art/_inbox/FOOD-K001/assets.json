@@ -1,0 +1,92 @@
+{
+  "items": {
+    "hub_thumb_roll": {
+      "file": "assets/hub_thumb_roll.png",
+      "framePx": [
+        336,
+        336
+      ],
+      "pivotPx": [
+        168.0,
+        168.0
+      ]
+    },
+    "roll_fx_burst": {
+      "file": "assets/roll_fx_burst.png",
+      "framePx": [
+        192,
+        192
+      ],
+      "pivotPx": [
+        96.0,
+        96.0
+      ]
+    },
+    "roll_fx_good": {
+      "file": "assets/roll_fx_good.png",
+      "framePx": [
+        192,
+        192
+      ],
+      "pivotPx": [
+        96.0,
+        96.0
+      ]
+    },
+    "roll_fx_perfect": {
+      "file": "assets/roll_fx_perfect.png",
+      "framePx": [
+        192,
+        192
+      ],
+      "pivotPx": [
+        96.0,
+        96.0
+      ]
+    },
+    "roll_guide": {
+      "file": "assets/roll_guide.png",
+      "framePx": [
+        480,
+        480
+      ],
+      "pivotPx": [
+        240.0,
+        240.0
+      ]
+    },
+    "roll_mat": {
+      "file": "assets/roll_mat.png",
+      "framePx": [
+        750,
+        728
+      ],
+      "pivotPx": [
+        375.0,
+        364.0
+      ]
+    },
+    "roll_roll": {
+      "file": "assets/roll_roll.png",
+      "framePx": [
+        464,
+        464
+      ],
+      "pivotPx": [
+        232.0,
+        232.0
+      ]
+    },
+    "roll_roll_early": {
+      "file": "assets/roll_roll_early.png",
+      "framePx": [
+        464,
+        464
+      ],
+      "pivotPx": [
+        232.0,
+        232.0
+      ]
+    }
+  }
+}

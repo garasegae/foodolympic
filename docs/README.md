@@ -45,7 +45,7 @@
 | 디자인 발주(주문 조립) | [design/asset-brief-g001-serve.md](design/asset-brief-g001-serve.md) — FOOD-G001: 재료·주문표(8칸)·완료 체크·FX·썸네일·SFX |
 | 디자인 발주(수집·육성 라커룸·상세·코스튬) | [design/asset-brief-i001-collection.md](design/asset-brief-i001-collection.md) — FOOD-I001: 라커룸/상세 메타 UI·완성도 게이지·레벨/칭호·코인/자물쇠 아이콘·코스튬 1차 · [적용 결과](design/food-i001-collection-response.md) |
 | 디자인 발주(라테아트) | [design/asset-brief-j001-latte.md](design/asset-brief-j001-latte.md) — FOOD-J001: 라테 표면 캔버스·가이드선·시작점·크림 트레일·등급 FX 3종·썸네일·SFX 5큐(패턴 6종 좌표 고정) · [적용 결과](design/food-j001-latte-response.md) |
-| 디자인 발주(종목 8·9·10 묶음) | [design/asset-brief-klm-roll-grill-noodle.md](design/asset-brief-klm-roll-grill-noodle.md) — FOOD-K001(김밥 말기)·L001(그릴 뒤집기)·M001(면 뽑기): 바탕·단계 스프라이트·가이드·FX·썸네일·SFX 각 5큐. 전부 렌더 전용, 종목별 독립 납품 가능 |
+| 디자인 발주(종목 8·9·10 묶음) | [design/asset-brief-klm-roll-grill-noodle.md](design/asset-brief-klm-roll-grill-noodle.md) — FOOD-K001(김밥 말기)·L001(그릴 뒤집기)·M001(면 뽑기): 바탕·단계 스프라이트·가이드·FX·썸네일·SFX 각 5큐. 전부 렌더 전용, 종목별 독립 납품 가능 · [적용 결과](design/food-klm-application.md) |
 | 디자인 시안(마스코트 배치) | [FOOD-H001 발주서](design/asset-brief-h001-mascot-placement.md) · [6종목 배치 시안과 좌표](design/food-h001-mascot-placement-response.md) |
 | 재료 받기·주문 조립 아트 통합·검수 | [design/food-f001-g001-response.md](design/food-f001-g001-response.md) |
 | FOOD-C001·D001 통합 결과·워홀 회신 | [design/food-c001-d001-response.md](design/food-c001-d001-response.md) |

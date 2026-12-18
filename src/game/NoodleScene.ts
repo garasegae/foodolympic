@@ -13,7 +13,8 @@ import { MENU_COLOR, NOODLE_FEEDBACK } from './palette';
 import { FONT, TEX, toInt } from './art';
 import { burgerFeedback } from './burgerArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
-import { loadFestivalArt, sliceFeedback } from './festivalEventArt';
+import { loadFestivalArt, noodleFeedback } from './festivalEventArt';
+import { showKitchenStamp } from './kitchenStamp';
 import { bindMenuPress } from './menuPress';
 import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawNoodle from '../content/noodle-stretch.json';
@@ -27,6 +28,9 @@ const D = { dough: 10, strand: 14, guide: 18, fx: 60, hud: 100, done: 200 };
 const COPY = menu.noodle;
 const Y0 = 432; // 반죽 아래 기준점
 const SPAN = 600; // 길이 1.0 = 600px
+const STRAND_LANES = [145, 207, 268, 452, 513, 575] as const;
+const NOODLE_ART = ['noodle_dough', 'noodle_strand', 'noodle_handle', 'noodle_fx_perfect',
+  'noodle_fx_good', 'noodle_fx_break', 'noodle_bundle', 'hub_thumb_noodle'];
 
 type Phase = 'playing' | 'grading' | 'done';
 
@@ -49,7 +53,16 @@ export class NoodleScene extends Phaser.Scene {
   private pulling = false;
   private committing = false;
 
-  private readonly fb = sliceFeedback;
+  private readonly fb = noodleFeedback;
+  private dough!: Phaser.GameObjects.Image;
+  private liveStrand!: Phaser.GameObjects.Image;
+  private brokenPiece!: Phaser.GameObjects.Image;
+  private handle!: Phaser.GameObjects.Image;
+  private priorStrands: Phaser.GameObjects.Image[] = [];
+  private targetLabel!: Phaser.GameObjects.Text;
+  private limitLabel!: Phaser.GameObjects.Text;
+  private nextPullCue = 0;
+  private nearLimit = false;
   private roundText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
   private strandText!: Phaser.GameObjects.Text;
@@ -74,18 +87,26 @@ export class NoodleScene extends Phaser.Scene {
     this.pulling = false;
     this.committing = false;
     this.gradeLabel = undefined;
+    this.priorStrands = [];
   }
 
   preload() {
     const shared = ['bg_clean', 'medal_gold', 'medal_silver', 'medal_bronze'];
     for (const key of shared) if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     preloadEventHeader(this, this.athleteId);
-    loadFestivalArt(this, ['hub_thumb_slice']); // 임시 썸네일(정식 FOOD-M001 전)
+    loadFestivalArt(this, NOODLE_ART);
   }
 
   create() {
     mountFestivalBackdrop(this, 'bg_clean');
-    this.gfx = this.add.graphics().setDepth(D.strand);
+    const x = this.content.world.width / 2;
+    this.gfx = this.add.graphics().setDepth(D.guide);
+    this.liveStrand = this.add.image(x, Y0, 'noodle_strand').setOrigin(0.5, 0).setDepth(D.strand);
+    this.brokenPiece = this.add.image(x, Y0, 'noodle_strand').setOrigin(0.5, 0).setDepth(D.strand);
+    this.dough = this.add.image(x, Y0 - 46, 'noodle_dough').setDisplaySize(240, 142).setDepth(D.strand + 1);
+    this.handle = this.add.image(x, Y0, 'noodle_handle').setDisplaySize(60, 49).setDepth(D.guide + 1);
+    this.targetLabel = this.label(590, Y0, COPY.target, 23, D.guide + 1, MENU_COLOR.primaryEdge);
+    this.limitLabel = this.label(590, Y0, COPY.limit, 23, D.guide + 1, NOODLE_FEEDBACK.broke);
     this.buildHud();
     this.bindInput();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.body.classList.remove('game-overlay'));
@@ -113,8 +134,11 @@ export class NoodleScene extends Phaser.Scene {
     this.scoreText = this.label(661, 198, '', 39, D.hud + 1).setOrigin(1, 0.5);
     const promptPanel = this.panel(x, 285, 620, 52, D.hud);
     const prompt = this.label(x, 285, COPY.pull, 24, D.hud + 1, MENU_COLOR.primaryEdge);
-    this.strandText = this.label(x, 352, '', 30, D.hud + 1, MENU_COLOR.secondary);
-    this.hud = this.add.container(0, 0, [titlePanel, title, ...controls, infoPanel, this.roundText, this.scoreText, promptPanel, prompt, this.strandText]).setDepth(D.hud);
+    const strandPlate = this.add.graphics().fillStyle(toInt(MENU_COLOR.courtTint))
+      .fillRoundedRect(x - 69, 173, 138, 50, 18);
+    this.strandText = this.label(x, 198, '', 29, D.hud + 1, MENU_COLOR.primaryEdge);
+    this.hud = this.add.container(0, 0, [titlePanel, title, ...controls, infoPanel, this.roundText, this.scoreText,
+      strandPlate, this.strandText, promptPanel, prompt]).setDepth(D.hud);
   }
 
   private refreshHud() {
@@ -129,6 +153,11 @@ export class NoodleScene extends Phaser.Scene {
     this.phase = 'playing';
     this.strandIndex = 0;
     this.pulls = [];
+    this.priorStrands.forEach((s) => s.destroy());
+    this.priorStrands = Array.from({ length: this.round.strands }, (_, i) =>
+      this.add.image(STRAND_LANES[i], Y0, 'noodle_strand').setDepth(D.strand)
+        .setOrigin(0.5, 0).setVisible(false));
+    this.drawGuides();
     this.beginStrand();
   }
 
@@ -136,40 +165,37 @@ export class NoodleScene extends Phaser.Scene {
     this.pull = 0;
     this.pulling = false;
     this.committing = false;
+    this.nextPullCue = 0;
+    this.nearLimit = false;
     this.refreshHud();
     this.draw();
   }
 
-  // 임시 도형: 반죽(상단 타원) + 가닥(아래로 늘어나는 띠) + 목표선/한계선.
-  private draw() {
-    const x = this.content.world.width / 2;
+  private drawGuides() {
     const g = this.gfx.clear();
-    // 목표선(초록)·한계선(빨강)
     const targetY = Y0 + this.round.target * SPAN;
     const limitY = Y0 + this.round.breakpoint * SPAN;
-    g.lineStyle(5, toInt(NOODLE_FEEDBACK.target), 0.95);
-    g.beginPath(); g.moveTo(90, targetY); g.lineTo(630, targetY); g.strokePath();
-    g.lineStyle(5, toInt(NOODLE_FEEDBACK.limit), 0.9);
-    g.beginPath(); g.moveTo(120, limitY); g.lineTo(600, limitY); g.strokePath();
-    // 이미 완성한 가닥들(왼쪽에 작게 쌓기)
-    this.pulls.forEach((p, i) => {
-      const broke = p > this.round.breakpoint;
-      const sx = 150 + i * 60;
-      g.lineStyle(14, toInt(broke ? NOODLE_FEEDBACK.limit : NOODLE_FEEDBACK.strand), broke ? 0.5 : 1);
-      g.beginPath(); g.moveTo(sx, Y0); g.lineTo(sx, Y0 + Math.min(p, this.round.breakpoint) * SPAN); g.strokePath();
-    });
-    // 현재 가닥
-    const endY = Y0 + this.pull * SPAN;
-    const over = this.pull > this.round.breakpoint;
-    g.lineStyle(26, toInt(over ? NOODLE_FEEDBACK.limit : NOODLE_FEEDBACK.strand), 1);
-    g.beginPath(); g.moveTo(x, Y0); g.lineTo(x, endY); g.strokePath();
-    // 반죽 덩이
-    g.fillStyle(toInt(NOODLE_FEEDBACK.dough), 1).fillEllipse(x, Y0 - 20, 220, 120);
-    g.lineStyle(5, toInt(NOODLE_FEEDBACK.doughEdge), 1).strokeEllipse(x, Y0 - 20, 220, 120);
-    // 잡는 손잡이(현재 가닥 끝)
-    if (!this.committing) g.fillStyle(toInt(over ? NOODLE_FEEDBACK.limit : NOODLE_FEEDBACK.doughEdge), 1).fillCircle(x, Math.max(Y0, endY), 22);
-    // 라벨
-    this.label(0, 0, '', 1, 0).destroy();
+    g.lineStyle(7, toInt(MENU_COLOR.white), 0.9).lineBetween(92, targetY, 542, targetY);
+    g.lineStyle(3, toInt(NOODLE_FEEDBACK.target)).lineBetween(92, targetY, 542, targetY);
+    for (let x = 92; x < 539; x += 26) {
+      const end = Math.min(x + 14, 542);
+      g.lineStyle(7, toInt(MENU_COLOR.white), 0.92).lineBetween(x, limitY, end, limitY);
+      g.lineStyle(3, toInt(NOODLE_FEEDBACK.limit)).lineBetween(x, limitY, end, limitY);
+    }
+    g.fillStyle(toInt(MENU_COLOR.paper)).fillRoundedRect(547, targetY - 18, 86, 36, 15)
+      .fillRoundedRect(547, limitY - 18, 86, 36, 15);
+    this.targetLabel.setY(targetY);
+    this.limitLabel.setY(limitY);
+  }
+
+  private draw() {
+    const length = Math.min(this.pull, this.round.breakpoint) * SPAN;
+    const broke = this.pull > this.round.breakpoint;
+    const width = Phaser.Math.Linear(25, 10, length / (this.round.breakpoint * SPAN));
+    this.liveStrand.setDisplaySize(width, Math.max(1, length * (broke ? 0.57 : 1))).setVisible(length > 0);
+    this.brokenPiece.setY(Y0 + length * 0.64).setDisplaySize(width * 0.86, Math.max(1, length * 0.36))
+      .setAlpha(0.8).setVisible(broke);
+    this.handle.setY(Y0 + length).setDisplaySize(28 + width * 1.1, 30 + width * 0.65).setVisible(!this.committing);
   }
 
   private bindInput() {
@@ -184,7 +210,15 @@ export class NoodleScene extends Phaser.Scene {
       if (!this.pulling || this.committing || this.phase !== 'playing') return;
       this.pull = Math.max(0, (p.y - Y0) / SPAN);
       this.draw();
-      if (this.pull > this.round.breakpoint) this.commit(); // 당기는 중 한계 초과 → 즉시 끊김
+      if (this.pull > this.round.breakpoint) {
+        this.commit();
+      } else if (!this.nearLimit && this.pull >= this.round.breakpoint * 0.92) {
+        this.nearLimit = true;
+        this.fb.fire('noodle_stretch');
+      } else if (this.time.now >= this.nextPullCue) {
+        this.fb.fire('noodle_pull');
+        this.nextPullCue = this.time.now + 240;
+      }
     });
     this.input.on('pointerup', () => {
       if (!this.pulling || this.committing || this.phase !== 'playing') return;
@@ -200,14 +234,25 @@ export class NoodleScene extends Phaser.Scene {
     this.pulls.push(pull);
     const broke = pull > this.round.breakpoint;
     const cx = this.content.world.width / 2;
-    const cy = Y0 + Math.min(pull, this.round.breakpoint) * SPAN + 48;
+    const length = Math.min(pull, this.round.breakpoint) * SPAN;
+    const filed = this.priorStrands[this.strandIndex];
+    filed.setVisible(length > 0).setDisplaySize(12, Math.max(1, length * (broke ? 0.57 : 1)))
+      .setAlpha(broke ? 0.62 : 1);
+    const cy = Math.min(Math.max(Y0 + length + 52, 486), 1110);
     if (broke) {
-      this.flashGrade(COPY.broke, NOODLE_FEEDBACK.broke, cx, 392);
-      this.fb.fire('slice_botch');
+      this.flashGrade(COPY.broke, NOODLE_FEEDBACK.broke, cx + 34, cy);
+      showKitchenStamp(this, 'noodle_fx_break', cx - 118, cy, 72, D.fx, this.reduceMotion, 290);
+      this.fb.fire('noodle_break');
     } else {
-      const near = Math.abs(pull - this.round.target) <= this.round.tolBand * 0.5;
-      this.flashGrade(near ? COPY.perfect : COPY.short, near ? NOODLE_FEEDBACK.perfect : NOODLE_FEEDBACK.short, cx, Math.min(cy, 980));
-      this.fb.fire(near ? 'slice_clean' : 'slice_ok');
+      const deviation = Math.abs(pull - this.round.target);
+      const near = deviation <= this.round.tolBand * 0.5;
+      const close = deviation <= this.round.tolBand;
+      const text = near ? COPY.perfect : close ? COPY.good : pull > this.round.target ? COPY.long : COPY.short;
+      const color = near ? NOODLE_FEEDBACK.perfect : close ? NOODLE_FEEDBACK.good : NOODLE_FEEDBACK.short;
+      this.flashGrade(text, color, close ? cx + 34 : cx, cy);
+      if (close) showKitchenStamp(this, near ? 'noodle_fx_perfect' : 'noodle_fx_good', cx - 117, cy,
+        70, D.fx, this.reduceMotion, 290);
+      this.fb.fire(near ? 'noodle_perfect' : 'noodle_stretch');
     }
     this.draw();
     const delay = this.reduceMotion ? 300 : 520;
@@ -223,6 +268,11 @@ export class NoodleScene extends Phaser.Scene {
     const res = resolveNoodle(this.content, this.round, this.pulls, NEUTRAL_NOODLE_MODS);
     this.totalScore += res.score;
     this.refreshHud();
+    this.fb.fire('noodle_round_clear');
+    if (res.perfect) {
+      showKitchenStamp(this, 'noodle_bundle', this.content.world.width / 2, 455, 112,
+        D.fx, this.reduceMotion, this.reduceMotion ? 245 : 440);
+    }
     const delay = this.reduceMotion ? 260 : 460;
     this.time.delayedCall(delay, () => {
       const next = this.roundIndex + 1;
@@ -235,6 +285,8 @@ export class NoodleScene extends Phaser.Scene {
     this.phase = 'done';
     this.hud.setVisible(false);
     this.gfx.clear();
+    for (const sprite of [this.dough, this.liveStrand, this.brokenPiece, this.handle,
+      this.targetLabel, this.limitLabel, ...this.priorStrands]) sprite.setVisible(false);
     const newBest = this.totalScore > this.best;
     if (newBest) {
       this.best = this.totalScore;
@@ -254,7 +306,7 @@ export class NoodleScene extends Phaser.Scene {
     this.label(x, 242, copy.title, 58, depth);
     this.label(x, 303, COPY.title, 32, depth, MENU_COLOR.secondary);
     this.add.circle(x, 418, 87, toInt(MENU_COLOR.courtTint)).setDepth(depth);
-    if (medal === 'none') this.label(x, 418, COPY.title, 30, depth + 1, MENU_COLOR.primaryEdge);
+    if (medal === 'none') this.add.image(x, 418, 'hub_thumb_noodle').setDisplaySize(144, 144).setDepth(depth + 1);
     else this.add.image(x, 418, `medal_${medal}`).setDisplaySize(157, 157).setDepth(depth + 1);
     this.label(x, 529, COPY.medal[medal], 38, depth, MENU_COLOR.primaryEdge);
     this.label(x, 590, copy.score, 32, depth, MENU_COLOR.secondary);

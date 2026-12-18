@@ -1,0 +1,19 @@
+{
+  "imageGeneration": {
+    "tool": "OpenAI ImageGen",
+    "assets": [
+      "grill_plate",
+      "grill_item_raw",
+      "grill_item_cooking",
+      "grill_item_done",
+      "grill_item_burned",
+      "hub_thumb_grill"
+    ]
+  },
+  "originalRasterAssets": [
+    "grill_fx_burn",
+    "grill_fx_flip",
+    "grill_fx_perfect"
+  ],
+  "audio": "Original offline synthesis, mono 44.1 kHz, without third-party samples."
+}

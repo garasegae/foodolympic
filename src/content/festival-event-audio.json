@@ -59,5 +59,151 @@
       "latte_round_clear": {"freq": 523, "freqTo": 1047, "dur": 0.34, "gain": 0.082, "sampleGain": 0.51}
     },
     "haptics": {"latte_good": 11, "latte_perfect": [12, 24, 16], "latte_miss": 17, "latte_round_clear": [12, 28, 20]}
+  },
+  "roll": {
+    "cues": {
+      "roll_spin": {
+        "freq": 310,
+        "freqTo": 233,
+        "dur": 0.23,
+        "gain": 0.03,
+        "sampleGain": 0.43
+      },
+      "roll_wind": {
+        "freq": 342,
+        "freqTo": 486,
+        "dur": 0.12,
+        "gain": 0.072,
+        "sampleGain": 0.55
+      },
+      "roll_perfect": {
+        "freq": 698,
+        "freqTo": 1397,
+        "dur": 0.42,
+        "gain": 0.072,
+        "sampleGain": 0.55
+      },
+      "roll_burst": {
+        "freq": 224,
+        "freqTo": 130,
+        "dur": 0.19,
+        "gain": 0.072,
+        "sampleGain": 0.55
+      },
+      "roll_round_clear": {
+        "freq": 466,
+        "freqTo": 932,
+        "dur": 0.54,
+        "gain": 0.072,
+        "sampleGain": 0.55
+      }
+    },
+    "haptics": {
+      "roll_wind": 11,
+      "roll_perfect": [
+        12,
+        22,
+        15
+      ],
+      "roll_burst": 11,
+      "roll_round_clear": 11
+    }
+  },
+  "grill": {
+    "cues": {
+      "grill_flip": {
+        "freq": 420,
+        "freqTo": 260,
+        "dur": 0.14,
+        "gain": 0.072,
+        "sampleGain": 0.55
+      },
+      "grill_sizzle": {
+        "freq": 320,
+        "freqTo": 190,
+        "dur": 0.44,
+        "gain": 0.03,
+        "sampleGain": 0.43
+      },
+      "grill_perfect": {
+        "freq": 784,
+        "freqTo": 1568,
+        "dur": 0.42,
+        "gain": 0.072,
+        "sampleGain": 0.55
+      },
+      "grill_burn": {
+        "freq": 196,
+        "freqTo": 104,
+        "dur": 0.24,
+        "gain": 0.072,
+        "sampleGain": 0.55
+      },
+      "grill_round_clear": {
+        "freq": 523,
+        "freqTo": 1047,
+        "dur": 0.53,
+        "gain": 0.072,
+        "sampleGain": 0.55
+      }
+    },
+    "haptics": {
+      "grill_flip": 11,
+      "grill_perfect": [
+        12,
+        22,
+        15
+      ],
+      "grill_burn": 11,
+      "grill_round_clear": 11
+    }
+  },
+  "noodle": {
+    "cues": {
+      "noodle_pull": {
+        "freq": 310,
+        "freqTo": 220,
+        "dur": 0.18,
+        "gain": 0.03,
+        "sampleGain": 0.43
+      },
+      "noodle_stretch": {
+        "freq": 588,
+        "freqTo": 820,
+        "dur": 0.12,
+        "gain": 0.03,
+        "sampleGain": 0.43
+      },
+      "noodle_perfect": {
+        "freq": 659,
+        "freqTo": 1319,
+        "dur": 0.42,
+        "gain": 0.072,
+        "sampleGain": 0.55
+      },
+      "noodle_break": {
+        "freq": 159,
+        "freqTo": 80,
+        "dur": 0.13,
+        "gain": 0.072,
+        "sampleGain": 0.55
+      },
+      "noodle_round_clear": {
+        "freq": 440,
+        "freqTo": 1109,
+        "dur": 0.56,
+        "gain": 0.072,
+        "sampleGain": 0.55
+      }
+    },
+    "haptics": {
+      "noodle_perfect": [
+        12,
+        22,
+        15
+      ],
+      "noodle_break": 11,
+      "noodle_round_clear": 11
+    }
   }
 }

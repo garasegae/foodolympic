@@ -267,6 +267,7 @@
     "perfect": "완벽하게 말렸어요!",
     "good": "잘 말렸어요",
     "partial": "덜 감겼어요",
+    "burst": "옆구리가 터졌어요",
     "medal": {
       "gold": "금메달",
       "silver": "은메달",
@@ -303,6 +304,8 @@
     "best": "최고 기록",
     "pull": "목표선까지 당겨요 · 한계선 넘으면 끊겨요",
     "strand": "가닥",
+    "target": "목표",
+    "limit": "한계",
     "retry": "다시 뽑기",
     "newBest": "새 최고 기록",
     "untilMedal": "{medal}까지",
@@ -310,6 +313,7 @@
     "perfect": "완벽해요!",
     "good": "좋아요",
     "short": "모자라요",
+    "long": "너무 길어요",
     "broke": "끊어졌어요",
     "medal": {
       "gold": "금메달",
