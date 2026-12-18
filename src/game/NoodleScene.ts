@@ -134,8 +134,11 @@ export class NoodleScene extends Phaser.Scene {
     this.scoreText = this.label(661, 198, '', 39, D.hud + 1).setOrigin(1, 0.5);
     const promptPanel = this.panel(x, 285, 620, 52, D.hud);
     const prompt = this.label(x, 285, COPY.pull, 24, D.hud + 1, MENU_COLOR.primaryEdge);
-    this.strandText = this.label(x, 352, '', 30, D.hud + 1, MENU_COLOR.secondary);
-    this.hud = this.add.container(0, 0, [titlePanel, title, ...controls, infoPanel, this.roundText, this.scoreText, promptPanel, prompt, this.strandText]).setDepth(D.hud);
+    const strandPlate = this.add.graphics().fillStyle(toInt(MENU_COLOR.courtTint))
+      .fillRoundedRect(x - 69, 173, 138, 50, 18);
+    this.strandText = this.label(x, 198, '', 29, D.hud + 1, MENU_COLOR.primaryEdge);
+    this.hud = this.add.container(0, 0, [titlePanel, title, ...controls, infoPanel, this.roundText, this.scoreText,
+      strandPlate, this.strandText, promptPanel, prompt]).setDepth(D.hud);
   }
 
   private refreshHud() {
