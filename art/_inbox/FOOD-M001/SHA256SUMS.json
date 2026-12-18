@@ -1,0 +1,22 @@
+{
+  "assets/hub_thumb_noodle.png": "e360505babba9a9c769d4c4c93fbf2862502e1b83db4c2caa76eab6df23a4b4f",
+  "assets/noodle_bundle.png": "c97adc98695842c44b21c1415719eaf3600dc7c287903c62c68faf09f045d05c",
+  "assets/noodle_dough.png": "cf061040a48d90f03cb673d60610ea01ddcd8802a67d0f6cda882266707c36c6",
+  "assets/noodle_fx_break.png": "70e890489875b91619075749309463d5857b5118a9fe53c216c445ff6ea0f1aa",
+  "assets/noodle_fx_good.png": "29fe5aa8b55d07e02c017560b7c06499056fd0a77152c33538c844c220a376aa",
+  "assets/noodle_fx_perfect.png": "f098d7ae434d2e9bd74bd0fab14f3472adf9de26f881e21e7d937e6595e1537b",
+  "assets/noodle_handle.png": "8f0c4afcd2043c2c34bd525f0dea721df01784a11d9ea40de41c950fcebd5670",
+  "assets/noodle_strand.png": "f4db053aef43ea196d75ec860e41edd59f9e42243851b9ce07ece42b70bf9004",
+  "assets.json": "2a9b729db47b8b856b2a83401ebc87d6745f0526bbc24a3428d3c825e7d739e9",
+  "provenance.json": "04376f5ec33bd3af571c78bbad904cf274f08b3b249ae3e132b5dfdce79e86a0",
+  "sfx/noodle_break.mp3": "b81166433f3cf8c4b4048b64b2fdc0a5f9086452f29cd3f63b491d4f317100f9",
+  "sfx/noodle_break.ogg": "596e519fd594022cdd2537f09ed7603f3f69e94fb1f57b4e102e61a9db7a1435",
+  "sfx/noodle_perfect.mp3": "39bbe924d672a3a198ce038cb85ee9fa557de1446b85cfa59ecdabb03c0de184",
+  "sfx/noodle_perfect.ogg": "e3f6f019856b1f62f6dee8b10eff92ee670cedc2de30c5f404aa22e4f2991fd4",
+  "sfx/noodle_pull.mp3": "52747054f0e2a80bcd4267d6f4943ccc205d7d22b578b2b5418ed6b10ae67bf5",
+  "sfx/noodle_pull.ogg": "abf7ff4dea94411ecb87b506a2549b4b4cc4c03c42b08d461d84879e3637f945",
+  "sfx/noodle_round_clear.mp3": "91305bc57fc8c16b583fee4e39f72cdabc6b890b9976b712432669d5e0785c1b",
+  "sfx/noodle_round_clear.ogg": "30f9588f2aa6901e9b022f9f30727acde4165321a94f56a1807ce746bc6d7991",
+  "sfx/noodle_stretch.mp3": "59de62997583b9758282ab06a492f98c54af0586440338a6fbca9a8b0a732af5",
+  "sfx/noodle_stretch.ogg": "5aa78ff4a4d7fbe3b217f0ae7efbc967e4229d36b42748a413aa7a7f21e22522"
+}

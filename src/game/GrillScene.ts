@@ -9,12 +9,14 @@ import {
   type GrillContent,
   type GrillRound,
   type GrillTap,
+  type SlotOutcome,
 } from '../engine/grill';
 import { MENU_COLOR, GRILL_FEEDBACK } from './palette';
 import { FONT, TEX, toInt } from './art';
 import { burgerFeedback } from './burgerArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
-import { loadFestivalArt, sliceFeedback } from './festivalEventArt';
+import { loadFestivalArt, grillFeedback } from './festivalEventArt';
+import { showKitchenStamp } from './kitchenStamp';
 import { bindMenuPress } from './menuPress';
 import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawGrill from '../content/grill-flip.json';
@@ -27,6 +29,8 @@ const ONBOARD_KEY = 'foodolympic.grill.onboarded.v1';
 const D = { grill: 10, slot: 20, gauge: 24, fx: 60, hud: 100, done: 200 };
 const COPY = menu.grill;
 const AREA = { x: 60, y: 372, w: 600, h: 788 };
+const ITEM = { raw: 'grill_item_raw', cooking: 'grill_item_cooking', done: 'grill_item_done', burned: 'grill_item_burned' } as const;
+const GRILL_ART = ['grill_plate', ...Object.values(ITEM), 'grill_fx_flip', 'grill_fx_perfect', 'grill_fx_burn', 'hub_thumb_grill'];
 
 type Phase = 'playing' | 'grading' | 'done';
 
@@ -40,6 +44,9 @@ interface SlotView {
   flips: number;
   t1: number;
   done: boolean;
+  burned: boolean;
+  outcome?: SlotOutcome;
+  food: Phaser.GameObjects.Image;
   g: Phaser.GameObjects.Graphics;
   zone: Phaser.GameObjects.Zone;
 }
@@ -61,7 +68,10 @@ export class GrillScene extends Phaser.Scene {
   private taps: GrillTap[] = [];
   private slots: SlotView[] = [];
 
-  private readonly fb = sliceFeedback;
+  private readonly fb = grillFeedback;
+  private plateArt!: Phaser.GameObjects.Image;
+  private nextSizzle = 0;
+  private waitingForStart = false;
   private roundText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
   private hud!: Phaser.GameObjects.Container;
@@ -80,6 +90,7 @@ export class GrillScene extends Phaser.Scene {
     this.fb.refreshPreferences();
     this.totalScore = 0;
     this.tick = 0;
+    this.waitingForStart = false;
     this.taps = [];
     this.slots = [];
     this.gradeLabel = undefined;
@@ -89,14 +100,13 @@ export class GrillScene extends Phaser.Scene {
     const shared = ['bg_clean', 'medal_gold', 'medal_silver', 'medal_bronze'];
     for (const key of shared) if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     preloadEventHeader(this, this.athleteId);
-    loadFestivalArt(this, ['hub_thumb_slice']); // 임시 썸네일(정식 FOOD-L001 전)
+    loadFestivalArt(this, GRILL_ART);
   }
 
   create() {
     mountFestivalBackdrop(this, 'bg_clean');
-    this.add.graphics().setDepth(D.grill)
-      .fillStyle(toInt(GRILL_FEEDBACK.grill), 1).fillRoundedRect(AREA.x - 12, AREA.y - 12, AREA.w + 24, AREA.h + 24, 30)
-      .lineStyle(5, toInt(GRILL_FEEDBACK.grillEdge), 1).strokeRoundedRect(AREA.x - 12, AREA.y - 12, AREA.w + 24, AREA.h + 24, 30);
+    this.plateArt = this.add.image(AREA.x + AREA.w / 2, AREA.y + AREA.h / 2, 'grill_plate')
+      .setDisplaySize(AREA.w + 40, AREA.h + 38).setDepth(D.grill);
     this.timerBar = this.add.graphics().setDepth(D.hud);
     this.buildHud();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.body.classList.remove('game-overlay'));
@@ -137,8 +147,9 @@ export class GrillScene extends Phaser.Scene {
     this.round = makeGrillRound(this.content, this.seed, index);
     this.phase = 'playing';
     this.tick = 0;
+    this.nextSizzle = 0;
     this.taps = [];
-    this.slots.forEach((s) => { s.g.destroy(); s.zone.destroy(); });
+    this.slots.forEach((s) => { s.g.destroy(); s.food.destroy(); s.zone.destroy(); });
     this.slots = [];
     this.layoutSlots();
     this.refreshHud();
@@ -160,11 +171,13 @@ export class GrillScene extends Phaser.Scene {
       const cx = offsetX + cellW * (c + 0.5);
       const cy = AREA.y + cellH * (r + 0.5);
       const def = this.round.slots[i];
-      const g = this.add.graphics().setDepth(D.slot);
+      const g = this.add.graphics().setDepth(D.gauge);
+      const food = this.add.image(cx, cy - size * 0.075, ITEM.raw).setDisplaySize(size * 0.82, size * 0.82).setDepth(D.slot);
       const zone = this.add.zone(cx, cy, size, size).setDepth(D.slot + 1).setInteractive({ useHandCursor: true });
-      const view: SlotView = { i, cx, cy, size, start: def.start, rate: def.rate, flips: 0, t1: 0, done: false, g, zone };
+      const view: SlotView = { i, cx, cy, size, start: def.start, rate: def.rate, flips: 0, t1: 0, done: false, burned: false, food, g, zone };
       bindMenuPress(zone, () => this.tapSlot(view));
       this.slots.push(view);
+      this.paintSlot(view);
     }
   }
 
@@ -174,11 +187,22 @@ export class GrillScene extends Phaser.Scene {
     this.taps.push({ slot: s.i, tick: this.tick });
     s.flips += 1;
     if (s.flips === 1) s.t1 = this.tick;
-    if (s.flips >= 2) s.done = true;
-    this.fb.fire('slice_swipe');
+    this.fb.fire('grill_flip');
+    if (s.flips >= 2) {
+      s.done = true;
+      s.outcome = resolveGrill(this.content, this.round, this.taps).slots[s.i].outcome;
+    }
+    const key = s.outcome === 'perfect' ? 'grill_fx_perfect'
+      : s.outcome === 'burned' ? 'grill_fx_burn' : 'grill_fx_flip';
+    showKitchenStamp(this, key, s.cx + s.size * 0.28, s.cy - s.size * 0.30, s.size * 0.37,
+      D.fx, this.reduceMotion, 280);
+    if (s.outcome === 'perfect') this.fb.fire('grill_perfect');
     if (!this.reduceMotion) {
-      this.tweens.add({ targets: s.g, scaleX: 1.12, scaleY: 1.12, yoyo: true, duration: 90,
-        onStart: () => { s.g.setPosition(s.cx, s.cy); }, onComplete: () => s.g.setPosition(0, 0) });
+      const width = s.size * 0.82 / s.food.width;
+      this.tweens.killTweensOf(s.food);
+      s.food.setScale(width);
+      this.tweens.add({ targets: s.food, scaleX: width * 0.6, duration: 90, yoyo: true,
+        onComplete: () => s.food.setScale(width) });
     }
     if (this.slots.every((v) => v.done)) this.time.delayedCall(220, () => this.endRound());
   }
@@ -189,40 +213,63 @@ export class GrillScene extends Phaser.Scene {
     return Math.max(0, (this.tick - s.t1) * s.rate);
   }
 
-  private slotColor(d: number): number {
-    const w = this.round;
-    if (d > w.burnAt) return toInt(GRILL_FEEDBACK.burned);
-    if (d >= w.perfectLo && d <= w.perfectHi) return toInt(GRILL_FEEDBACK.done);
-    if (d >= this.content.windows.okLo) return toInt(GRILL_FEEDBACK.cooking);
-    return toInt(GRILL_FEEDBACK.raw);
+  private itemTexture(s: SlotView, doneness: number) {
+    if (s.outcome === 'burned' || (!s.done && doneness > this.round.burnAt)) return ITEM.burned;
+    if (s.outcome === 'undercooked') return ITEM.raw;
+    if (s.done || doneness >= this.round.perfectLo) return ITEM.done;
+    return doneness >= this.round.okLo * 0.55 ? ITEM.cooking : ITEM.raw;
+  }
+
+  private paintSlot(s: SlotView) {
+    const d = this.doneness(s);
+    const key = this.itemTexture(s, d);
+    if (s.food.texture.key !== key) {
+      const { scaleX, scaleY } = s.food;
+      s.food.setTexture(key).setScale(scaleX, scaleY);
+    }
+    s.food.setAlpha(this.tick < s.start && s.flips === 0 ? 0.62 : 1);
+    const g = s.g.clear();
+    const left = s.cx - s.size / 2;
+    const top = s.cy - s.size / 2;
+    const inPerfect = !s.done && d >= this.round.perfectLo && d <= this.round.perfectHi;
+    if (inPerfect) {
+      g.lineStyle(4, toInt(MENU_COLOR.white), 0.95).strokeRoundedRect(left, top, s.size, s.size, 26);
+    }
+    for (let k = 0; k < 2; k++) {
+      g.fillStyle(toInt(s.flips > k ? MENU_COLOR.white : MENU_COLOR.overlay), 0.95)
+        .fillCircle(left + 16 + k * 21, top + 16, 7);
+      g.lineStyle(1.5, toInt(MENU_COLOR.white), 0.8).strokeCircle(left + 16 + k * 21, top + 16, 7);
+    }
+    const gw = s.size - 30;
+    const gx = left + 15;
+    const gy = top + s.size - 25;
+    const frac = Math.min(1, d / this.round.burnAt);
+    const windowStart = gw * this.round.perfectLo / this.round.burnAt;
+    const windowWidth = gw * (this.round.perfectHi - this.round.perfectLo) / this.round.burnAt;
+    g.fillStyle(toInt(MENU_COLOR.overlay), 0.95).fillRoundedRect(gx, gy, gw, 12, 6);
+    if (frac > 0) g.fillStyle(toInt(key === ITEM.burned ? GRILL_FEEDBACK.burn : MENU_COLOR.brass))
+      .fillRoundedRect(gx, gy, gw * frac, 12, 5);
+    if (!s.done) g.lineStyle(2, toInt(MENU_COLOR.white), 0.95)
+      .strokeRoundedRect(gx + windowStart, gy - 3, windowWidth, 18, 4);
+    if (key === ITEM.burned && !s.burned) {
+      s.burned = true;
+      this.fb.fire('grill_burn');
+      showKitchenStamp(this, 'grill_fx_burn', s.cx + s.size * 0.24, s.cy - s.size * 0.26,
+        s.size * 0.37, D.fx, this.reduceMotion, 340);
+    } else if (key !== ITEM.burned) {
+      s.burned = false;
+    }
   }
 
   update(_t: number, delta: number) {
-    if (this.phase !== 'playing') return;
+    if (this.phase !== 'playing' || this.waitingForStart) return;
     this.tick += delta;
-    const half = 0;
-    for (const s of this.slots) {
-      const d = this.doneness(s);
-      const g = s.g.clear();
-      const left = s.cx - s.size / 2;
-      const top = s.cy - s.size / 2;
-      g.fillStyle(this.slotColor(d), 1).fillRoundedRect(left, top, s.size, s.size, 20);
-      g.lineStyle(4, toInt(MENU_COLOR.paperEdge), 1).strokeRoundedRect(left, top, s.size, s.size, 20);
-      // 뒤집음 표시(색맹 대비 — 점 개수로 면 표시)
-      for (let k = 0; k < s.flips && k < 2; k++) {
-        g.fillStyle(toInt(MENU_COLOR.white), 1).fillCircle(left + 18 + k * 20, top + 18, 7);
-      }
-      // 적정 창 하이라이트 링
-      const inPerfect = !s.done && d >= this.round.perfectLo && d <= this.round.perfectHi;
-      if (inPerfect) g.lineStyle(6, toInt(MENU_COLOR.primary), 1).strokeRoundedRect(left - 5, top - 5, s.size + 10, s.size + 10, 24);
-      // 익힘 게이지(색 외 보조 지표)
-      const gw = s.size - 24;
-      const gaugeFrac = Math.min(1, d / this.round.burnAt);
-      g.fillStyle(toInt(MENU_COLOR.overlay), 0.35).fillRoundedRect(left + 12, top + s.size - 20, gw, 10, 5);
-      g.fillStyle(toInt(d > this.round.burnAt ? GRILL_FEEDBACK.burn : MENU_COLOR.white), 0.95)
-        .fillRoundedRect(left + 12, top + s.size - 20, gw * gaugeFrac, 10, 5);
+    for (const s of this.slots) this.paintSlot(s);
+    if (this.tick >= this.nextSizzle &&
+      this.slots.some((s) => !s.done && !s.burned && this.doneness(s) > 0)) {
+      this.fb.fire('grill_sizzle');
+      this.nextSizzle = this.tick + 920;
     }
-    void half;
     // 라운드 타이머 바
     const tb = this.timerBar.clear();
     const frac = Math.min(1, this.tick / this.round.maxTick);
@@ -239,11 +286,11 @@ export class GrillScene extends Phaser.Scene {
     this.totalScore += res.score;
     const cx = this.content.world.width / 2;
     const cy = 348;
-    const txt = res.perfects > 0 ? COPY.perfectCount.replace('{n}', String(res.perfects)) : res.burned > 0 ? COPY.burn : COPY.cooked;
+    const txt = res.perfects > 0 ? COPY.perfectCount.replace('{n}', String(res.perfects)) : res.burned > 0 ? COPY.burn : res.cooked > 0 ? COPY.cooked : COPY.under;
     const color = res.perfects > 0 ? GRILL_FEEDBACK.perfect : res.burned > 0 ? GRILL_FEEDBACK.burn : GRILL_FEEDBACK.cooked;
     this.flashGrade(txt, color, cx, cy);
     this.floatScore(res.score, cx, cy + 54);
-    this.fb.fire(res.perfects > 0 ? 'slice_clean' : res.burned > 0 ? 'slice_botch' : 'slice_ok');
+    this.fb.fire('grill_round_clear');
     this.refreshHud();
     const delay = this.reduceMotion ? 520 : 900;
     this.time.delayedCall(delay, () => {
@@ -257,7 +304,8 @@ export class GrillScene extends Phaser.Scene {
     this.phase = 'done';
     this.hud.setVisible(false);
     this.timerBar.clear();
-    this.slots.forEach((s) => { s.g.destroy(); s.zone.destroy(); });
+    this.plateArt.setVisible(false);
+    this.slots.forEach((s) => { s.g.destroy(); s.food.destroy(); s.zone.destroy(); });
     this.slots = [];
     const newBest = this.totalScore > this.best;
     if (newBest) {
@@ -278,7 +326,7 @@ export class GrillScene extends Phaser.Scene {
     this.label(x, 242, copy.title, 58, depth);
     this.label(x, 303, COPY.title, 32, depth, MENU_COLOR.secondary);
     this.add.circle(x, 418, 87, toInt(MENU_COLOR.courtTint)).setDepth(depth);
-    if (medal === 'none') this.label(x, 418, COPY.title, 30, depth + 1, MENU_COLOR.primaryEdge);
+    if (medal === 'none') this.add.image(x, 418, 'hub_thumb_grill').setDisplaySize(144, 144).setDepth(depth + 1);
     else this.add.image(x, 418, `medal_${medal}`).setDisplaySize(157, 157).setDepth(depth + 1);
     this.label(x, 529, COPY.medal[medal], 38, depth, MENU_COLOR.primaryEdge);
     this.label(x, 590, copy.score, 32, depth, MENU_COLOR.secondary);
@@ -307,6 +355,7 @@ export class GrillScene extends Phaser.Scene {
     let done = false;
     try { done = localStorage.getItem(ONBOARD_KEY) === '1'; } catch { /* 무시 */ }
     if (done || this.tournament) return;
+    this.waitingForStart = true;
     const { width, height } = this.content.world;
     const x = width / 2;
     const depth = D.done + 40;
@@ -321,7 +370,7 @@ export class GrillScene extends Phaser.Scene {
       try { localStorage.setItem(ONBOARD_KEY, '1'); } catch { /* 무시 */ }
       document.body.classList.remove('game-overlay');
       zone.destroy(); panel.destroy(); t1.destroy(); t2.destroy(); start.destroy(); startLabel.destroy();
-      this.tick = 0; // 온보딩 읽는 동안 익지 않도록 리셋
+      this.waitingForStart = false;
     };
     zone.once('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => { e.stopPropagation(); dismiss(); });
   }

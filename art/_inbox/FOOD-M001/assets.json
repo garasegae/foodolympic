@@ -1,0 +1,92 @@
+{
+  "items": {
+    "hub_thumb_noodle": {
+      "file": "assets/hub_thumb_noodle.png",
+      "framePx": [
+        336,
+        336
+      ],
+      "pivotPx": [
+        168.0,
+        168.0
+      ]
+    },
+    "noodle_bundle": {
+      "file": "assets/noodle_bundle.png",
+      "framePx": [
+        286,
+        240
+      ],
+      "pivotPx": [
+        143.0,
+        120.0
+      ]
+    },
+    "noodle_dough": {
+      "file": "assets/noodle_dough.png",
+      "framePx": [
+        550,
+        325
+      ],
+      "pivotPx": [
+        275.0,
+        162.5
+      ]
+    },
+    "noodle_fx_break": {
+      "file": "assets/noodle_fx_break.png",
+      "framePx": [
+        192,
+        192
+      ],
+      "pivotPx": [
+        96.0,
+        96.0
+      ]
+    },
+    "noodle_fx_good": {
+      "file": "assets/noodle_fx_good.png",
+      "framePx": [
+        192,
+        192
+      ],
+      "pivotPx": [
+        96.0,
+        96.0
+      ]
+    },
+    "noodle_fx_perfect": {
+      "file": "assets/noodle_fx_perfect.png",
+      "framePx": [
+        192,
+        192
+      ],
+      "pivotPx": [
+        96.0,
+        96.0
+      ]
+    },
+    "noodle_handle": {
+      "file": "assets/noodle_handle.png",
+      "framePx": [
+        216,
+        180
+      ],
+      "pivotPx": [
+        108.0,
+        90.0
+      ]
+    },
+    "noodle_strand": {
+      "file": "assets/noodle_strand.png",
+      "framePx": [
+        80,
+        180
+      ],
+      "pivotPx": [
+        40.0,
+        90.0
+      ]
+    }
+  }
+}

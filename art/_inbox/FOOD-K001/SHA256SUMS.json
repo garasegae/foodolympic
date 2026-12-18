@@ -1,0 +1,22 @@
+{
+  "assets/hub_thumb_roll.png": "42fa4bccc2f3791be361fe193bb80224e6969c48c9e48f837784ad2aa9576bd7",
+  "assets/roll_fx_burst.png": "232859b8cfd2d577a2349839fa6f2244b4d0a11bd894d3e33dfaccda74146096",
+  "assets/roll_fx_good.png": "29fe5aa8b55d07e02c017560b7c06499056fd0a77152c33538c844c220a376aa",
+  "assets/roll_fx_perfect.png": "f098d7ae434d2e9bd74bd0fab14f3472adf9de26f881e21e7d937e6595e1537b",
+  "assets/roll_guide.png": "e055edac3f662c31bdef01963e983a41a2593607a611c1a5f092a48f2af2ca9b",
+  "assets/roll_mat.png": "a68feec7c85c1ac447d220fa31143c272b68ca0147b6c3e7ad84843e93c8551f",
+  "assets/roll_roll.png": "9e4b624d3c92d16d6eecfad4fc7394e97c65460bd422be330973b1c92cc34426",
+  "assets/roll_roll_early.png": "9d5fec14fe59ab5bb8a3b52c6863b671a0433d9b901a351dc6ad7307124061ea",
+  "assets.json": "a877145658903ce78eb67f3c43878c102d22ff7c86fff762f38527dada8552a6",
+  "provenance.json": "2161808c03173173e5a5b7b3e62a39833a547b35252c332e555e5280f6b8b4a6",
+  "sfx/roll_burst.mp3": "0c31a6f3d864e0f3c29faf7c5cb54526904af3f9373c4892fe3f8a4f085f8c24",
+  "sfx/roll_burst.ogg": "dbd2f18aca8b3018da513e1f95a50d9873442d1facb6c7e2dcc7716b097074da",
+  "sfx/roll_perfect.mp3": "af0d16f401b1693711db40a42562ccd7a6ee12b561cb539515f85a290bad3ae2",
+  "sfx/roll_perfect.ogg": "3766187b25ee922c88f862d2fe8727d83ac1d26663741673f9792d300cf7c7cb",
+  "sfx/roll_round_clear.mp3": "8041f9049df96915ade785b116a8fd5cc59da0758729550528b252ce0dd3450c",
+  "sfx/roll_round_clear.ogg": "3e4d45ee214f2f3eeafc444af1eb25fbb9492a0da7d1c3eb322ab47fe8343218",
+  "sfx/roll_spin.mp3": "d63467af4a400e55343eba65d831a49ead3afd6d07dcae437dee3cd9b127886f",
+  "sfx/roll_spin.ogg": "4db8a199343284dfcd3ad0e3402f9cf6c2f93b7ce2b1572aed1da1f3c6c569de",
+  "sfx/roll_wind.mp3": "a7fbaefec65230d05e22a48c9d98acd4edc77a250d31a52774ec4d47ab6ed973",
+  "sfx/roll_wind.ogg": "bacbf61c901f2193b1eeae90d4b3ebec6adff7c12517daae43d985ba08c7d25c"
+}

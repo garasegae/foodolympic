@@ -1,0 +1,103 @@
+{
+  "items": {
+    "grill_fx_burn": {
+      "file": "assets/grill_fx_burn.png",
+      "framePx": [
+        192,
+        192
+      ],
+      "pivotPx": [
+        96.0,
+        96.0
+      ]
+    },
+    "grill_fx_flip": {
+      "file": "assets/grill_fx_flip.png",
+      "framePx": [
+        192,
+        192
+      ],
+      "pivotPx": [
+        96.0,
+        96.0
+      ]
+    },
+    "grill_fx_perfect": {
+      "file": "assets/grill_fx_perfect.png",
+      "framePx": [
+        192,
+        192
+      ],
+      "pivotPx": [
+        96.0,
+        96.0
+      ]
+    },
+    "grill_item_burned": {
+      "file": "assets/grill_item_burned.png",
+      "framePx": [
+        432,
+        432
+      ],
+      "pivotPx": [
+        216.0,
+        216.0
+      ]
+    },
+    "grill_item_cooking": {
+      "file": "assets/grill_item_cooking.png",
+      "framePx": [
+        432,
+        432
+      ],
+      "pivotPx": [
+        216.0,
+        216.0
+      ]
+    },
+    "grill_item_done": {
+      "file": "assets/grill_item_done.png",
+      "framePx": [
+        432,
+        432
+      ],
+      "pivotPx": [
+        216.0,
+        216.0
+      ]
+    },
+    "grill_item_raw": {
+      "file": "assets/grill_item_raw.png",
+      "framePx": [
+        432,
+        432
+      ],
+      "pivotPx": [
+        216.0,
+        216.0
+      ]
+    },
+    "grill_plate": {
+      "file": "assets/grill_plate.png",
+      "framePx": [
+        690,
+        891
+      ],
+      "pivotPx": [
+        345.0,
+        445.5
+      ]
+    },
+    "hub_thumb_grill": {
+      "file": "assets/hub_thumb_grill.png",
+      "framePx": [
+        336,
+        336
+      ],
+      "pivotPx": [
+        168.0,
+        168.0
+      ]
+    }
+  }
+}

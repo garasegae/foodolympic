@@ -5,6 +5,9 @@ import slice from '../../art/_inbox/FOOD-E001/assets.json';
 import catchDrop from '../../art/_inbox/FOOD-F001/assets.json';
 import serve from '../../art/_inbox/FOOD-G001/assets.json';
 import latte from '../../art/_inbox/FOOD-J001/assets.json';
+import roll from '../../art/_inbox/FOOD-K001/assets.json';
+import grill from '../../art/_inbox/FOOD-L001/assets.json';
+import noodle from '../../art/_inbox/FOOD-M001/assets.json';
 import feedback from '../content/festival-event-audio.json';
 import { AUDIO_MIX } from './art';
 import { FeedbackBus } from './audio';
@@ -12,8 +15,8 @@ import { COMBO_MIX } from './juice';
 
 const MIX = { ...AUDIO_MIX, ...COMBO_MIX };
 
-const items = { ...pour.items, ...rhythm.items, ...slice.items, ...catchDrop.items, ...serve.items, ...latte.items };
-const batches = { C001: pour, D001: rhythm, E001: slice, F001: catchDrop, G001: serve, J001: latte };
+const items = { ...pour.items, ...rhythm.items, ...slice.items, ...catchDrop.items, ...serve.items, ...latte.items, ...roll.items, ...grill.items, ...noodle.items };
+const batches = { C001: pour, D001: rhythm, E001: slice, F001: catchDrop, G001: serve, J001: latte, K001: roll, L001: grill, M001: noodle };
 const batchByKey = Object.fromEntries(Object.entries(batches).flatMap(
   ([batch, manifest]) => Object.keys(manifest.items).map((key) => [key, batch]),
 ));
@@ -21,10 +24,10 @@ export const pourArt = pour.geometry;
 export const rhythmArt = rhythm.geometry;
 export const sliceArt = slice.geometry;
 export const catchArt = catchDrop.geometry;
-const artUrls = import.meta.glob<string>('../../art/_inbox/FOOD-{C001,D001,E001,F001,G001,J001}/assets/*.png', {
+const artUrls = import.meta.glob<string>('../../art/_inbox/FOOD-{C001,D001,E001,F001,G001,J001,K001,L001,M001}/assets/*.png', {
   eager: true, import: 'default', query: '?url',
 });
-const sampleUrls = import.meta.glob<string>('../../art/_inbox/FOOD-{C001,D001,E001,F001,G001,J001}/sfx/*.{ogg,mp3}', {
+const sampleUrls = import.meta.glob<string>('../../art/_inbox/FOOD-{C001,D001,E001,F001,G001,J001,K001,L001,M001}/sfx/*.{ogg,mp3}', {
   eager: true, import: 'default', query: '?url',
 });
 
@@ -66,6 +69,16 @@ export const serveFeedback = new FeedbackBus(feedback.serve, Object.fromEntries(
 
 export const latteFeedback = new FeedbackBus(feedback.latte, Object.fromEntries(
   Object.keys(feedback.latte.cues).map((cue) => [cue, samples('J001', cue)]),
+), MIX);
+
+export const rollFeedback = new FeedbackBus(feedback.roll, Object.fromEntries(
+  Object.keys(feedback.roll.cues).map((cue) => [cue, samples('K001', cue)]),
+), MIX);
+export const grillFeedback = new FeedbackBus(feedback.grill, Object.fromEntries(
+  Object.keys(feedback.grill.cues).map((cue) => [cue, samples('L001', cue)]),
+), MIX);
+export const noodleFeedback = new FeedbackBus(feedback.noodle, Object.fromEntries(
+  Object.keys(feedback.noodle.cues).map((cue) => [cue, samples('M001', cue)]),
 ), MIX);
 
 export function applyFestivalPivot(image: Phaser.GameObjects.Image, key: keyof typeof items) {

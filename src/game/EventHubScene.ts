@@ -34,7 +34,8 @@ export class EventHubScene extends Phaser.Scene {
   preload() {
     if (!this.textures.exists('bg')) this.load.image('bg', TEX.bg);
     if (!this.textures.exists('hub_thumb_burger')) this.load.image('hub_thumb_burger', burgerTexture('hub_thumb_burger'));
-    loadFestivalArt(this, ['hub_thumb_pour', 'hub_thumb_rhythm', 'hub_thumb_slice', 'hub_thumb_catch', 'hub_thumb_serve', 'hub_thumb_latte']);
+    loadFestivalArt(this, ['hub_thumb_pour', 'hub_thumb_rhythm', 'hub_thumb_slice', 'hub_thumb_catch', 'hub_thumb_serve', 'hub_thumb_latte',
+      'hub_thumb_roll', 'hub_thumb_grill', 'hub_thumb_noodle']);
     if (!this.textures.exists('medal_gold')) this.load.image('medal_gold', TEX.medal_gold);
     if (!this.textures.exists('icon_back')) this.load.svg('icon_back', TEX.icon_back, { width: 56, height: 56 });
     loadCollectionArt(this, ['meta_card_frame']);
@@ -55,8 +56,7 @@ export class EventHubScene extends Phaser.Scene {
       burgerFeedback.fire('select');
       this.scene.start('collection');
     });
-    // 상단: 대회모드 = 가로 전체 와이드 카드(기존 그대로). 하단: 나머지 미니게임 = 2열 그리드.
-    // 2열 전체 폭은 대회 카드 가로(fullW)에 맞춘다(좌우 라인 정렬).
+    // 대회 카드는 별도로 두고 단일 종목은 아래 같은 폭 안에서 정렬한다.
     const fullW = 648;
     const top = 338;
     const bottom = 1240;
@@ -67,17 +67,16 @@ export class EventHubScene extends Phaser.Scene {
     this.buildWideCard(x, top + tourH / 2, EVENTS[0], fullW, tourH);
 
     const games = EVENTS.slice(1);
-    const colW = (fullW - colGap) / 2;
-    const rows = Math.ceil(games.length / 2);
+    const columns = games.length >= 9 ? 3 : 2;
+    const colW = (fullW - colGap * (columns - 1)) / columns;
+    const rows = Math.ceil(games.length / columns);
     const gridTop = top + tourH + rowGap + 8;
     const tileH = Math.min(214, (bottom - gridTop - rowGap * (rows - 1)) / rows);
-    const leftColX = x - fullW / 2 + colW / 2;
-    const rightColX = x + fullW / 2 - colW / 2;
     games.forEach((card, i) => {
-      const row = Math.floor(i / 2);
-      const col = i % 2;
-      const lone = i === games.length - 1 && games.length % 2 === 1; // 홀수 마지막 1장은 가운데
-      const cx = lone ? x : (col === 0 ? leftColX : rightColX);
+      const row = Math.floor(i / columns);
+      const col = i % columns;
+      const countInRow = Math.min(columns, games.length - row * columns);
+      const cx = x + (col - (countInRow - 1) / 2) * (colW + colGap);
       const cy = gridTop + tileH / 2 + row * (tileH + rowGap);
       this.buildTileCard(cx, cy, card, colW, tileH);
     });
@@ -124,7 +123,7 @@ export class EventHubScene extends Phaser.Scene {
     });
   }
 
-  // 컴팩트 타일(썸네일 위 + 이름/설명 가운데): 2열 그리드용 미니게임 카드.
+  // 썸네일, 이름, 설명을 세로로 읽는 카드.
   private buildTileCard(x: number, y: number, card: (typeof EVENTS)[number], w: number, h: number) {
     const left = x - w / 2;
     const top = y - h / 2;
@@ -143,8 +142,8 @@ export class EventHubScene extends Phaser.Scene {
       thumb.setScale(Math.min(r * 1.86 / thumb.width, r * 1.73 / thumb.height));
     }
 
-    const nameSize = Math.round(Math.min(h * 0.135, w * 0.11));
-    const descSize = Math.round(Math.min(h * 0.088, w * 0.072));
+    const nameSize = Math.round(Math.min(h * 0.135, w * 0.13));
+    const descSize = Math.round(Math.min(h * 0.088, w * 0.088));
     this.add.text(x, top + h * 0.62, card.name, { fontFamily: FONT, fontSize: `${nameSize}px`, color: MENU_COLOR.ink })
       .setOrigin(0.5).setDepth(6);
     this.add.text(x, top + h * 0.80, card.desc, {

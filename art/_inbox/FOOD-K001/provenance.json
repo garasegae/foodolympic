@@ -1,0 +1,18 @@
+{
+  "imageGeneration": {
+    "tool": "OpenAI ImageGen",
+    "assets": [
+      "roll_mat",
+      "roll_roll_early",
+      "roll_roll",
+      "hub_thumb_roll"
+    ]
+  },
+  "originalRasterAssets": [
+    "roll_fx_burst",
+    "roll_fx_good",
+    "roll_fx_perfect",
+    "roll_guide"
+  ],
+  "audio": "Original offline synthesis, mono 44.1 kHz, without third-party samples."
+}

@@ -1,0 +1,18 @@
+{
+  "imageGeneration": {
+    "tool": "OpenAI ImageGen",
+    "assets": [
+      "noodle_dough",
+      "noodle_handle",
+      "noodle_bundle",
+      "hub_thumb_noodle"
+    ]
+  },
+  "originalRasterAssets": [
+    "noodle_fx_break",
+    "noodle_fx_good",
+    "noodle_fx_perfect",
+    "noodle_strand"
+  ],
+  "audio": "Original offline synthesis, mono 44.1 kHz, without third-party samples."
+}
