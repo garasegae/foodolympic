@@ -21,6 +21,9 @@
 | FOOD-H001 | 마스코트 배치 **시안**(6화면 — HUD 얼굴 배지 공통 + 공간 허락 시 전신) | `asset-brief-h001-mascot-placement.md` | ✅ 게임 적용 | 제목 줄 얼굴 배지 확정(D-031) · [회신](food-h001-mascot-placement-response.md) |
 | FOOD-I001 | 수집·육성 메타 UI(라커룸·상세 프레임·완성도 게이지·상세 배경·레벨 링·장착 슬롯·칭호 리본) + 정식 코인/자물쇠 아이콘 + (선택)컬렉션 포즈 + **코스튬 1차** + (선택)칭호 뱃지 | `asset-brief-i001-collection.md` | ✅ 납품·통합 | D-034 라커룸/선수 상세와 오버레이 3종 · [회신](food-i001-collection-response.md) |
 | FOOD-J001 | 라테아트(라테 표면 캔버스·가이드선·시작점·크림 트레일 브러시·완성 등급 FX 3종·썸네일·SFX 5큐) | `asset-brief-j001-latte.md` | ✅ **게임 적용** | [적용 결과](food-j001-latte-response.md) · 패턴 6종 좌표 고정 |
+| FOOD-K001 | 김밥 말기(김발·롤 단계 단면·회전 가이드·완성/터짐 FX·썸네일·SFX 5큐) | `asset-brief-klm-roll-grill-noodle.md` (K절) | 📤 **발주** | 종목8 `roll`. 엔진·임시도형 완료, 렌더 전용 교체 |
+| FOOD-L001 | 그릴 뒤집기(그릴판·재료 4단계 raw/cooking/done/burned·뒤집기/완성/탐 FX·썸네일·SFX 5큐) | `asset-brief-klm-roll-grill-noodle.md` (L절) | 📤 **발주** | 종목9 `grill`. 색맹 대비 형태 구분 필수 |
+| FOOD-M001 | 면 뽑기(반죽 덩이·면 가닥 세로 스케일·목표/한계 가이드·완성/끊김 FX·썸네일·SFX 5큐) | `asset-brief-klm-roll-grill-noodle.md` (M절) | 📤 **발주** | 종목10 `noodle`. 팽팽함·끊김 긴장 강조 |
 
 ## 다음에 발주할 것 (예정 — 아직 미발주)
 
