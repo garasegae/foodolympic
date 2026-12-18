@@ -100,6 +100,18 @@ export const NOODLE_FEEDBACK = {
   limit: '#a43c2e',
 } as const;
 
+// 라테 메뉴판(수집 갤러리) 전용 컵/크레마/폼 색. 절차 렌더용(아트 발주 0원).
+export const LATTE_MENU_COLOR = {
+  cup: '#fff9e7',
+  cupEdge: '#c9a86a',
+  crema: '#c69662',
+  coffee: '#7a4a24',
+  coffeeEdge: '#4a2f17',
+  foam: '#f7ecd2',
+  foamShade: '#e7d2a6',
+  locked: '#cdbb94',
+} as const;
+
 export const MENU_COLOR = {
   paper: '#fff5db',
   paperEdge: '#ad915b',

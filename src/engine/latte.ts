@@ -47,6 +47,14 @@ export const LatteContentSchema = z.object({
   }),
   statMods: z.object({ scoreMultSpan: z.number().nonnegative() }).optional(),
   medals: z.object({ gold: z.number(), silver: z.number(), bronze: z.number() }).optional(),
+  /** 라테 메뉴판(수집) 전용 디자인별 등급 컷. 점수 대비 비율(0..1). 메달 밸런스와 무관(표시용). */
+  menu: z.object({
+    grade: z.object({
+      gold: z.number().min(0).max(1),
+      silver: z.number().min(0).max(1),
+      bronze: z.number().min(0).max(1),
+    }),
+  }).optional(),
   rounds: z.object({
     count: z.number().int().positive(),
     tiers: z
@@ -320,6 +328,32 @@ export function latteMedal(content: LatteContent, totalScore: number): MedalTier
   if (totalScore >= m.gold) return 'gold';
   if (totalScore >= m.silver) return 'silver';
   if (totalScore >= m.bronze) return 'bronze';
+  return 'none';
+}
+
+/** 한 디자인이 낼 수 있는 이론 최고점(스트로크마다 coverage=1·편차0·퍼펙트보너스). 순수. */
+export function designMaxScore(content: LatteContent, designId: number): number {
+  const s = content.scoring;
+  const design = content.designs[designId];
+  if (!design) return 0;
+  return design.strokes.length * (s.base + s.perfectBonus);
+}
+
+/**
+ * 메뉴판(수집)용 디자인 단위 등급(순수). 메달 밸런스와 별개의 표시 등급.
+ *  - 퍼펙트(모든 획 퍼펙트)면 무조건 gold.
+ *  - 아니면 이론 최고점 대비 비율로 content.menu.grade 컷 적용.
+ *  - content.menu 없으면 점수>0은 bronze, 아니면 none(폴백).
+ */
+export function designGrade(content: LatteContent, result: DesignResult): MedalTier {
+  if (result.perfect) return 'gold';
+  const g = content.menu?.grade;
+  const max = designMaxScore(content, result.designId);
+  const ratio = max > 0 ? result.score / max : 0;
+  if (!g) return result.score > 0 ? 'bronze' : 'none';
+  if (ratio >= g.gold) return 'gold';
+  if (ratio >= g.silver) return 'silver';
+  if (ratio >= g.bronze) return 'bronze';
   return 'none';
 }
 

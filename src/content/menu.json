@@ -246,12 +246,27 @@
     "good": "좋아요",
     "miss": "선을 벗어났어요",
     "clear": "지우기",
+    "menuButton": "메뉴판",
     "medal": {
       "gold": "금메달",
       "silver": "은메달",
       "bronze": "동메달",
       "none": "메달 없음"
     }
+  },
+  "latteMenu": {
+    "title": "라테 메뉴판",
+    "progress": "수집 {collected}/{total}",
+    "goldLine": "금메달 {gold}/{total}",
+    "empty": "라테아트를 플레이해 메뉴를 채워보세요",
+    "complete": "메뉴 완성! 전 디자인 금메달",
+    "share": "메뉴 카드 공유",
+    "shared": "공유했어요",
+    "saved": "이미지로 저장했어요",
+    "shareFail": "공유에 실패했어요",
+    "locked": "미완성",
+    "cardTitle": "나의 라테 메뉴판",
+    "cardFooter": "푸드 올림픽 · 라테아트"
   },
   "roll": {
     "title": "김밥 말기",

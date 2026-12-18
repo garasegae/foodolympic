@@ -729,3 +729,19 @@
   - 로비 미리보기 6썸네일(썰기→면→라테→그릴→받기→버거) + 벡터 삼각형 화살표 렌더, 신규 종목 썸네일 정상.
   - `runSeed` 일일 결정론(재진입 동일), 시작 ctx.events = `[slice,noodle,latte,grill,catch,burger]` — 6개·중복없음·전부 풀내·재시작 동일(결정론), 첫 씬 slice 정상 기동.
 - **판정:** D-035 Q1 a안 구현 완료. 10종 전부 대회 로스터 편입. Q3(종목10 면)도 봇시뮬 정상 → 편입 확정. 미배포(마스터 푸시·아티팩트 재배포 승인 대기).
+
+## (65) 라테 메뉴판 — 디자인 마스터리 갤러리 + 공유 카드(D-035 Q2 해소, A안)
+- **무엇:** 라테아트 자랑/수집 훅 구현. 라테는 6종 고정 디자인(동그라미·물결·잎사귀·하트·소용돌이·지그재그) **추적** 게임 → "유니크 작품"이 아니라 **메뉴 마스터리/완성**이 수집 가치라 판단(A안). 대안 B(실제 그림 dataURL 스냅샷 갤러리)는 localStorage 용량·서버0 공유 한계·결국 가이드모양이라 차별 미미로 기각.
+- **엔진(`engine/latte.ts`):** 순수 `designMaxScore`(획수×(base+perfectBonus)) + `designGrade`(퍼펙트=금, 아니면 이론최고점 대비 비율 컷) 추가. content 스키마에 `menu.grade`(gold/silver/bronze 비율) optional 추가. **메달 밸런스(medals)와 완전 별개의 표시용 등급** — 결정론/점수/기존 컷 불변.
+- **content(`latte-art.json`):** `menu.grade {gold:0.9,silver:0.66,bronze:0.4}` + 주석.
+- **저장(`meta/latteMenu.ts` 신규):** `foodolympic.latte.menu.v1` = 디자인id→best 등급. `getLatteMenu`/`recordLatteDesigns`(병합 best, none 무시·하향 안 함)/`menuRank`/`latteMenuSummary`. economy의 localStorage(메모리 폴백) 백엔드 재사용(`readRaw`/`writeRaw` export). 기본값+merge, **migration 불요**.
+- **LatteScene:** `evaluateDesign`에서 디자인별 최고 등급 누적, `showDone`에서 `recordLatteDesigns`(대회 플레이도 수집 반영 — 대회 early-return 앞에서 기록). 결과화면 버튼을 2×2로 재배치(다시 그리기 / **메뉴판 N/6** / 선수 선택 / 종목 선택) — 메뉴판 버튼이 `latteMenu` 씬 진입.
+- **LatteGalleryScene(`CollectionScene.ts`에 추가):** CollectionMenu 베이스 재사용. 6컵 3×2 그리드 — 커피 원+크레마 테두리+디자인 폼 스트로크 **절차 렌더(아트 0원)**+등급 메달 배지(획득)/미완성(dim). "수집 N/6 · 금 M/6" 진행, 완성 시 완성 문구. main.ts 등록.
+- **공유 카드(`latteMenuCard.ts` 신규):** 오프스크린 2D 캔버스로 6디자인+등급(금/은/동 배지)+진행+브랜드 카드를 그려 기존 `scorecard.saveScorecard`로 공유(Web Share)→다운로드 폴백. 이모지/특수문자 없음(벡터·한글 등급 라벨·메달색 디스크).
+- **카피(`menu.json`):** `latte.menuButton` + `latteMenu` 블록(제목·진행·공유·토스트·미완성·카드 문구) 신규. 하드코딩 없음.
+- **게이트:** tsc0 / vitest **288**(+10: 디자인등급4 + 저장6) / build OK.
+- **실기(Playwright, 음소거, reduced-motion, seed 13579):** 콘솔 **0 에러**.
+  - 라테 1판 가이드 정확 추적 완주 → `latte.menu.v1`에 디자인 0·1·2·3·5 **gold** 기록(소용돌이는 이 시드 5라운드에 미등장 → 미수집). 결과화면 "메뉴판 5/6" 버튼·금메달 11,133 확인.
+  - 메뉴판 씬: 6컵 렌더, "수집 5/6 · 금 5/6", 금배지 5개, 소용돌이 "미완성"(dim) 정상.
+  - 공유: 다운로드 폴백 성공 토스트("이미지로 저장했어요"). 카드 PNG 눈 확인(6컵·금/은/동 배지·미완성·"푸드 올림픽·라테아트" 푸터) — 상용 품질.
+- **판정:** D-035 Q2 해소. 라테 수집·자랑 루프 완성. 미배포(마스터 푸시·아티팩트 재배포 승인 대기).

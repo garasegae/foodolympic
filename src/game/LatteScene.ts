@@ -5,9 +5,11 @@ import {
   resolveDesign,
   latteMedal,
   lattePointsToNext,
+  designGrade,
   NEUTRAL_LATTE_MODS,
   type LatteContent,
   type LatteRound,
+  type MedalTier,
   type Vec,
 } from '../engine/latte';
 import { MENU_COLOR, LATTE_FEEDBACK } from './palette';
@@ -21,6 +23,7 @@ import rawLatte from '../content/latte-art.json';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
 import { getActiveAthlete, recordAthleteResults } from '../meta/economy';
+import { recordLatteDesigns, menuRank, latteMenuSummary } from '../meta/latteMenu';
 
 const BEST_KEY = 'foodolympic.latte.best.v1';
 const ONBOARD_KEY = 'foodolympic.latte.onboarded.v1';
@@ -50,6 +53,7 @@ export class LatteScene extends Phaser.Scene {
   private perfectCount = 0;
   private athleteId = 'gimbap';
   private tournament?: TournamentCtx;
+  private designGrades: Record<string, MedalTier> = {}; // 이번 판 디자인별 최고 등급(메뉴판 수집용)
 
   private slot = 0; // 라운드 내 디자인 인덱스
   private collected: Vec[][] = []; // 이번 디자인에서 끝낸 스트로크들
@@ -81,6 +85,7 @@ export class LatteScene extends Phaser.Scene {
     this.fb.refreshPreferences();
     this.totalScore = 0;
     this.perfectCount = 0;
+    this.designGrades = {};
     this.slot = 0;
     this.collected = [];
     this.current = [];
@@ -271,6 +276,12 @@ export class LatteScene extends Phaser.Scene {
     const res = resolveDesign(this.content, this.round, this.slot, this.collected, NEUTRAL_LATTE_MODS);
     this.totalScore += res.score;
     if (res.perfect) this.perfectCount += 1;
+    // 메뉴판 수집: 디자인별 최고 등급 누적
+    const designKey = String(res.designId);
+    const gradeTier = designGrade(this.content, res);
+    if (menuRank(gradeTier) > menuRank(this.designGrades[designKey] ?? 'none')) {
+      this.designGrades[designKey] = gradeTier;
+    }
     const grade = res.perfect ? 'perfect' : res.score > 0 ? 'good' : 'miss';
     this.flashGrade(grade, res.score);
     this.fb.fire(`latte_${grade}`);
@@ -312,8 +323,10 @@ export class LatteScene extends Phaser.Scene {
     const { width, height } = this.content.world;
     const x = width / 2;
     const medal = latteMedal(this.content, this.totalScore);
+    recordLatteDesigns(this.designGrades); // 메뉴판 수집 반영(대회 플레이 포함)
     if (this.tournament) { reportTournamentResult(this, this.tournament, this.totalScore, medal); return; }
     recordAthleteResults(this.athleteId, [{ event: 'latte', score: this.totalScore, medal }]);
+    const menuSummary = latteMenuSummary(this.content.designs.length);
     const next = lattePointsToNext(this.content, this.totalScore);
     const depth = D.done + 2;
     const copy = menu.result;
@@ -343,8 +356,10 @@ export class LatteScene extends Phaser.Scene {
       this.resultStat(x, recordLabel, record, depth, 568);
     }
 
-    this.action(x, 916, 568, 106, COPY.retry, depth, true,
+    this.action(x - 150, 916, 272, 104, COPY.retry, depth, true,
       () => this.scene.restart({ athleteId: this.athleteId }));
+    this.action(x + 150, 916, 272, 104, `${COPY.menuButton} ${menuSummary.collected}/${menuSummary.total}`, depth, false,
+      () => this.scene.start('latteMenu', { route: { target: 'hub' } }));
     this.action(x - 148, 1032, 272, 104, copy.back, depth, false,
       () => this.scene.start('game', { event: 'latte' }));
     this.action(x + 148, 1032, 272, 104, COPY.hub, depth, false, () => this.scene.start('hub'));

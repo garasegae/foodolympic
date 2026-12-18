@@ -10,9 +10,13 @@ import {
 import { FONT, TEX, toInt } from './art';
 import { burgerFeedback } from './burgerArt';
 import { bindMenuPress } from './menuPress';
-import { MENU_COLOR as C } from './palette';
+import { MENU_COLOR as C, LATTE_MENU_COLOR as LC } from './palette';
 import { mountFestivalBackdrop } from './festivalBackdrop';
 import { COLLECTION_ART, displayCostume, loadCollectionArt, loadPortrait, portrait } from './collectionArt';
+import { validateLatteContent } from '../engine/latte';
+import rawLatte from '../content/latte-art.json';
+import { getLatteMenu, latteMenuSummary } from '../meta/latteMenu';
+import { shareLatteMenuCard } from './latteMenuCard';
 
 const COPY = menu.collection;
 const ROSTER = validateCharacters(rawChars).roster;
@@ -348,5 +352,87 @@ export class AthleteDetailScene extends CollectionMenu {
 
   private refresh() {
     this.scene.restart({ athleteId: this.athleteId, route: this.route });
+  }
+}
+
+// 라테 메뉴판 — 6디자인 수집 갤러리(D-035 Q2). 디자인별 최고 등급을 컵으로 진열 + 공유 카드.
+const LATTE_COPY = menu.latteMenu;
+const LATTE_GRADES = ['gold', 'silver', 'bronze'] as const;
+
+export class LatteGalleryScene extends CollectionMenu {
+  constructor() { super('latteMenu'); }
+
+  create() {
+    const content = validateLatteContent(rawLatte);
+    const save = getLatteMenu();
+    const summary = latteMenuSummary(content.designs.length, save);
+
+    this.header(LATTE_COPY.title, () => this.leave());
+
+    // 진행 요약
+    this.label(CENTER, 176, LATTE_COPY.progress
+      .replace('{collected}', String(summary.collected)).replace('{total}', String(summary.total)),
+      34, C.ink, 8);
+    this.label(CENTER, 220, LATTE_COPY.goldLine
+      .replace('{gold}', String(summary.gold)).replace('{total}', String(summary.total)),
+      28, C.secondary, 8);
+    if (summary.collected === 0) this.label(CENTER, 262, LATTE_COPY.empty, 24, C.secondary, 8);
+    else if (summary.gold === summary.total) this.label(CENTER, 262, LATTE_COPY.complete, 26, C.primaryEdge, 8);
+
+    // 6컵 그리드(3열 × 2행)
+    const cols = 3;
+    const marginX = 70;
+    const cellW = (720 - marginX * 2) / cols;
+    const rowY = [452, 724];
+    const cupR = 80;
+    content.designs.forEach((design, i) => {
+      const mx = marginX + cellW * ((i % cols) + 0.5);
+      const my = rowY[Math.floor(i / cols)] ?? rowY[0];
+      this.cup(mx, my, cupR, design.strokes, save[String(i)]);
+      const grade = save[String(i)];
+      this.fit(this.label(mx, my + cupR + 34, grade ? design.name : LATTE_COPY.locked, 26,
+        grade ? C.ink : C.secondary, 8), cellW - 12);
+    });
+
+    // 공유 카드
+    this.button(CENTER, 1058, 520, 104, LATTE_COPY.share, () => this.share(content, save), true, 10);
+  }
+
+  /** 컵 1개(절차 렌더): 커피 원 + 크레마 테두리 + 디자인 폼 스트로크 + 등급 메달 배지. */
+  private cup(mx: number, my: number, r: number, strokes: number[][][], grade?: string) {
+    const g = this.add.graphics().setDepth(6);
+    g.fillStyle(toInt(grade ? LC.coffee : LC.locked)).fillCircle(mx, my, r);
+    g.lineStyle(6, toInt(grade ? LC.crema : LC.cupEdge)).strokeCircle(mx, my, r);
+    const box = r * 1.34;
+    g.lineStyle(7, toInt(grade ? LC.foam : LC.foamShade), grade ? 1 : 0.5);
+    for (const stroke of strokes) {
+      g.beginPath();
+      stroke.forEach((p, k) => {
+        const px = mx + (p[0] - 0.5) * box;
+        const py = my + (p[1] - 0.5) * box;
+        if (k === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      });
+      g.strokePath();
+    }
+    if (grade && LATTE_GRADES.includes(grade as typeof LATTE_GRADES[number]) && this.textures.exists(`medal_${grade}`)) {
+      this.add.image(mx + r * 0.72, my - r * 0.72, `medal_${grade}`).setDisplaySize(54, 54).setDepth(8);
+    }
+  }
+
+  private async share(content: ReturnType<typeof validateLatteContent>, save: ReturnType<typeof getLatteMenu>) {
+    const result = await shareLatteMenuCard(content, save, {
+      cardTitle: LATTE_COPY.cardTitle, cardFooter: LATTE_COPY.cardFooter,
+      progress: LATTE_COPY.progress, goldLine: LATTE_COPY.goldLine, locked: LATTE_COPY.locked,
+    });
+    const msg = result === 'shared' ? LATTE_COPY.shared
+      : result === 'downloaded' ? LATTE_COPY.saved : LATTE_COPY.shareFail;
+    this.toast(msg);
+  }
+
+  private toast(msg: string) {
+    const label = this.label(CENTER, 1180, msg, 28, C.white, 41);
+    const plate = this.plate(CENTER, 1180, label.width + 56, 60, 40, C.overlay, { radius: 30, border: C.overlay });
+    label.setDepth(41);
+    this.time.delayedCall(1900, () => { label.destroy(); plate.destroy(); });
   }
 }

@@ -10,6 +10,8 @@ import {
   lattePointsToNext,
   latteModsFromStats,
   hashLatte,
+  designMaxScore,
+  designGrade,
   NEUTRAL_LATTE_MODS,
   type LatteContent,
   type Vec,
@@ -162,5 +164,49 @@ describe('캐릭터 스탯 무영향 (D-029)', () => {
     const withStrong = simulateRound(content, seed, 2, input, { mods: strong }).score;
     expect(withWeak).toBe(base);
     expect(withStrong).toBe(base);
+  });
+});
+
+describe('메뉴판 디자인 등급(designGrade/designMaxScore)', () => {
+  it('designMaxScore = 획수 × (base + perfectBonus)', () => {
+    const s = content.scoring;
+    for (let i = 0; i < content.designs.length; i++) {
+      const expected = content.designs[i].strokes.length * (s.base + s.perfectBonus);
+      expect(designMaxScore(content, i)).toBe(expected);
+    }
+  });
+
+  it('가이드 그대로 그리면(퍼펙트) 모든 디자인 gold', () => {
+    const seed = 4242;
+    for (let r = 0; r < content.rounds.count; r++) {
+      const round = makeLatteRound(content, seed, r);
+      round.designIds.forEach((id, slot) => {
+        const strokes = content.designs[id].strokes.map((st) => st.map((p) => [p[0], p[1]] as Vec));
+        const res = resolveDesign(content, round, slot, strokes, NEUTRAL_LATTE_MODS);
+        expect(res.perfect).toBe(true);
+        expect(designGrade(content, res)).toBe('gold');
+      });
+    }
+  });
+
+  it('안 그린 디자인(빈 입력)은 none', () => {
+    const seed = 99;
+    const round = makeLatteRound(content, seed, 0);
+    const res = resolveDesign(content, round, 0, [], NEUTRAL_LATTE_MODS);
+    expect(res.score).toBe(0);
+    expect(designGrade(content, res)).toBe('none');
+  });
+
+  it('등급은 비율 컷을 단조 반영(gold⊇silver⊇bronze 경계)', () => {
+    const g = content.menu!.grade;
+    expect(g.gold).toBeGreaterThanOrEqual(g.silver);
+    expect(g.silver).toBeGreaterThanOrEqual(g.bronze);
+    // 합성 결과로 경계 확인: score=ratio×max (퍼펙트 아님)
+    const max = designMaxScore(content, 0);
+    const mk = (ratio: number) => ({ index: 0, designId: 0, strokes: [], perfect: false, score: Math.round(ratio * max) });
+    expect(designGrade(content, mk(g.gold + 0.01))).toBe('gold');
+    expect(designGrade(content, mk((g.gold + g.silver) / 2))).toBe('silver');
+    expect(designGrade(content, mk((g.silver + g.bronze) / 2))).toBe('bronze');
+    expect(designGrade(content, mk(g.bronze - 0.05))).toBe('none');
   });
 });

@@ -23,7 +23,7 @@ const hasLS = (() => {
   }
 })();
 
-function readRaw(key: string): string | null {
+export function readRaw(key: string): string | null {
   const pending = mem.get(key);
   if (pending !== undefined) return pending;
   if (hasLS) {
@@ -36,7 +36,7 @@ function readRaw(key: string): string | null {
   return mem.get(key) ?? null;
 }
 
-function writeRaw(key: string, value: string): void {
+export function writeRaw(key: string, value: string): void {
   if (hasLS) {
     try {
       localStorage.setItem(key, value);
