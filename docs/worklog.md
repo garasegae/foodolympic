@@ -699,3 +699,19 @@
 
 - 경기의 플레이어 입력, 진행 상태, 판정 결과를 종목별 스프라이트와 전용 효과음에 연결했다. 김밥 단면 성장과 완성 컷, 패티 익힘 단계와 구간 표시, 면의 길이·굵기·끊김을 렌더링으로 표현했다.
 - 종목 선택의 단일 경기 10장을 3열로 배치하고 각 종목의 무메달 결과 화면에 전용 썸네일을 연결했다. 확정 D-035 메달컷을 읽는다. [세트별 적용 및 에셋 정보](design/food-klm-application.md)
+
+## (62) 종목 8·9·10 — 워홀 FOOD-K/L/M 납품(PR #21) 검수·통합 확인 (D-035)
+- **무엇:** 워홀이 FOOD-K001(김밥)·L001(그릴)·M001(면) 아트·SFX를 납품하며 **PR #21을 dev에 머지**(`161c48d`, 내 `bffbb88` 위 = fast-forward). 에셋(PNG 8/9/8종+SFX 5큐×3)뿐 아니라 `RollScene`·`GrillScene`·`NoodleScene`(임시도형→상용 렌더)·`festivalEventArt.ts`(roll/grill/noodle 매니페스트+전용 피드백 버스)·`festival-event-audio.json`(3종 큐)·`menu.json`(카피 +roll.burst·grill.under·noodle.good·noodle.long)·`EventHubScene`(10카드 3열 정렬)·신규 `kitchenStamp.ts`(판정 스탬프 헬퍼)까지 통합.
+- **로컬 최신화:** `git merge --no-edit FETCH_HEAD`(ff → `161c48d`). 강제푸시/리베이스 없음.
+- **적대적 검수(적색선):** ✅ 위반 없음 —
+  - **결정론·sim/render 분리 유지:** 입력은 씬이 모아 엔진에 주입(roll=resample 각도열→`resolveRoll`, grill=taps→`resolveGrill`, noodle=pulls→`resolveNoodle`), 렌더는 상태 불변. grill이 2회 뒤집기 순간 `resolveGrill`로 per-slot outcome을 **읽어** 스탬프만 고르는 건 순수함수 read-only(슬롯 판정은 독립, 권위 채점은 endRound 그대로).
+  - **엔진·콘텐츠·메달컷 불변**(src/engine/*, content/{roll,grill,noodle}.json 무수정 — 확정 D-035 컷 사용).
+  - **하드코딩 색 없음**(MENU_COLOR·ROLL/GRILL/NOODLE_FEEDBACK 토큰만 `toInt`).
+  - **이모지·특수문자 아이콘 없음**(판정=이미지 스탬프 `kitchenStamp`, 색맹 보조는 뒤집기 점·게이지·실선/점선).
+  - **세이브 계약 불변**(best·onboarded 키 동일). 결과화면 placeholder(hub_thumb_slice 임시차용)→전용 썸네일 교체.
+- **게이트:** tsc0 / vitest **274**(엔진 불변=결정론 유지) / build OK.
+- **실기(Playwright, 음소거, seed 24680):** 콘솔 **0 에러**, 3종 전부 상용 아트 렌더.
+  - 김밥: 대나무 김발+김밥 단면(밥/김/햄/시금치/당근/계란)+옥색 진행 링+회전 2.4/1.5 카운터. 롤 1520.
+  - 그릴: 옥색 철판+패티(사선/교차 자국 4단계)+뒤집기 점+게이지·적정창 테두리. 6540(라운드2).
+  - 면: 반죽 덩이+면 가닥+목표(실선)/한계(점선)+라벨+가닥 카운터. 1332. 한 세계 일관.
+- **판정:** FOOD-K/L/M 상용 품질·적색선 클린 통과. **추가 발주 불필요.** 남은 종목 게이트 없음(엔진·씬·아트·메달컷 전부 완료).
