@@ -18,11 +18,11 @@
   "rounds": {
     "count": 5,
     "tiers": [
-      { "slots": 3, "rateMin": 0.006, "rateMax": 0.008, "startSpread": 40, "maxTick": 1600, "windowScale": 1.0 },
-      { "slots": 4, "rateMin": 0.007, "rateMax": 0.009, "startSpread": 60, "maxTick": 1600, "windowScale": 0.9 },
-      { "slots": 5, "rateMin": 0.008, "rateMax": 0.011, "startSpread": 80, "maxTick": 1500, "windowScale": 0.8 },
-      { "slots": 6, "rateMin": 0.010, "rateMax": 0.013, "startSpread": 100, "maxTick": 1400, "windowScale": 0.65 },
-      { "slots": 7, "rateMin": 0.012, "rateMax": 0.016, "startSpread": 120, "maxTick": 1300, "windowScale": 0.55 }
+      { "slots": 3, "rateMin": 0.00055, "rateMax": 0.00070, "startSpread": 500, "maxTick": 5200, "windowScale": 1.0 },
+      { "slots": 4, "rateMin": 0.00070, "rateMax": 0.00090, "startSpread": 700, "maxTick": 5000, "windowScale": 0.9 },
+      { "slots": 5, "rateMin": 0.00090, "rateMax": 0.00120, "startSpread": 900, "maxTick": 4800, "windowScale": 0.8 },
+      { "slots": 6, "rateMin": 0.00120, "rateMax": 0.00150, "startSpread": 1100, "maxTick": 4600, "windowScale": 0.65 },
+      { "slots": 7, "rateMin": 0.00150, "rateMax": 0.00200, "startSpread": 1300, "maxTick": 4400, "windowScale": 0.55 }
     ]
   }
 }

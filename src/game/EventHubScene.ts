@@ -21,6 +21,9 @@ const EVENTS = [
   { texture: 'hub_thumb_catch', name: HUB.catchName, desc: HUB.catchDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'catch' } },
   { texture: 'hub_thumb_serve', name: HUB.serveName, desc: HUB.serveDesc, color: MENU_COLOR.courtTint, target: 'game', data: { event: 'serve' } },
   { texture: 'hub_thumb_latte', name: HUB.latteName, desc: HUB.latteDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'latte' } },
+  { texture: 'hub_thumb_roll', name: HUB.rollName, desc: HUB.rollDesc, color: MENU_COLOR.courtTint, target: 'game', data: { event: 'roll' } },
+  { texture: 'hub_thumb_grill', name: HUB.grillName, desc: HUB.grillDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'grill' } },
+  { texture: 'hub_thumb_noodle', name: HUB.noodleName, desc: HUB.noodleDesc, color: MENU_COLOR.courtTint, target: 'game', data: { event: 'noodle' } },
 ] as const;
 
 export class EventHubScene extends Phaser.Scene {

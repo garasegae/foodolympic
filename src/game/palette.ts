@@ -63,6 +63,43 @@ export const LATTE_FEEDBACK = {
   miss: '#a43c2e',
 } as const;
 
+export const ROLL_FEEDBACK = {
+  perfect: '#8a5507',
+  good: '#176a51',
+  partial: '#a07a35',
+  mat: '#2f8f6b',
+  matEdge: '#1c5c44',
+  roll: '#f4e3b8',
+  rollEdge: '#cf9f5a',
+  fill: '#e07a4e',
+  guide: '#8fd9bf',
+} as const;
+
+export const GRILL_FEEDBACK = {
+  perfect: '#8a5507',
+  cooked: '#176a51',
+  under: '#9aa06a',
+  burn: '#a43c2e',
+  grill: '#3a3a42',
+  grillEdge: '#1f1f25',
+  raw: '#e79aa0',
+  cooking: '#cf8f4a',
+  done: '#9a5a2b',
+  burned: '#3a2318',
+} as const;
+
+export const NOODLE_FEEDBACK = {
+  perfect: '#8a5507',
+  good: '#176a51',
+  short: '#a07a35',
+  broke: '#a43c2e',
+  dough: '#f1d9a6',
+  doughEdge: '#cf9f5a',
+  strand: '#f4e3b8',
+  target: '#2f8f6b',
+  limit: '#a43c2e',
+} as const;
+
 export const MENU_COLOR = {
   paper: '#fff5db',
   paperEdge: '#ad915b',
