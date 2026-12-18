@@ -1,0 +1,25 @@
+{
+  "world": { "width": 720, "height": 1280 },
+  "sampleCount": 48,
+  "scoring": {
+    "base": 1000,
+    "evenBonus": 520,
+    "evenCvRef": 0.6,
+    "burstPenalty": 140,
+    "rewindPenalty": 110,
+    "partialWeight": 0.6,
+    "perfectEven": 0.8
+  },
+  "_medals_note": "placeholder — 봇시뮬 후 확정(D-035, 6종 균일화)",
+  "medals": { "gold": 5900, "silver": 4300, "bronze": 3000 },
+  "rounds": {
+    "count": 5,
+    "tiers": [
+      { "targetTurns": 1.5, "burstMult": 2.8, "fillCount": 3 },
+      { "targetTurns": 2.0, "burstMult": 2.5, "fillCount": 4 },
+      { "targetTurns": 2.5, "burstMult": 2.2, "fillCount": 5 },
+      { "targetTurns": 3.0, "burstMult": 2.0, "fillCount": 6 },
+      { "targetTurns": 3.5, "burstMult": 1.8, "fillCount": 7 }
+    ]
+  }
+}

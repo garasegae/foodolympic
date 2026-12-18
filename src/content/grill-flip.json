@@ -1,0 +1,28 @@
+{
+  "world": { "width": 720, "height": 1280 },
+  "scoring": {
+    "base": 300,
+    "perfectBonus": 200,
+    "comboStep": 60,
+    "comboMax": 320,
+    "burnPenalty": 150
+  },
+  "windows": {
+    "okLo": 0.45,
+    "perfectLo": 0.70,
+    "perfectHi": 0.95,
+    "burnAt": 1.20
+  },
+  "_medals_note": "placeholder — 봇시뮬 후 확정(D-035, 6종 균일화)",
+  "medals": { "gold": 10000, "silver": 7500, "bronze": 5200 },
+  "rounds": {
+    "count": 5,
+    "tiers": [
+      { "slots": 3, "rateMin": 0.006, "rateMax": 0.008, "startSpread": 40, "maxTick": 1600, "windowScale": 1.0 },
+      { "slots": 4, "rateMin": 0.007, "rateMax": 0.009, "startSpread": 60, "maxTick": 1600, "windowScale": 0.9 },
+      { "slots": 5, "rateMin": 0.008, "rateMax": 0.011, "startSpread": 80, "maxTick": 1500, "windowScale": 0.8 },
+      { "slots": 6, "rateMin": 0.010, "rateMax": 0.013, "startSpread": 100, "maxTick": 1400, "windowScale": 0.65 },
+      { "slots": 7, "rateMin": 0.012, "rateMax": 0.016, "startSpread": 120, "maxTick": 1300, "windowScale": 0.55 }
+    ]
+  }
+}
