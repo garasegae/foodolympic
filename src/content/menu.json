@@ -49,6 +49,8 @@
     "catchDesc": "접시를 움직여 받아요",
     "serveName": "주문 조립",
     "serveDesc": "주문대로 재료를 담아요",
+    "latteName": "라테아트",
+    "latteDesc": "선을 따라 그려요",
     "tourneyName": "대회 모드",
     "tourneyDesc": "6종목 연속 · 라이벌과 순위 경쟁"
   },
@@ -216,6 +218,28 @@
     "served": "완성!",
     "perfect": "퍼펙트!",
     "mistake": "앗! 틀렸다",
+    "medal": {
+      "gold": "금메달",
+      "silver": "은메달",
+      "bronze": "동메달",
+      "none": "메달 없음"
+    }
+  },
+  "latte": {
+    "title": "라테아트",
+    "round": "라운드",
+    "score": "점수",
+    "best": "최고 기록",
+    "trace": "선을 따라 그리세요",
+    "designLabel": "디자인",
+    "retry": "다시 그리기",
+    "newBest": "새 최고 기록",
+    "untilMedal": "{medal}까지",
+    "hub": "종목 선택",
+    "perfect": "완벽해요!",
+    "good": "좋아요",
+    "miss": "선을 벗어났어요",
+    "clear": "지우기",
     "medal": {
       "gold": "금메달",
       "silver": "은메달",

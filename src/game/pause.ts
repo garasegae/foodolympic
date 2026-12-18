@@ -133,7 +133,7 @@ export class PauseOverlayScene extends Phaser.Scene {
 }
 
 interface EventHeaderOpts {
-  event: 'burger' | 'pour' | 'rhythm' | 'slice' | 'catch' | 'serve';
+  event: 'burger' | 'pour' | 'rhythm' | 'slice' | 'catch' | 'serve' | 'latte';
   fb: PauseBus;
   athleteId: () => string;
   canPause: () => boolean;

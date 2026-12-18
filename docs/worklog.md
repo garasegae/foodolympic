@@ -643,3 +643,11 @@
 - **셀프테스트(`test/latte.test.ts`, 15종):** 스키마·resample(길이/끝점/퇴화)·makeRound 결정론(동일시드 동일 designIds·hash, 라운드별 디자인수·비복원, 시드차이)·판정(가이드그대로=퍼펙트 coverage≈1·meanDev≈0 / 역방향 동등 / 빗나감 0점 / 빈입력 0점)·**simulateRound run1==run2**·완벽천장≥금컷·메달경계·다음컷·**스탯 무영향**.
 - **게이트:** tsc0 / vitest **227**(기존 212 + 라테 15) / build OK.
 - **상태:** 1단계 완료. 2단계 = LatteScene(임시 도형, 포인터→리샘플 주입)+허브 카드+실기로 **코어 재미(그리는 손맛) 먼저 검증**. 커밋 완료, 푸시·2단계 착수는 마스터 확인 후.
+
+## (57) 종목 7 라테아트 — 2단계 씬+허브+실기(코어 재미 검증) (D-035)
+- **무엇:** 라테아트 1단계 엔진 위에 **LatteScene(임시 도형)+허브 카드+종목선택 와이어링** → 실기로 "그리는 손맛" 먼저 검증(아트 전).
+- **씬(`game/LatteScene.ts`):** 그리기 영역(정사각 AREA)에 디자인 가이드 폴리라인+시작점 표식 → 포인터 드래그로 스트로크 수집(정규화 0..1) → pointerup에 `resolveDesign`(엔진). 완벽/좋음/벗어남 등급+floatScore, 디자인·라운드 진행, showDone(메달·BEST·`recordAthleteResults('latte')`·대회 ctx 가드·다음컷). 온보딩 1회, 일시정지(EventHeader), reduce-motion 존중. 입력은 **씬이 모아 엔진에 주입**(sim/render 분리), 좌표 SSOT.
+- **와이어링:** `palette.ts` LATTE_FEEDBACK · `pause.ts` event 유니온 +latte · `menu.json` hub.latte*+latte 카피 · `GameScene` 타입·디스패치 +latte · `EventHubScene` 7번째 카드 · `main.ts` 등록 · 피드백은 slice 사운드 임시 재사용(정식 SFX는 FOOD-J001).
+- **실기(Playwright, 음소거, seed 고정):** 엔진 RNG 복제로 라운드0 디자인(물결) 좌표 산출 → 가이드 그대로 추적 → **점수 1,236(완벽 추적=퍼펙트)**·채점·다음 진행, 콘솔 0. 가이드/시작점/트레일/HUD 정상. em대시가 밑줄처럼 보여 디자인 라벨 구분자를 `·`로 교체.
+- **게이트:** tsc0 / vitest **227**(라테 15 포함) / build OK.
+- **판정(코어 재미):** 가이드+트레일+즉각 점수로 "따라 그리는 맛" 성립, 완벽추적=퍼펙트/빗나감=저점(엔진 테스트) 확인 → **2단계 통과**. 다음: 메달컷 봇시뮬 + 아트 발주(FOOD-J001). 커밋 완료, 푸시는 마스터 확인 후.
