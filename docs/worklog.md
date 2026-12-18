@@ -634,3 +634,12 @@
 - **문서:** 기획 `product/events-7-10.md` 신규. decisions D-035(OPEN) 등재. roadmap v1.4·STATUS·README 트리거표 갱신.
 - **미결(마스터, 구현 전):** Q1 대회 로스터(10종 랜덤 6발췌 vs 고정 6+단일전용 4), Q2 라테아트 결과물 썸네일 수집(자랑 훅), Q3 종목10 운명.
 - **상태:** 기획 산출물만. 코드 미구현. 커밋 완료, 푸시 확인 후. 마스터 승인 시 7번 엔진부터.
+
+## (56) 종목 7 라테아트 — 결정론 엔진 1단계(엔진+content+셀프테스트) (D-035)
+- **무엇:** 마스터 "4개 순서대로 다 진행" → 7번 라테아트부터 구현 착수. 1단계 = **엔진+content SSOT+결정론 셀프테스트**(씬·아트는 2단계).
+- **엔진(`engine/latte.ts`):** 경로 추적(trace) 순수 엔진. `LatteContentSchema`(zod)·`validateLatteContent`·`resampleStroke`(호길이 균등 N 샘플, 순수·씬/테스트 공유)·`makeLatteRound`(시드로 디자인 비복원 추출)·`resolveStroke/resolveDesign`(가이드↔플레이어 N샘플 짝비교: meanDev·maxDev·coverage·overshoot, **양방향 허용**)·`simulateRound`·`latteMedal`/`lattePointsToNext`·`hashLatte`. 기존 `serve.ts` 패턴 100% 정합.
+- **content(`content/latte-art.json`):** 디자인 6종(동그라미·물결·잎사귀·하트·소용돌이·지그재그) 0..1 정규화 폴리라인, sampleCount 24, scoring(base/wMean/wMax/overshoot/perfectBonus/퍼펙트 임계), 5라운드 커브(designs 1→3·palette 3→6·tolerance 0.10→0.06·minCoverage 0.72→0.88). **메달컷은 placeholder(gold7000/silver5200/bronze3800) — 구현·플레이 후 봇시뮬 확정** 주석 명시.
+- **적색선:** 순수·결정론(무작위원=시드 RNG만, `Date.now()` 없음)·sim/render 분리·입력 주입(리샘플 샘플 배열)·좌표 0..1 SSOT·스탯 무영향(content statMods 없음→`latteModsFromStats` NEUTRAL, "스탯 바꿔도 동일 점수" 테스트로 고정).
+- **셀프테스트(`test/latte.test.ts`, 15종):** 스키마·resample(길이/끝점/퇴화)·makeRound 결정론(동일시드 동일 designIds·hash, 라운드별 디자인수·비복원, 시드차이)·판정(가이드그대로=퍼펙트 coverage≈1·meanDev≈0 / 역방향 동등 / 빗나감 0점 / 빈입력 0점)·**simulateRound run1==run2**·완벽천장≥금컷·메달경계·다음컷·**스탯 무영향**.
+- **게이트:** tsc0 / vitest **227**(기존 212 + 라테 15) / build OK.
+- **상태:** 1단계 완료. 2단계 = LatteScene(임시 도형, 포인터→리샘플 주입)+허브 카드+실기로 **코어 재미(그리는 손맛) 먼저 검증**. 커밋 완료, 푸시·2단계 착수는 마스터 확인 후.
