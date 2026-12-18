@@ -1,0 +1,7 @@
+{
+  "generatedImages": ["assets/latte_canvas.png", "assets/hub_thumb_latte.png"],
+  "imageSource": "OpenAI ImageGen. The existing FOOD-G001 thumbnail set the visual direction for the latte icon.",
+  "authoredImages": ["latte_guide", "latte_start", "latte_cream", "latte_fx_perfect", "latte_fx_good", "latte_fx_miss"],
+  "authoredImageSource": "Original vector artwork rasterized to transparent PNG for this request.",
+  "soundSource": "Original offline synthesis at 44.1 kHz, mono. No external samples. Encoded in Ogg Vorbis and MP3."
+}

@@ -1,0 +1,22 @@
+{
+  "assets/hub_thumb_latte.png": "43557665a1ae3bd83d46ee9f2536a4aec219e5f3230744db72ac8f2dd2cfed39",
+  "assets/latte_canvas.png": "3ca1fcfabe78951728479057bffc59455d4254b5f143643fc4c9a28d2ec21068",
+  "assets/latte_cream.png": "33fb5e2700e6332d1277b62d80cc92eb06b5fcb2164215810a9c080a402c7cbe",
+  "assets/latte_fx_good.png": "16650361830a3a4dc2a006c2e2827385d5c978c1455e928b4698a3ccc9c3a194",
+  "assets/latte_fx_miss.png": "e40a3ae9b06aaf243659e8924635cbaa48fc63cd5a4deae8947fa5b1d298a4a7",
+  "assets/latte_fx_perfect.png": "e700c73352625ad57b28cba6941c9ae7462cdd3e5592171a426063214cd53209",
+  "assets/latte_guide.png": "23c876376520cf631270ebaecb69d45ebc85162d92b28f5c829bc34aed9ddbca",
+  "assets/latte_start.png": "7c6acc639c34678669b84d834303d446e969b23090190746e4a3c254d2941ff4",
+  "assets.json": "909d47ac2d8b6e9dcb343f1752afe11829f0e38268aca6c1efef4b780ff25b2c",
+  "provenance.json": "69f56067c0abc1ce71d040daae4966e4bab8265a44d452e555248dfe1455a50d",
+  "sfx/latte_draw.mp3": "0c3b684147af2beeaf81388ce9860fd5ac6551e4aa5001c5b43b1e42aadcaf15",
+  "sfx/latte_draw.ogg": "d89a52c130537c639746ee01786f63fe1860222d3e952f63e3cc2789c9106595",
+  "sfx/latte_good.mp3": "171a4ca1abaf3f9ca713e816763cea7f8263600752d92c453217eaaf15419a60",
+  "sfx/latte_good.ogg": "902fe3a475dcca11afc98daabe5a91207db483657fc378e44a2cdd26a99b5ff8",
+  "sfx/latte_miss.mp3": "8b8aadb95f8d2d159ab04bd169d92e1ba2a0c2c58fed4690a03c9ac417e74b8b",
+  "sfx/latte_miss.ogg": "e8971d25e26dd16c2004e2bf975633d5f8558f0738f01c166c2dd8f7ad192cf8",
+  "sfx/latte_perfect.mp3": "b669b7a5745e60c94a2903fc217164eeeb20ec8f9220616d8a737e4b063bf47d",
+  "sfx/latte_perfect.ogg": "a0273718d9a70cf80a618193fb264799f454fc6df93d7d5d35d56e03d9887f9e",
+  "sfx/latte_round_clear.mp3": "44f6adde0e9c3debe38ddd950c52e01d3efa7b83994c1ed597c901e1e3a5f6cd",
+  "sfx/latte_round_clear.ogg": "fb99a612abd062f013bcc8811d9ff4c8df2a1cad424fe1278b7122d3e5a5bb87"
+}

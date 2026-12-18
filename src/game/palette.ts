@@ -61,8 +61,6 @@ export const LATTE_FEEDBACK = {
   perfect: '#8a5507',
   good: '#176a51',
   miss: '#a43c2e',
-  guide: '#b9a06a',
-  stroke: '#6e4b2a',
 } as const;
 
 export const MENU_COLOR = {
