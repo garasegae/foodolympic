@@ -10,8 +10,8 @@
     "partialWeight": 0.6,
     "perfectEven": 0.8
   },
-  "_medals_note": "placeholder — 봇시뮬 후 확정(D-035, 6종 균일화)",
-  "medals": { "gold": 5900, "silver": 4300, "bronze": 3000 },
+  "_medals_note": "봇시뮬 확정(D-035): 동=캐주얼p10·은=캐주얼p65·금=숙련p55. 캐주얼 0/34/56/10·숙련 55/45. 순제스처라 숙련 분포 좁음.",
+  "medals": { "gold": 7450, "silver": 5250, "bronze": 3600 },
   "rounds": {
     "count": 5,
     "tiers": [

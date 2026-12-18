@@ -55,8 +55,8 @@
     "perfectCoverage": 0.96,
     "perfectOvershoot": 0.08
   },
-  "_medals_note": "미정(placeholder) — 구현·플레이 후 동일실력 봇시뮬로 6종과 균일화 확정(D-032/033 방식).",
-  "medals": { "gold": 7000, "silver": 5200, "bronze": 3800 },
+  "_medals_note": "동일실력 봇시뮬 확정(D-035, 6종 균일화): 동=캐주얼p10·은=캐주얼p65·금=숙련p55. 캐주얼 0/36/53/11·숙련 45/55.",
+  "medals": { "gold": 9500, "silver": 4950, "bronze": 4150 },
   "rounds": {
     "count": 5,
     "tiers": [
