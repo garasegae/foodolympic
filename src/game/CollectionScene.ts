@@ -12,12 +12,18 @@ import { burgerFeedback } from './burgerArt';
 import { bindMenuPress } from './menuPress';
 import { MENU_COLOR as C } from './palette';
 import { mountFestivalBackdrop } from './festivalBackdrop';
-import { COLLECTION_ART, collectionFrame, displayCostume, loadCollectionArt, loadPortrait, portrait } from './collectionArt';
+import { COLLECTION_ART, displayCostume, loadCollectionArt, loadPortrait, portrait } from './collectionArt';
 
 const COPY = menu.collection;
 const ROSTER = validateCharacters(rawChars).roster;
 const EVENT_NAMES: Record<string, string> = menu.hub;
 const MEDALS = ['gold', 'silver', 'bronze'] as const;
+const CENTER = 360;
+const CONTENT_WIDTH = 640;
+const CONTENT_LEFT = CENTER - CONTENT_WIDTH / 2;
+const INNER_LEFT = CONTENT_LEFT + 24;
+const INNER_RIGHT = CENTER + CONTENT_WIDTH / 2 - 24;
+const MIN_TOUCH = 104;
 const format = (n: number) => n.toLocaleString('ko-KR');
 const levelLabel = (xp: number) => COPY.level.replace('{n}', format(athleteLevel(xp).level));
 
@@ -57,31 +63,40 @@ abstract class CollectionMenu extends Phaser.Scene {
 
   protected header(title: string, back: () => void) {
     mountFestivalBackdrop(this, 'bg', true);
-    this.add.rectangle(360, 640, 720, 1280, toInt(C.overlay), 0.24).setDepth(1);
-    this.frame(360, 101, 656, 110);
-    this.add.image(87, 101, 'icon_back').setDisplaySize(37, 37).setDepth(8);
-    this.zone(86, 101, 104, 104, back);
-    this.label(139, 101, title, 49, C.ink, 8, 0);
-    const balance = this.label(646, 102, format(getCoins()), 30, C.ink, 9, 1);
-    const width = Math.max(152, balance.width + 60);
-    this.plate(659 - width / 2, 102, width, 56, 8, C.courtTint);
-    this.add.image(659 - width + 25, 102, 'icon_coin').setDisplaySize(38, 38).setDepth(9);
+    this.frame(CENTER, 98, CONTENT_WIDTH, 96);
+    this.add.image(87, 98, 'icon_back').setDisplaySize(34, 34).setDepth(8);
+    this.zone(87, 98, MIN_TOUCH, MIN_TOUCH, back);
+    this.label(133, 98, title, 42, C.ink, 8, 0);
+    const balance = this.label(INNER_RIGHT - 12, 98, format(getCoins()), 28, C.primaryEdge, 9, 1);
+    this.fit(balance, 136);
+    const width = Math.max(116, balance.displayWidth + 58);
+    this.plate(INNER_RIGHT - width / 2, 98, width, 50, 8, C.courtTint, { radius: 25, border: C.courtTint });
+    this.add.image(INNER_RIGHT - width + 25, 98, 'icon_coin').setDisplaySize(32, 32).setDepth(9);
   }
 
   protected label(x: number, y: number, text: string, size: number, color: string = C.ink, depth = 8, origin = 0.5) {
-    return this.add.text(x, y, text, { fontFamily: FONT, fontSize: `${size}px`, color }).setOrigin(origin, 0.5).setDepth(depth);
+    return this.add.text(x, y, text, { fontFamily: FONT, fontSize: `${size}px`, color, resolution: 2 })
+      .setOrigin(origin, 0.5).setDepth(depth);
   }
 
-  protected frame(x: number, y: number, w: number, h: number, depth = 4) {
-    return collectionFrame(this, 'meta_card_frame', x, y, w, h, depth);
+  protected fit(label: Phaser.GameObjects.Text, width: number) {
+    if (label.width > width) label.setScale(width / label.width);
+    return label;
   }
 
-  protected plate(x: number, y: number, w: number, h: number, depth: number, color: string) {
+  protected frame(x: number, y: number, w: number, h: number, depth = 4, active = false) {
+    return this.plate(x, y, w, h, depth, active ? C.white : C.paper,
+      { border: active ? C.primary : C.paperEdge, shadow: true });
+  }
+
+  protected plate(x: number, y: number, w: number, h: number, depth: number, color: string,
+    { radius = 26, border = C.paperEdge, shadow = false }: { radius?: number; border?: string; shadow?: boolean } = {}) {
     const g = this.add.graphics().setDepth(depth);
-    const r = Math.min(27, h / 2);
+    const r = Math.min(radius, h / 2);
     const [left, top] = [x - w / 2, y - h / 2];
+    if (shadow) g.fillStyle(toInt(C.shadow), 0.26).fillRoundedRect(left, top + 5, w, h, r);
     g.fillStyle(toInt(color)).fillRoundedRect(left, top, w, h, r);
-    g.lineStyle(2, toInt(color === C.primary ? C.primaryEdge : C.paperEdge), 0.75).strokeRoundedRect(left, top, w, h, r);
+    g.lineStyle(2, toInt(border), 0.74).strokeRoundedRect(left + 1, top + 1, w - 2, h - 2, r - 1);
     return g;
   }
 
@@ -100,21 +115,27 @@ abstract class CollectionMenu extends Phaser.Scene {
   protected button(x: number, y: number, w: number, h: number, label: string, run: () => void,
     primary = true, depth = 10) {
     return [
-      this.plate(x, y, w, h, depth, primary ? C.primary : C.paper),
-      this.label(x, y, label, h >= 84 ? 37 : 30, primary ? C.white : C.ink, depth + 1),
-      this.zone(x, y, w, h, run, depth + 2),
+      this.plate(x, y, w, h, depth, primary ? C.primary : C.paper,
+        { border: primary ? C.primaryEdge : C.paperEdge, shadow: true }),
+      this.fit(this.label(x, y, label, h >= 90 ? 36 : 31, primary ? C.white : C.ink, depth + 1), w - 28),
+      this.zone(x, y, w, Math.max(h, MIN_TOUCH), run, depth + 2),
     ];
   }
 
   protected gauge(x: number, y: number, w: number, fraction: number, h = 20) {
-    collectionFrame(this, 'meta_progress_track', x, y, w, h, 8);
+    const gauge = this.add.graphics().setDepth(8);
+    const left = x - w / 2;
+    gauge.fillStyle(toInt(C.courtTint)).fillRoundedRect(left, y - h / 2, w, h, h / 2);
     const fill = Math.max(0, Math.min(1, fraction)) * w;
-    if (fill > 0) this.add.image(x - w / 2, y, 'meta_progress_fill').setOrigin(0, 0.5).setDisplaySize(fill, h).setDepth(9);
+    if (fill > 0) {
+      gauge.fillStyle(toInt(C.primary)).fillRoundedRect(left, y - h / 2, fill, h, Math.min(fill, h) / 2);
+    }
   }
 
-  protected ribbon(x: number, y: number, label: string, width = 168) {
-    collectionFrame(this, 'meta_title_ribbon', x, y, width, 38, 8);
-    this.label(x, y - 2, label, 22, C.ink, 9);
+  protected badge(x: number, y: number, label: string, active: boolean) {
+    const text = this.fit(this.label(x, y, label, 22, active ? C.white : C.ink, 9), 130);
+    const color = active ? C.primary : C.brass;
+    this.plate(x, y, text.displayWidth + 32, 34, 8, color, { radius: 17, border: color });
   }
 
   protected purchase(title: string, price: number, icon: string, submit: () => void) {
@@ -127,10 +148,11 @@ abstract class CollectionMenu extends Phaser.Scene {
     };
     const backdrop = this.add.rectangle(360, 640, 720, 1280, toInt(C.overlay), 0.66).setDepth(30).setInteractive();
     const card = this.frame(360, 625, 586, 466, 31);
-    card.setInteractive();
+    const { framePx: [w, h] } = COLLECTION_ART[icon];
+    const scale = 98 / Math.max(w, h);
     this.modal.push(backdrop, card,
-      this.label(360, 460, title, 44, C.ink, 33),
-      this.add.image(360, 571, icon).setDisplaySize(104, 104).setDepth(33),
+      this.fit(this.label(360, 460, title, 40, C.ink, 33), 506),
+      this.add.image(360, 571, icon).setDisplaySize(w * scale, h * scale).setDepth(33),
       this.label(360, 672, COPY.wallet.replace('{n}', format(balance)), 32, C.secondary, 33),
       this.label(360, 722, (canBuy ? COPY.buyPrice : COPY.insufficient).replace('{n}', format(canBuy ? price : price - balance)), 29, canBuy ? C.primaryEdge : C.ink, 33));
     if (canBuy) {
@@ -150,46 +172,49 @@ export class CollectionScene extends CollectionMenu {
     const unlocked = ROSTER.filter((char) => isAthleteUnlocked(char.id));
     const active = ROSTER.find((char) => char.id === getActiveAthlete()) ?? unlocked[0];
     const completeness = unlocked.length / ROSTER.length;
-    this.frame(360, 244, 656, 138);
-    this.label(61, 216, COPY.completion, 34, C.ink, 8, 0);
-    this.label(654, 216, `${COPY.owned.replace('{have}', String(unlocked.length)).replace('{total}', String(ROSTER.length))}  ·  ${Math.round(completeness * 100)}%`, 29, C.primaryEdge, 8, 1);
-    this.gauge(360, 272, 594, completeness, 23);
+    this.frame(CENTER, 239, CONTENT_WIDTH, 128);
+    this.label(INNER_LEFT, 216, COPY.completion, 32, C.ink, 8, 0);
+    const collected = COPY.owned.replace('{have}', String(unlocked.length)).replace('{total}', String(ROSTER.length));
+    this.label(INNER_RIGHT, 216, `${collected} · ${Math.round(completeness * 100)}%`, 28, C.primaryEdge, 8, 1);
+    this.gauge(CENTER, 267, INNER_RIGHT - INNER_LEFT, completeness, 18);
 
-    this.label(40, 363, COPY.roster, 38, C.white, 8, 0).setShadow(0, 2, C.overlay, 4);
-    ROSTER.forEach((char, i) => this.rosterCard(char, 138 + i * 222, 553, char.id === active.id));
+    this.label(CONTENT_LEFT, 350, COPY.roster, 35, C.white, 8, 0).setShadow(0, 2, C.overlay, 4, false, true);
+    const gap = 16;
+    const width = (CONTENT_WIDTH - gap * 2) / 3;
+    ROSTER.forEach((char, i) => this.rosterCard(char, CONTENT_LEFT + width / 2 + i * (width + gap), width, char.id === active.id));
 
     const progress = getAthleteProgress(active.id);
-    this.frame(360, 907, 656, 306);
-    this.add.ellipse(172, 899, 224, 215, toInt(C.courtTint)).setDepth(5);
-    this.add.ellipse(172, 994, 171, 27, toInt(C.primary), 0.18).setDepth(5);
-    const model = portrait(this, active.id, 172, 1002, 185, 6);
+    this.frame(CENTER, 880, CONTENT_WIDTH, 286);
+    this.add.ellipse(180, 874, 225, 210, toInt(C.courtTint)).setDepth(5);
+    this.add.ellipse(180, 965, 160, 22, toInt(C.primary), 0.16).setDepth(5);
+    const model = portrait(this, active.id, 180, 968, 185, 6);
     const costume = equippedCostume(active.id, progress);
     if (costume) displayCostume(this, model, costume.id);
-    this.label(309, 821, COPY.active, 28, C.primaryEdge, 8, 0);
-    this.label(309, 874, active.name, 52, C.ink, 8, 0);
-    this.label(309, 924, `${levelLabel(progress.xp)}  ·  ${COPY.playsValue.replace('{n}', format(progress.plays))}`, 30, C.secondary, 8, 0);
-    this.button(477, 994, 330, 90, COPY.detail, () => this.openAthlete(active.id));
-    this.button(360, 1185, 656, 102, this.route.target === 'hub' ? COPY.home : menu.hub.tourneyName, () => this.leave(), false);
+    this.label(320, 785, COPY.active, 26, C.primary, 8, 0);
+    this.label(320, 828, active.name, 47, C.ink, 8, 0);
+    this.fit(this.label(320, 870, `${levelLabel(progress.xp)} · ${COPY.playsValue.replace('{n}', format(progress.plays))}`, 27, C.secondary, 8, 0), 328);
+    this.button(488, 953, 336, 82, COPY.detail, () => this.openAthlete(active.id));
+    this.button(CENTER, 1135, CONTENT_WIDTH, 94, this.route.target === 'hub' ? COPY.home : menu.hub.tourneyName, () => this.leave(), false);
   }
 
-  private rosterCard(char: Character, x: number, y: number, active: boolean) {
+  private rosterCard(char: Character, x: number, width: number, active: boolean) {
     const owned = isAthleteUnlocked(char.id);
     const progress = getAthleteProgress(char.id);
-    this.frame(x, y, 208, 324);
-    this.add.ellipse(x, y - 28, 172, 161, toInt(owned ? C.courtTint : C.inactive)).setDepth(5);
-    const model = portrait(this, char.id, x, y + 35, 132, 6, owned ? undefined : C.overlay);
+    this.frame(x, 544, width, 310, 4, active);
+    this.add.ellipse(x, 518, 164, 159, toInt(owned ? C.courtTint : C.inactive)).setDepth(5);
+    const model = portrait(this, char.id, x, 582, 130, 6, owned ? undefined : C.overlay);
     if (owned) {
       const costume = equippedCostume(char.id, progress);
       const title = equippedTitle(progress);
       if (costume) displayCostume(this, model, costume.id);
-      if (active) this.ribbon(x, y - 130, COPY.active, 162);
-      else if (title) this.ribbon(x, y - 130, title.name, 162);
+      if (active) this.badge(x, 420, COPY.active, true);
+      else if (title) this.badge(x, 420, title.name, false);
     } else {
-      this.add.image(x, y - 18, 'icon_lock').setDisplaySize(48, 48).setDepth(7);
+      this.add.image(x, 528, 'icon_lock').setDisplaySize(42, 42).setDepth(7);
     }
-    this.label(x, y + 76, char.name, 36);
-    this.label(x, y + 124, owned ? levelLabel(progress.xp) : COPY.price.replace('{n}', format(shopItem(char.id)?.price ?? 0)), 27, C.primaryEdge);
-    this.zone(x, y, 208, 324, () => {
+    this.label(x, 621, char.name, 34);
+    this.label(x, 660, owned ? levelLabel(progress.xp) : COPY.price.replace('{n}', format(shopItem(char.id)?.price ?? 0)), 26, C.primaryEdge);
+    this.zone(x, 544, width, 310, () => {
       if (isAthleteUnlocked(char.id)) { this.openAthlete(char.id); return; }
       const item = shopItem(char.id);
       if (item) this.purchase(COPY.confirmRecruit.replace('{name}', char.name), item.price, 'icon_lock', () => {
@@ -224,71 +249,75 @@ export class AthleteDetailScene extends CollectionMenu {
     this.showStage(char, progress, active);
     this.showRecords(progress);
     this.showStyle(char, progress);
-    this.button(360, 1195, 656, 105, COPY.use, () => {
+    this.button(CENTER, 1186, CONTENT_WIDTH, 96, COPY.use, () => {
       if (setActiveAthlete(char.id)) this.leave();
     });
   }
 
   private showStage(char: Character, progress: AthleteProgress, active: boolean) {
-    const stage = { x: 36, y: 163, width: 648, height: 410 };
+    const stage = { x: CONTENT_LEFT, y: 168, width: CONTENT_WIDTH, height: 405 };
     const map = COLLECTION_ART.meta_detail_bg;
     const [px, py] = map.podiumAnchorPx!;
     const bg = this.add.image(stage.x, stage.y, 'meta_detail_bg').setOrigin(0).setDisplaySize(stage.width, stage.height).setDepth(4);
     const clip = this.make.graphics({}, false);
-    clip.fillStyle(0xffffff).fillRoundedRect(stage.x, stage.y, stage.width, stage.height, 30);
+    clip.fillStyle(0xffffff).fillRoundedRect(stage.x, stage.y, stage.width, stage.height, 26);
     bg.setMask(clip.createGeometryMask());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { bg.clearMask(true); clip.destroy(); });
     const edge = this.add.graphics().setDepth(7);
-    edge.lineStyle(4, toInt(C.paper)).strokeRoundedRect(stage.x, stage.y, stage.width, stage.height, 30);
+    edge.lineStyle(2, toInt(C.paper)).strokeRoundedRect(stage.x + 1, stage.y + 1, stage.width - 2, stage.height - 2, 25);
     const x = stage.x + stage.width * px / map.framePx[0];
     const y = stage.y + stage.height * py / map.framePx[1];
     this.add.ellipse(x, y + 4, 174, 21, toInt(C.shadow), 0.23).setDepth(5);
     const model = portrait(this, char.id, x, y, 285, 6);
     const costume = equippedCostume(char.id, progress);
     if (costume) displayCostume(this, model, costume.id);
-    if (active) this.ribbon(134, 197, COPY.active, 164);
+    if (active) this.badge(126, 204, COPY.active, true);
     const title = equippedTitle(progress);
-    if (title) this.ribbon(586, 197, title.name, 166);
-    this.frame(360, 643, 656, 120);
-    this.label(57, 618, char.name, 48, C.ink, 8, 0);
-    this.label(657, 618, char.kind, 26, C.secondary, 8, 1);
-    this.label(57, 672, char.tagline ?? char.kind, 30, C.primaryEdge, 8, 0);
+    if (title) this.badge(594, 204, title.name, false);
+    this.frame(CENTER, 647, CONTENT_WIDTH, 104);
+    this.label(INNER_LEFT, 628, char.name, 42, C.ink, 8, 0);
+    this.label(INNER_RIGHT, 628, char.kind, 25, C.secondary, 8, 1);
+    this.fit(this.label(INNER_LEFT, 671, char.tagline ?? char.kind, 26, C.primaryEdge, 8, 0), INNER_RIGHT - INNER_LEFT);
   }
 
   private showRecords(progress: AthleteProgress) {
-    this.frame(360, 811, 656, 190);
-    this.label(56, 746, COPY.records, 33, C.ink, 8, 0);
-    this.label(660, 746, COPY.playsValue.replace('{n}', format(progress.plays)), 27, C.primaryEdge, 8, 1);
+    this.frame(CENTER, 810, CONTENT_WIDTH, 182);
+    this.label(INNER_LEFT, 750, COPY.records, 32, C.ink, 8, 0);
+    this.label(INNER_RIGHT, 750, COPY.playsValue.replace('{n}', format(progress.plays)), 27, C.primaryEdge, 8, 1);
     const level = athleteLevel(progress.xp);
-    this.add.image(89, 806, 'meta_level_ring').setDisplaySize(67, 67).setDepth(8);
-    this.label(89, 805, format(level.level), 31, C.white, 9);
-    this.label(135, 790, `XP ${level.xp} / ${level.goal}`, 26, C.secondary, 8, 0);
-    this.gauge(231, 820, 190, level.xp / level.goal, 16);
+    this.add.image(95, 808, 'meta_level_ring').setDisplaySize(59, 59).setDepth(8);
+    this.fit(this.label(95, 807, format(level.level), 29, C.white, 9), 35);
+    this.label(136, 796, `XP ${level.xp} / ${level.goal}`, 24, C.secondary, 8, 0);
+    this.gauge(222, 824, 172, level.xp / level.goal, 14);
     MEDALS.forEach((tier, i) => {
-      const x = 364 + i * 103;
-      this.add.image(x, 804, `medal_${tier}`).setDisplaySize(45, 45).setDepth(8);
-      this.label(x + 48, 805, format(progress.medals[tier]), 28);
+      const x = 351 + i * 104;
+      this.add.image(x, 808, `medal_${tier}`).setDisplaySize(40, 40).setDepth(8);
+      this.fit(this.label(x + 29, 808, format(progress.medals[tier]), 26, C.ink, 8, 0), 58);
     });
     const best = Object.entries(progress.best).sort((a, b) => b[1] - a[1])[0];
     const record = best ? COPY.bestValue.replace('{score}', format(best[1]))
       .replace('{event}', EVENT_NAMES[`${best[0]}Name`] ?? COPY.best) : COPY.unplayed;
-    this.label(57, 869, record, 27, C.primaryEdge, 8, 0);
     const date = progress.acquiredAt ?? progress.firstPlayedAt;
+    const recordLabel = this.label(INNER_LEFT, 869, record, 25, C.primaryEdge, 8, 0);
     if (date && Number.isFinite(Date.parse(date))) {
-      this.label(660, 869, (progress.acquiredAt ? COPY.acquired : COPY.since).replace('{date}', new Date(date).toLocaleDateString('ko-KR')), 23, C.secondary, 8, 1);
+      const dateLabel = this.label(INNER_RIGHT, 869, (progress.acquiredAt ? COPY.acquired : COPY.since)
+        .replace('{date}', new Date(date).toLocaleDateString('ko-KR')), 21, C.secondary, 8, 1);
+      this.fit(recordLabel, INNER_RIGHT - INNER_LEFT - dateLabel.width - 18);
     }
   }
 
   private showStyle(char: Character, progress: AthleteProgress) {
-    this.frame(360, 1027, 656, 211);
-    this.label(56, 949, COPY.style, 33, C.ink, 8, 0);
+    this.frame(CENTER, 1018, CONTENT_WIDTH, 190);
+    this.label(INNER_LEFT, 953, COPY.style, 32, C.ink, 8, 0);
+    const gap = 14;
+    const width = (INNER_RIGHT - INNER_LEFT - 2 * gap) / 3;
     const costume = COSTUMES.find((item) => item.athleteId === char.id);
     const selected = equippedCostume(char.id, progress)?.id;
     if (costume) {
       const key = `costume_${costume.id}`;
       const owned = progress.ownedCostumes.includes(costume.id);
       const caption = owned ? (selected === costume.id ? COPY.unequip : COPY.equip) : COPY.price.replace('{n}', format(costume.price));
-      this.styleSlot(145, costume.name, caption, selected === costume.id, () => {
+      this.styleSlot(INNER_LEFT + width / 2, width, costume.name, caption, selected === costume.id, () => {
         const select = () => {
           if (equipCostume(char.id, costume.id).ok) this.refresh();
         };
@@ -299,24 +328,22 @@ export class AthleteDetailScene extends CollectionMenu {
     ATHLETE_TITLES.forEach((title, index) => {
       const owned = titleUnlocked(title, progress);
       const selected = equippedTitle(progress)?.id === title.id;
-      this.styleSlot(360 + index * 215, title.name, owned ? (selected ? COPY.unequip : COPY.equip) : title.requirement,
+      this.styleSlot(CENTER + index * (width + gap), width, title.name,
+        owned ? (selected ? COPY.unequip : COPY.equip) : title.requirement,
         selected, owned ? () => { if (equipTitle(char.id, title.id)) this.refresh(); } : undefined,
         owned ? 'meta_title_ribbon' : 'icon_lock');
     });
   }
 
-  private styleSlot(x: number, label: string, caption: string, selected: boolean, action: (() => void) | undefined, icon: string) {
-    collectionFrame(this, 'meta_slot', x, 1037, 196, 119, 6);
-    if (selected) {
-      const g = this.add.graphics().setDepth(7);
-      g.lineStyle(4, toInt(C.primary)).strokeRoundedRect(x - 96, 979, 192, 115, 21);
-    }
+  private styleSlot(x: number, width: number, label: string, caption: string, selected: boolean, action: (() => void) | undefined, icon: string) {
+    const fill = action ? C.courtTint : C.white;
+    this.plate(x, 1041, width, 106, 6, fill, { radius: 17, border: selected ? C.primary : C.paperEdge });
     const { framePx: [w, h] } = COLLECTION_ART[icon];
-    const scale = Math.min(62 / w, 33 / h);
-    this.add.image(x, 1005, icon).setDisplaySize(w * scale, h * scale).setDepth(8);
-    this.label(x, 1041, label, 26);
-    this.label(x, 1073, caption, 22, C.secondary);
-    if (action) this.zone(x, 1037, 196, 119, action);
+    const scale = Math.min(61 / w, 31 / h);
+    this.add.image(x, 1011, icon).setDisplaySize(w * scale, h * scale).setDepth(8);
+    this.fit(this.label(x, 1044, label, 25), width - 20);
+    this.fit(this.label(x, 1072, caption, 22, C.secondary), width - 20);
+    if (action) this.zone(x, 1041, width, 106, action);
   }
 
   private refresh() {

@@ -13,7 +13,7 @@
     { "id": "macaron_bow", "athleteId": "macaron", "name": "베리 리본", "price": 45 }
   ],
   "titles": [
-    { "id": "gold-debut", "name": "황금 데뷔", "gold": 1, "plays": 0, "requirement": "이 선수로 금메달 1개" },
-    { "id": "festival-regular", "name": "축제 단골", "gold": 0, "plays": 5, "requirement": "이 선수로 5경기 완주" }
+    { "id": "gold-debut", "name": "황금 데뷔", "gold": 1, "plays": 0, "requirement": "금메달 1개 획득" },
+    { "id": "festival-regular", "name": "축제 단골", "gold": 0, "plays": 5, "requirement": "5경기 완주" }
   ]
 }
