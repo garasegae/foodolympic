@@ -37,18 +37,21 @@ const MedalPointsSchema = z.object({
   none: z.number().nonnegative(),
 });
 
-export const TournamentConfigSchema = z.object({
-  order: z.array(z.string()).min(1),
-  medalPoints: MedalPointsSchema,
-  rivalSim: z.object({
-    skillWeight: z.number().min(0).max(1),
-    cuts: z.object({
-      gold: z.number().min(0).max(1),
-      silver: z.number().min(0).max(1),
-      bronze: z.number().min(0).max(1),
+export const TournamentConfigSchema = z
+  .object({
+    pool: z.array(z.string()).min(1), // 대회에 등장 가능한 전체 종목 풀(10종)
+    count: z.number().int().positive(), // 한 대회에서 치르는 종목 수(풀에서 시드 발췌)
+    medalPoints: MedalPointsSchema,
+    rivalSim: z.object({
+      skillWeight: z.number().min(0).max(1),
+      cuts: z.object({
+        gold: z.number().min(0).max(1),
+        silver: z.number().min(0).max(1),
+        bronze: z.number().min(0).max(1),
+      }),
     }),
-  }),
-});
+  })
+  .refine((c) => c.count <= c.pool.length, { message: 'count는 pool 길이 이하여야 한다' });
 
 export const RivalSchema = z.object({
   id: z.string(),
@@ -99,10 +102,26 @@ export interface RivalResult {
   points: number;
 }
 
+// 대회 시드로 pool에서 count개 종목을 결정론 추출(부분 Fisher–Yates). 추출 순서를 유지해 대진 순서도 시드마다 달라진다.
+// 오늘의 대회는 날짜 시드 → 전 세계 동일 발췌. 자유 대회는 시작 시 뽑은 시드로 동일 세트를 치른다.
+export function selectEventOrder(cfg: TournamentConfig, seed: number): string[] {
+  const pool = [...cfg.pool];
+  const n = Math.min(cfg.count, pool.length);
+  const rng = makeRng(mix32((seed ^ 0x9e3779b9) >>> 0));
+  for (let i = 0; i < n; i++) {
+    const j = i + rng.int(pool.length - i);
+    const t = pool[i];
+    pool[i] = pool[j];
+    pool[j] = t;
+  }
+  return pool.slice(0, n);
+}
+
 // 라이벌 한 명의 대회 전체 성적(종목별 메달 + 합산 포인트). 결정론.
+// 라이벌은 "어떤 종목인지"가 아니라 "몇 종목인지(count)"에만 의존 — 발췌가 바뀌어도 밸런스 불변.
 export function simulateRival(cfg: TournamentConfig, rival: Rival, seed: number): RivalResult {
   const base = mix32((seed ^ hashId(rival.id)) >>> 0);
-  const perEvent = cfg.order.map((_, i) => rivalMedalForEvent(cfg, rival.skill, eventSeed(base, i)));
+  const perEvent = Array.from({ length: cfg.count }, (_, i) => rivalMedalForEvent(cfg, rival.skill, eventSeed(base, i)));
   const points = perEvent.reduce((sum, m) => sum + medalPoints(cfg, m), 0);
   return { id: rival.id, name: rival.name, kind: rival.kind, perEvent, points };
 }
@@ -153,5 +172,5 @@ export const NEUTRAL_MEDALS: MedalTier[] = [];
 
 // 대회 전체에서 가능한 최대 포인트(종목 수 × 금메달).
 export function maxTournamentPoints(cfg: TournamentConfig): number {
-  return cfg.order.length * cfg.medalPoints.gold;
+  return cfg.count * cfg.medalPoints.gold;
 }

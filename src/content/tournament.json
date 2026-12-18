@@ -1,5 +1,6 @@
 {
-  "order": ["burger", "pour", "rhythm", "slice", "catch", "serve"],
+  "pool": ["burger", "pour", "rhythm", "slice", "catch", "serve", "latte", "roll", "grill", "noodle"],
+  "count": 6,
   "medalPoints": { "gold": 3, "silver": 2, "bronze": 1, "none": 0 },
   "rivalSim": {
     "skillWeight": 0.62,

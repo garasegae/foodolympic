@@ -9,7 +9,7 @@ import { burgerTexture } from './burgerArt';
 import { validateCharacters } from '../engine/characters';
 import rawChars from '../content/characters.json';
 import menu from '../content/menu.json';
-import { TOURNEY, startTournamentEvent, type TournamentCtx } from './tournamentFlow';
+import { startTournamentEvent, tournamentEvents, type TournamentCtx } from './tournamentFlow';
 import { todayKey, readStreak } from './daily';
 import { equippedCostume, equippedTitle, getActiveAthlete, getAthleteProgress, getCoins } from '../meta/economy';
 
@@ -25,8 +25,12 @@ const EVENT_THUMB: Record<string, string> = {
   slice: 'hub_thumb_slice',
   catch: 'hub_thumb_catch',
   serve: 'hub_thumb_serve',
+  latte: 'hub_thumb_latte',
+  roll: 'hub_thumb_roll',
+  grill: 'hub_thumb_grill',
+  noodle: 'hub_thumb_noodle',
 };
-// 썸네일 원화가 아직 없는 종목(받기·서빙 프로토)은 컬러 도트로 폴백.
+// 썸네일 로드 실패 시 컬러 도트 폴백(현재 전 종목 원화 보유).
 const EVENT_DOT: Record<string, number> = {
   catch: 0x6fcf97,
   serve: 0xf2994a,
@@ -35,9 +39,11 @@ const EVENT_DOT: Record<string, number> = {
 export class TournamentScene extends Phaser.Scene {
   private selectedId = 'gimbap';
   private modeObjects: Phaser.GameObjects.GameObject[] = [];
+  private eventObjects: Phaser.GameObjects.GameObject[] = [];
   private cx = 360;
   private mode: 'free' | 'daily' = 'free';
   private daySeed = 0;
+  private runSeed = 0; // 이 로비에서 시작할 대회 시드(미리보기·진행 동일 세트)
 
   constructor() { super('tournament'); }
 
@@ -45,6 +51,8 @@ export class TournamentScene extends Phaser.Scene {
     this.mode = data.mode ?? 'free';
     // 오늘의 대회: 로컬 날짜(YYYYMMDD) 시드 — 전 세계 동일 대진. 테스트용 seed 주입 허용.
     this.daySeed = (data.seed ?? Number(todayKey())) >>> 0;
+    // 자유 대회는 로비 진입 시 시드 고정 → 미리보기 종목 == 실제 치를 종목.
+    this.runSeed = this.mode === 'daily' ? this.daySeed : (Date.now() >>> 0);
     this.selectedId = getActiveAthlete();
     this.modeObjects = [];
   }
@@ -52,7 +60,8 @@ export class TournamentScene extends Phaser.Scene {
   preload() {
     if (!this.textures.exists('bg')) this.load.image('bg', TEX.bg);
     if (!this.textures.exists('sushi')) this.load.image('sushi', TEX.sushi);
-    loadFestivalArt(this, ['hub_thumb_pour', 'hub_thumb_rhythm', 'hub_thumb_slice', 'hub_thumb_catch', 'hub_thumb_serve']);
+    loadFestivalArt(this, ['hub_thumb_pour', 'hub_thumb_rhythm', 'hub_thumb_slice', 'hub_thumb_catch', 'hub_thumb_serve',
+      'hub_thumb_latte', 'hub_thumb_roll', 'hub_thumb_grill', 'hub_thumb_noodle']);
     if (!this.textures.exists('hub_thumb_burger')) this.load.image('hub_thumb_burger', burgerTexture('hub_thumb_burger'));
     if (!this.textures.exists(`char_${this.selectedId}`)) this.load.image(`char_${this.selectedId}`, TEX[`char_${this.selectedId}`]);
     const costume = equippedCostume(this.selectedId);
@@ -76,26 +85,9 @@ export class TournamentScene extends Phaser.Scene {
 
     this.showActiveAthlete();
 
-    // 종목 순서
+    // 종목 순서(시드 발췌 — 풀 10종 중 count개)
     this.text(x, 742, T.eventsLabel, 30, MENU_COLOR.white);
-    const order = TOURNEY.order;
-    const span = Math.min(128, 600 / Math.max(1, order.length - 1));
-    const startX = x - (order.length - 1) * span / 2;
-    order.forEach((ev, i) => {
-      const ex = startX + i * span;
-      this.add.circle(ex, 820, 44, toInt(MENU_COLOR.paper))
-        .setStrokeStyle(3, toInt(MENU_COLOR.paperEdge)).setDepth(5);
-      const thumb = EVENT_THUMB[ev];
-      if (this.textures.exists(thumb)) {
-        const img = this.add.image(ex, 820, thumb).setDepth(6);
-        img.setScale(Math.min(74 / img.width, 74 / img.height));
-      } else if (EVENT_DOT[ev] !== undefined) {
-        this.add.circle(ex, 820, 30, EVENT_DOT[ev]).setStrokeStyle(3, toInt(MENU_COLOR.white)).setDepth(6);
-      }
-      if (i < order.length - 1) {
-        this.text(ex + span / 2, 820, '›', 34, MENU_COLOR.white);
-      }
-    });
+    this.renderEventPreview();
 
     // 대회 시작
     this.action(x, 1024, 456, 118, T.start, true, () => this.startTournament());
@@ -135,6 +127,40 @@ export class TournamentScene extends Phaser.Scene {
       () => this.scene.start('collection', { route: { target: 'tournament', mode: this.mode } }));
   }
 
+  // 종목 순서 미리보기(runSeed 발췌). 모드 토글 시 재구성.
+  private renderEventPreview() {
+    for (const o of this.eventObjects) o.destroy();
+    this.eventObjects = [];
+    const x = this.cx;
+    const events = tournamentEvents(this.runSeed);
+    const span = Math.min(118, 600 / Math.max(1, events.length - 1));
+    const startX = x - (events.length - 1) * span / 2;
+    events.forEach((ev, i) => {
+      const ex = startX + i * span;
+      const ring = this.add.circle(ex, 820, 44, toInt(MENU_COLOR.paper))
+        .setStrokeStyle(3, toInt(MENU_COLOR.paperEdge)).setDepth(5);
+      this.eventObjects.push(ring);
+      const thumb = EVENT_THUMB[ev];
+      if (thumb && this.textures.exists(thumb)) {
+        const img = this.add.image(ex, 820, thumb).setDepth(6);
+        img.setScale(Math.min(74 / img.width, 74 / img.height));
+        this.eventObjects.push(img);
+      } else if (EVENT_DOT[ev] !== undefined) {
+        this.eventObjects.push(
+          this.add.circle(ex, 820, 30, EVENT_DOT[ev]).setStrokeStyle(3, toInt(MENU_COLOR.white)).setDepth(6),
+        );
+      }
+      if (i < events.length - 1) {
+        // 종목 연결 화살표(특수문자 대신 벡터 삼각형)
+        const sx = ex + span / 2;
+        this.eventObjects.push(
+          this.add.triangle(sx, 820, 0, -8, 0, 8, 9, 0, toInt(MENU_COLOR.white))
+            .setDepth(6).setAlpha(0.82),
+        );
+      }
+    });
+  }
+
   // 모드 칩 2개 + 안내 한 줄(모드에 따라 교체). 토글 시 재구성.
   private renderModeRow() {
     for (const o of this.modeObjects) o.destroy();
@@ -146,7 +172,9 @@ export class TournamentScene extends Phaser.Scene {
       this.modeChip(cxp, 210, 214, 62, label, this.mode === m, () => {
         if (this.mode === m) return;
         this.mode = m;
+        this.runSeed = this.mode === 'daily' ? this.daySeed : (Date.now() >>> 0);
         this.renderModeRow();
+        this.renderEventPreview();
       });
     });
 
@@ -172,9 +200,10 @@ export class TournamentScene extends Phaser.Scene {
   }
 
   private startTournament() {
-    const seed = this.mode === 'daily' ? this.daySeed : (Date.now() >>> 0);
+    const seed = this.runSeed;
     const ctx: TournamentCtx = {
-      seed, athleteId: this.selectedId, mode: this.mode, idx: 0, results: [],
+      seed, athleteId: this.selectedId, mode: this.mode, idx: 0,
+      events: tournamentEvents(seed), results: [],
     };
     startTournamentEvent(this, ctx);
   }

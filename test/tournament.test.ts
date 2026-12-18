@@ -10,6 +10,7 @@ import {
   rankStandings,
   buildStandings,
   maxTournamentPoints,
+  selectEventOrder,
   eventSeed,
   hashId,
   type TournamentConfig,
@@ -21,7 +22,9 @@ const rivals: RivalsConfig = validateRivals(rawRivals);
 
 describe('content 검증', () => {
   it('tournament.json/rivals.json 스키마 통과', () => {
-    expect(cfg.order.length).toBe(6);
+    expect(cfg.count).toBe(6);
+    expect(cfg.pool.length).toBe(10);
+    expect(cfg.count).toBeLessThanOrEqual(cfg.pool.length);
     expect(rivals.roster.length).toBeGreaterThanOrEqual(2);
   });
   it('cuts는 gold>silver>bronze 순으로 내려간다', () => {
@@ -64,16 +67,38 @@ describe('포인트/메달', () => {
     for (const r of simulateRivals(cfg, rivals, 777)) {
       expect(r.points).toBeGreaterThanOrEqual(0);
       expect(r.points).toBeLessThanOrEqual(max);
-      expect(r.perEvent.length).toBe(cfg.order.length);
+      expect(r.perEvent.length).toBe(cfg.count);
     }
   });
   it('skill=1은 skill=0보다 평균 포인트가 높다(대수의 법칙)', () => {
     let hi = 0; let lo = 0;
+    const slots = Array.from({ length: cfg.count });
     for (let s = 1; s <= 400; s++) {
-      hi += cfg.order.reduce((a, _, i) => a + medalPoints(cfg, rivalMedalForEvent(cfg, 1, eventSeed(s, i))), 0);
-      lo += cfg.order.reduce((a, _, i) => a + medalPoints(cfg, rivalMedalForEvent(cfg, 0, eventSeed(s, i))), 0);
+      hi += slots.reduce((a: number, _, i) => a + medalPoints(cfg, rivalMedalForEvent(cfg, 1, eventSeed(s, i))), 0);
+      lo += slots.reduce((a: number, _, i) => a + medalPoints(cfg, rivalMedalForEvent(cfg, 0, eventSeed(s, i))), 0);
     }
     expect(hi).toBeGreaterThan(lo);
+  });
+});
+
+describe('종목 발췌(selectEventOrder)', () => {
+  it('같은 시드 → 같은 종목 세트(결정론)', () => {
+    expect(selectEventOrder(cfg, 12345)).toEqual(selectEventOrder(cfg, 12345));
+  });
+  it('count개·중복 없음·모두 pool 안', () => {
+    const ev = selectEventOrder(cfg, 777);
+    expect(ev.length).toBe(cfg.count);
+    expect(new Set(ev).size).toBe(cfg.count);
+    for (const e of ev) expect(cfg.pool).toContain(e);
+  });
+  it('다른 시드 → 대체로 다른 세트', () => {
+    const sets = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => selectEventOrder(cfg, s).join(','));
+    expect(new Set(sets).size).toBeGreaterThan(1);
+  });
+  it('여러 시드에 걸쳐 풀 전 종목이 등장(발췌 편향 없음)', () => {
+    const seen = new Set<string>();
+    for (let s = 1; s <= 200; s++) for (const e of selectEventOrder(cfg, s)) seen.add(e);
+    expect(seen.size).toBe(cfg.pool.length);
   });
 });
 

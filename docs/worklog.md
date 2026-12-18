@@ -715,3 +715,17 @@
   - 그릴: 옥색 철판+패티(사선/교차 자국 4단계)+뒤집기 점+게이지·적정창 테두리. 6540(라운드2).
   - 면: 반죽 덩이+면 가닥+목표(실선)/한계(점선)+라벨+가닥 카운터. 1332. 한 세계 일관.
 - **판정:** FOOD-K/L/M 상용 품질·적색선 클린 통과. **추가 발주 불필요.** 남은 종목 게이트 없음(엔진·씬·아트·메달컷 전부 완료).
+
+## (63) 대회 로스터 6→10 확장 — 10종 시드 발췌 6종(D-035 Q1=a안)
+- **무엇:** 대회를 10종 풀에서 **시드로 6종 결정론 발췌**하도록 전환(D-035 Q1 해소). 이전엔 `tournament.json`의 고정 `order`(6)만 돌았다 → 신규 종목 7~10이 대회에 전혀 안 나옴. a안(10랜덤6발췌) 채택: ① 10종 전부 대회 등장 ② 매 대회 다른 6종 조합(리플레이성) ③ 6종 길이 유지(모바일 세션).
+- **엔진(`engine/tournament.ts`):** 스키마 `order:string[]` → `pool:string[](10)` + `count:number(6)`, zod `.refine(count<=pool.length)`. 신규 순수함수 `selectEventOrder(cfg, seed)` = 부분 Fisher–Yates(`makeRng(mix32(seed^0x9e3779b9))`, pool에서 count개 뽑고 뽑힌 순서 보존 → 세트·순서 둘 다 시드마다 변주). `simulateRival`·`maxTournamentPoints`를 `cfg.order.length`→`cfg.count`로. **라이벌 시뮬은 count(6)에만 의존**(어떤 종목이 뽑히든 무관) → 기존 메달 밸런스·라이벌 난이도 불변.
+- **content(`tournament.json`):** `pool`=10종(burger/pour/rhythm/slice/catch/serve/latte/roll/grill/noodle), `count`=6. medalPoints·rivalSim 불변.
+- **flow(`tournamentFlow.ts`):** `tournamentEvents(seed)`=`selectEventOrder` 래퍼 export; `TournamentCtx`에 `events:string[]` 필드 추가; `EVENT_SCENE`에 latte/roll/grill/noodle 매핑 4종 추가; `tournamentEventKey`·`startTournamentEvent`·`reportTournamentResult`가 고정 배열 대신 `ctx.events[ctx.idx]`·`ctx.events.length` 사용.
+- **씬(`TournamentScene.ts`):** `runSeed`(일일=날짜 시드·자유=로비 진입 시드) 보유 → 미리보기와 실제 플레이가 **동일 세트**. 종목 순서 미리보기를 `renderEventPreview()`로 분리(모드 토글 시 재구성), `tournamentEvents(runSeed)`로 6썸네일 렌더. `EVENT_THUMB`·preload에 hub_thumb_{latte,roll,grill,noodle} 추가. `startTournament()`이 `events: tournamentEvents(seed)`를 ctx에 주입.
+- **적색선 겸사 수정:** 미리보기 종목 구분자가 특수문자 `›`(U+203A, HEAD부터 잔존 — task #76 ✓제거 때 누락분)였음 → **벡터 삼각형**(`add.triangle`)으로 교체(이모지/특수문자 UI 금지).
+- **테스트(`test/tournament.test.ts`):** 스키마 테스트 `order.length` → `count`/`pool.length`/refine 검증. 상대참조 `cfg.order.*` → `cfg.count`/`Array.from({length:cfg.count})`. `selectEventOrder` 블록 신규(결정론·count개·중복없음·전부 pool내·다른시드 변주·200시드 누적 시 풀 전종목 등장).
+- **게이트:** tsc0 / vitest **278**(+selectEventOrder 4) / build OK.
+- **실기(Playwright, 음소거, daily seed 20261218):** 콘솔 **0 에러**.
+  - 로비 미리보기 6썸네일(썰기→면→라테→그릴→받기→버거) + 벡터 삼각형 화살표 렌더, 신규 종목 썸네일 정상.
+  - `runSeed` 일일 결정론(재진입 동일), 시작 ctx.events = `[slice,noodle,latte,grill,catch,burger]` — 6개·중복없음·전부 풀내·재시작 동일(결정론), 첫 씬 slice 정상 기동.
+- **판정:** D-035 Q1 a안 구현 완료. 10종 전부 대회 로스터 편입. Q3(종목10 면)도 봇시뮬 정상 → 편입 확정. 미배포(마스터 푸시·아티팩트 재배포 승인 대기).
