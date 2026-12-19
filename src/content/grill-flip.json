@@ -13,17 +13,17 @@
     "perfectHi": 0.95,
     "burnAt": 1.20
   },
-  "_medals_note": "봇시뮬 재확정(D-036, 난이도곡선 1→7 반영): 동=캐주얼p10·은=캐주얼p65·금=숙련p55. 캐주얼 0/31/59/10·숙련 64/37.",
-  "medals": { "gold": 9450, "silver": 7400, "bronze": 6600 },
-  "_rounds_note": "난이도 곡선 재설계(D-036): 1→2→3→5→7칸. 1칸으로 조작 익히고 후반 저글링 폭발. startSpread·rate 편차 확대로 칸별 익는 시점을 뚜렷이 분산(동시에 다 익지 않게).",
+  "_medals_note": "봇시뮬 재확정(D-037 A안, 최대 4칸·창 좁힘 반영, 600시드 σ캐주얼70·숙련28ms): 동=캐주얼p10·은=캐주얼p65·금은 천장(7540) 아래 도달가능선. 캐주얼 0/35/55/10·숙련 68/32. 천장 하락(칸 25→14, 콤보 축소)으로 컷 전반 하향.",
+  "medals": { "gold": 7450, "silver": 6200, "bronze": 5450 },
+  "_rounds_note": "난이도 곡선 재설계(D-037 A안=완화, 7칸 사람-불가 판정 후): 1→2→3→4→4칸 상한. 7칸 저글링은 면당 창 77~111ms·300ms당 4~5탭이 몰려 봇 전용이었음 → 최대 4칸으로 제한하고 퍼펙트 창을 150~200ms(후반)로 넓혀 사람 손에 들어오게. 창폭(ms)=0.25×windowScale/rate. startSpread 확대로 같은 300ms에 몰리는 탭을 2~3개로 억제.",
   "rounds": {
     "count": 5,
     "tiers": [
-      { "slots": 1, "rateMin": 0.00050, "rateMax": 0.00056, "startSpread": 300, "maxTick": 6000, "windowScale": 1.1 },
-      { "slots": 2, "rateMin": 0.00058, "rateMax": 0.00072, "startSpread": 800, "maxTick": 5600, "windowScale": 1.0 },
-      { "slots": 3, "rateMin": 0.00072, "rateMax": 0.00092, "startSpread": 1100, "maxTick": 5200, "windowScale": 0.88 },
-      { "slots": 5, "rateMin": 0.00095, "rateMax": 0.00130, "startSpread": 1600, "maxTick": 4900, "windowScale": 0.72 },
-      { "slots": 7, "rateMin": 0.00130, "rateMax": 0.00190, "startSpread": 2100, "maxTick": 4600, "windowScale": 0.58 }
+      { "slots": 1, "rateMin": 0.00050, "rateMax": 0.00056, "startSpread": 300, "maxTick": 6000, "windowScale": 0.95 },
+      { "slots": 2, "rateMin": 0.00060, "rateMax": 0.00074, "startSpread": 900, "maxTick": 5600, "windowScale": 0.72 },
+      { "slots": 3, "rateMin": 0.00075, "rateMax": 0.00096, "startSpread": 1500, "maxTick": 5400, "windowScale": 0.66 },
+      { "slots": 4, "rateMin": 0.00092, "rateMax": 0.00120, "startSpread": 2000, "maxTick": 5200, "windowScale": 0.64 },
+      { "slots": 4, "rateMin": 0.00110, "rateMax": 0.00150, "startSpread": 2400, "maxTick": 5000, "windowScale": 0.62 }
     ]
   }
 }
