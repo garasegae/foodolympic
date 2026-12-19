@@ -13,16 +13,17 @@
     "perfectHi": 0.95,
     "burnAt": 1.20
   },
-  "_medals_note": "봇시뮬 확정(D-035): 동=캐주얼p10·은=캐주얼p65·금=숙련p55. 캐주얼 0/34/58/8·숙련 45/56.",
-  "medals": { "gold": 13200, "silver": 10150, "bronze": 9200 },
+  "_medals_note": "봇시뮬 재확정(D-036, 난이도곡선 1→7 반영): 동=캐주얼p10·은=캐주얼p65·금=숙련p55. 캐주얼 0/31/59/10·숙련 64/37.",
+  "medals": { "gold": 9450, "silver": 7400, "bronze": 6600 },
+  "_rounds_note": "난이도 곡선 재설계(D-036): 1→2→3→5→7칸. 1칸으로 조작 익히고 후반 저글링 폭발. startSpread·rate 편차 확대로 칸별 익는 시점을 뚜렷이 분산(동시에 다 익지 않게).",
   "rounds": {
     "count": 5,
     "tiers": [
-      { "slots": 3, "rateMin": 0.00055, "rateMax": 0.00070, "startSpread": 500, "maxTick": 5200, "windowScale": 1.0 },
-      { "slots": 4, "rateMin": 0.00070, "rateMax": 0.00090, "startSpread": 700, "maxTick": 5000, "windowScale": 0.9 },
-      { "slots": 5, "rateMin": 0.00090, "rateMax": 0.00120, "startSpread": 900, "maxTick": 4800, "windowScale": 0.8 },
-      { "slots": 6, "rateMin": 0.00120, "rateMax": 0.00150, "startSpread": 1100, "maxTick": 4600, "windowScale": 0.65 },
-      { "slots": 7, "rateMin": 0.00150, "rateMax": 0.00200, "startSpread": 1300, "maxTick": 4400, "windowScale": 0.55 }
+      { "slots": 1, "rateMin": 0.00050, "rateMax": 0.00056, "startSpread": 300, "maxTick": 6000, "windowScale": 1.1 },
+      { "slots": 2, "rateMin": 0.00058, "rateMax": 0.00072, "startSpread": 800, "maxTick": 5600, "windowScale": 1.0 },
+      { "slots": 3, "rateMin": 0.00072, "rateMax": 0.00092, "startSpread": 1100, "maxTick": 5200, "windowScale": 0.88 },
+      { "slots": 5, "rateMin": 0.00095, "rateMax": 0.00130, "startSpread": 1600, "maxTick": 4900, "windowScale": 0.72 },
+      { "slots": 7, "rateMin": 0.00130, "rateMax": 0.00190, "startSpread": 2100, "maxTick": 4600, "windowScale": 0.58 }
     ]
   }
 }

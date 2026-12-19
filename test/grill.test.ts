@@ -60,7 +60,8 @@ describe('makeGrillRound 결정론', () => {
 
 describe('resolveGrill 판정', () => {
   it('모든 칸 양면 퍼펙트 → 전부 perfect·콤보·고득점', () => {
-    const round = makeGrillRound(content, 7, 0);
+    const round = makeGrillRound(content, 7, 4); // 콤보는 연속 퍼펙트 2칸+ 필요 → 다칸 라운드(7칸)
+    expect(round.slots.length).toBeGreaterThan(1);
     const res = resolveGrill(content, round, perfectTaps(round));
     expect(res.perfects).toBe(round.slots.length);
     expect(res.burned).toBe(0);
