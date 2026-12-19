@@ -3,14 +3,11 @@ import {
   validateRollContent,
   makeRollRound,
   resolveRoll,
-  cumulativeAngle,
-  resampleAngles,
   rollMedal,
   rollPointsToNext,
   NEUTRAL_ROLL_MODS,
   type RollContent,
   type RollRound,
-  type Vec,
 } from '../engine/roll';
 import { MENU_COLOR, ROLL_FEEDBACK } from './palette';
 import { FONT, TEX, toInt } from './art';
@@ -29,15 +26,16 @@ const BEST_KEY = 'foodolympic.roll.best.v1';
 const ONBOARD_KEY = 'foodolympic.roll.onboarded.v1';
 const D = { mat: 10, roll: 14, dial: 18, fx: 60, hud: 100, done: 200 };
 const COPY = menu.roll;
-const CENTER: Vec = [360, 792];
+const CENTER: [number, number] = [360, 792];
 const RADIUS = 250;
-const TWO_PI = Math.PI * 2;
-const ROLL_ART = ['roll_mat', 'roll_roll_early', 'roll_roll', 'roll_guide',
-  'roll_fx_perfect', 'roll_fx_good', 'roll_fx_burst', 'hub_thumb_roll'] as const;
+/** 한 번 "야무지게" 미는 거리(px)가 목표/fillCount 만큼 말아진다 → 자연히 ~fillCount번 밀어야 완성. */
+const IDEAL_PUSH_PX = 300;
+/** 이보다 짧은 움직임은 밀기로 세지 않음(흔들림 무시). */
+const MIN_PUSH_PX = 12;
 
 type Phase = 'playing' | 'grading' | 'done';
 
-/** 김발을 손가락으로 돌려(원 제스처) 균일하게 말기. 회전량·균일성으로 판정(종목 8, D-035). */
+/** 김발을 위로 밀어 말기. 반복 밀기의 누적 진행량·균일성으로 판정(종목 8, D-036: 원 제스처→밀기). */
 export class RollScene extends Phaser.Scene {
   private content!: RollContent;
   private best = 0;
@@ -50,16 +48,19 @@ export class RollScene extends Phaser.Scene {
   private athleteId = 'gimbap';
   private tournament?: TournamentCtx;
 
-  private points: Vec[] = [];
-  private spinning = false;
-  private liveNet = 0; // 라이브 누적각(표시용)
-  private prevAngle = 0;
+  // ── 밀기 상태 ──
+  private prog = 0; // 커밋된 누적 말림(라디안 단위, 엔진 스트림과 동일 단위)
+  private steps: number[] = []; // 밀기 1회당 진행량(라디안) — 엔진에 넘길 스텝열
+  private pushing = false;
+  private pushStartY = 0;
+  private livePush = 0; // 진행 중인 밀기의 현재 진행량(라디안, 음수=되돌림)
+  private pushScale = 1; // px → 라디안 (라운드별)
 
   private readonly fb = rollFeedback;
   private mat!: Phaser.GameObjects.Image;
   private roll!: Phaser.GameObjects.Image;
-  private guide!: Phaser.GameObjects.Image;
   private turnPlate!: Phaser.GameObjects.Graphics;
+  private pushHint!: Phaser.GameObjects.Graphics;
   private nextSpinCue = 0;
   private roundText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
@@ -79,9 +80,10 @@ export class RollScene extends Phaser.Scene {
     this.athleteId = data.athleteId ?? getActiveAthlete();
     this.fb.refreshPreferences();
     this.totalScore = 0;
-    this.points = [];
-    this.spinning = false;
-    this.liveNet = 0;
+    this.prog = 0;
+    this.steps = [];
+    this.pushing = false;
+    this.livePush = 0;
     this.gradeLabel = undefined;
   }
 
@@ -89,7 +91,8 @@ export class RollScene extends Phaser.Scene {
     const shared = ['bg_clean', 'medal_gold', 'medal_silver', 'medal_bronze'];
     for (const key of shared) if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     preloadEventHeader(this, this.athleteId);
-    loadFestivalArt(this, ROLL_ART);
+    loadFestivalArt(this, ['roll_mat', 'roll_roll_early', 'roll_roll',
+      'roll_fx_perfect', 'roll_fx_good', 'roll_fx_burst', 'hub_thumb_roll']);
   }
 
   create() {
@@ -97,7 +100,7 @@ export class RollScene extends Phaser.Scene {
     const [x, y] = CENTER;
     this.mat = this.add.image(x, y, 'roll_mat').setDisplaySize(584, 568).setDepth(D.mat);
     this.roll = this.add.image(x, y, 'roll_roll_early').setDepth(D.roll);
-    this.guide = this.add.image(x, y, 'roll_guide').setDisplaySize(542, 542).setDepth(D.dial);
+    this.pushHint = this.add.graphics().setDepth(D.dial);
     this.dial = this.add.graphics().setDepth(D.dial + 1);
     this.buildHud();
     this.bindInput();
@@ -127,8 +130,8 @@ export class RollScene extends Phaser.Scene {
     const promptPanel = this.panel(x, 285, 584, 52, D.hud);
     const prompt = this.label(x, 285, COPY.spin, 27, D.hud + 1, MENU_COLOR.primaryEdge);
     const turnsY = CENTER[1] + RADIUS + 56;
-    this.turnPlate = this.panel(x, turnsY, 320, 66, D.dial + 1);
-    this.turnsText = this.label(x, turnsY, '', 37, D.dial + 2, MENU_COLOR.primaryEdge);
+    this.turnPlate = this.panel(x, turnsY, 320, 66, D.dial + 2);
+    this.turnsText = this.label(x, turnsY, '', 37, D.dial + 3, MENU_COLOR.primaryEdge);
     this.hud = this.add.container(0, 0, [titlePanel, title, ...controls, infoPanel, this.roundText, this.scoreText, promptPanel, prompt]).setDepth(D.hud);
   }
 
@@ -142,71 +145,95 @@ export class RollScene extends Phaser.Scene {
     this.round = makeRollRound(this.content, this.seed, index);
     this.phase = 'playing';
     this.roll.setVisible(true);
-    this.points = [];
-    this.spinning = false;
-    this.liveNet = 0;
+    this.prog = 0;
+    this.steps = [];
+    this.pushing = false;
+    this.livePush = 0;
     this.nextSpinCue = 0;
+    // 300px 밀기 = 목표/fillCount 만큼 → 균일하게 ~fillCount번 밀면 완성(퍼펙트)
+    this.pushScale = this.round.targetRotation / this.round.fillCount / IDEAL_PUSH_PX;
     this.refreshHud();
-    this.drawDial();
+    this.drawDial(0);
   }
 
-  private drawDial() {
-    const total = Math.abs(this.liveNet);
+  /** 위로 미는 방향을 알려주는 벡터 셰브론 힌트(이모지/특수문자 금지 — 그래픽). */
+  private drawPushHint(active: boolean) {
+    const g = this.pushHint.clear();
+    const [cx] = CENTER;
+    const baseY = CENTER[1] + 150;
+    g.lineStyle(10, toInt(MENU_COLOR.primaryEdge), active ? 0.28 : 0.52);
+    for (let i = 0; i < 3; i++) {
+      const y = baseY - i * 46;
+      g.beginPath();
+      g.moveTo(cx - 44, y);
+      g.lineTo(cx, y - 34);
+      g.lineTo(cx + 44, y);
+      g.strokePath();
+    }
+  }
+
+  private drawDial(displayProg: number) {
+    const total = Math.max(0, displayProg);
     const frac = Math.min(1, total / this.round.targetRotation);
     const key = frac >= 0.5 ? 'roll_roll' : 'roll_roll_early';
     if (this.roll.texture.key !== key) this.roll.setTexture(key);
     const size = 210 + 222 * frac;
-    this.roll.setDisplaySize(size, size).setRotation(this.reduceMotion ? 0 : this.liveNet);
+    this.roll.setDisplaySize(size, size).setRotation(this.reduceMotion ? 0 : total);
     const g = this.dial.clear();
     if (frac > 0) {
       g.lineStyle(13, toInt(MENU_COLOR.primaryEdge), 0.9);
       g.beginPath();
-      const start = -Math.PI / 2;
-      const direction = this.liveNet < 0 ? -1 : 1;
-      g.arc(CENTER[0], CENTER[1], RADIUS, start, start + direction * TWO_PI * frac, direction < 0);
+      g.arc(CENTER[0], CENTER[1], RADIUS, -Math.PI / 2, -Math.PI / 2 + TWO_PI * frac, false);
       g.strokePath();
     }
-    this.turnsText.setText(`${COPY.turns} ${(total / TWO_PI).toFixed(1)} / ${this.round.targetTurns.toFixed(1)}`);
+    this.drawPushHint(this.pushing);
+    this.turnsText.setText(`${COPY.turns} ${Math.round(frac * 100)}%`);
   }
 
   private bindInput() {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (this.phase !== 'playing') return;
       if (this.fb.isSoundOn()) this.fb.unlock();
-      this.spinning = true;
-      this.points = [[p.x, p.y]];
-      this.prevAngle = Math.atan2(p.y - CENTER[1], p.x - CENTER[0]);
+      this.pushing = true;
+      this.pushStartY = p.y;
+      this.livePush = 0;
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (!this.spinning || this.phase !== 'playing') return;
-      this.points.push([p.x, p.y]);
-      const a = Math.atan2(p.y - CENTER[1], p.x - CENTER[0]);
-      let d = a - this.prevAngle;
-      while (d > Math.PI) d -= TWO_PI;
-      while (d < -Math.PI) d += TWO_PI;
-      const previousTurn = Math.floor(Math.abs(this.liveNet) / TWO_PI);
-      this.liveNet += d;
-      const turn = Math.floor(Math.abs(this.liveNet) / TWO_PI);
-      this.prevAngle = a;
-      this.drawDial();
-      if (turn > previousTurn) {
-        this.fb.fire('roll_wind');
-      } else if (Math.abs(d) > 0.02 && this.time.now >= this.nextSpinCue) {
+      if (!this.pushing || this.phase !== 'playing') return;
+      // 위로(화면 y 감소) = 양수 진행
+      this.livePush = (this.pushStartY - p.y) * this.pushScale;
+      this.drawDial(this.prog + this.livePush);
+      if (Math.abs(this.pushStartY - p.y) > 6 && this.time.now >= this.nextSpinCue) {
         this.fb.fire('roll_spin');
-        this.nextSpinCue = this.time.now + 275;
+        this.nextSpinCue = this.time.now + 240;
       }
     });
     this.input.on('pointerup', () => {
-      if (!this.spinning || this.phase !== 'playing') return;
-      this.spinning = false;
-      this.evaluate();
+      if (!this.pushing || this.phase !== 'playing') return;
+      this.pushing = false;
+      const pushPx = this.livePush / this.pushScale;
+      this.livePush = 0;
+      if (Math.abs(pushPx) < MIN_PUSH_PX) { this.drawDial(this.prog); return; } // 흔들림 무시
+      const step = pushPx * this.pushScale;
+      this.steps.push(step);
+      const prevFrac = this.prog / this.round.targetRotation;
+      this.prog += step;
+      this.drawDial(this.prog);
+      const frac = this.prog / this.round.targetRotation;
+      if (step > 0 && Math.floor(frac * this.round.fillCount) > Math.floor(prevFrac * this.round.fillCount)) {
+        this.fb.fire('roll_wind'); // 한 겹 더 말림
+      }
+      if (this.prog >= this.round.targetRotation) this.evaluate();
     });
   }
 
   private evaluate() {
     this.phase = 'grading';
-    const angles = resampleAngles(cumulativeAngle(this.points, CENTER), this.content.sampleCount);
-    const res = resolveRoll(this.content, this.round, angles, NEUTRAL_ROLL_MODS);
+    // 커밋된 밀기 스텝열 → 누적 스트림(엔진이 델타=밀기 크기로 채점)
+    const stream: number[] = [0];
+    let acc = 0;
+    for (const s of this.steps) { acc += s; stream.push(acc); }
+    const res = resolveRoll(this.content, this.round, stream, NEUTRAL_ROLL_MODS);
     this.totalScore += res.score;
     const cx = CENTER[0] + 36;
     const cy = 426;
@@ -243,9 +270,9 @@ export class RollScene extends Phaser.Scene {
     this.phase = 'done';
     this.hud.setVisible(false);
     this.dial.clear();
+    this.pushHint.clear();
     this.mat.setVisible(false);
     this.roll.setVisible(false);
-    this.guide.setVisible(false);
     this.turnPlate.setVisible(false);
     this.turnsText.setVisible(false);
     const newBest = this.totalScore > this.best;
@@ -356,3 +383,5 @@ export class RollScene extends Phaser.Scene {
     return [panel, label, zone];
   }
 }
+
+const TWO_PI = Math.PI * 2;
