@@ -767,3 +767,16 @@
 - **게이트:** tsc0 / vitest **288**(roll 19 통과) / build OK.
 - **실기(Playwright, seed 24680, 음소거, reduced-motion):** 콘솔 **0 에러**. 라운드0(fillCount 3, 1.5회전) 150px 밀기 반복 → **1520점 퍼펙트**(base 1000+evenBonus 520)→라운드1(4) 진입, 5라운드 완주 **7600점=금메달**(steady 밀기=전 라운드 퍼펙트). 결과화면(금메달·새최고 7600·버튼3) 정상. 김발·말림 67% 아크·밀기 힌트·"위로 밀어 야무지게 말아요" 렌더 확인.
 - **판정:** D-036 2/4(김밥) 해소. 미배포(마스터 푸시·일괄배포 대기). 다음: 면(홀드릴리스).
+
+## (68) 면 — 드래그 → 눌러서 끊기 직전 떼기(hold-release·배짱) 재설계 (D-036, 4종 재설계 3/4)
+- **계기:** 마스터 "면뽑기도 음료따르기처럼 눌러서 타이밍을 맞춘다든지". 기존은 공간 드래그로 보이는 목표선 맞추기 → 음료와 축 겹치고 손맛 추상.
+- **핵심 차별(음료와 구분):** 음료=**보이는 목표선**까지 시간 홀드. 면=**숨은 한계선(breakpoint)** 두고 **많이 늘일수록 이득**, 넘으면 끊김(0점) = **배짱(push-your-luck)**. "끊기 직전에 떼기"가 코어.
+- **엔진(`engine/noodle.ts`) scoring 재정의:** closeness=`pull/breakpoint`(한계에 가까울수록 1, 초과=끊김 0), score=base·closeness, boldFrac=끊기 직전(퍼펙트 후보), 균일성=완성 가닥 **길이비율** 분산 기반(breakpoint 불변). `target/tolBand/perfectEps/safeMargin` 제거 → `breakpoint`(숨은 한계)·`stretchRate`(씬 연출율) 도입. `hashNoodle`도 갱신. 엔진은 입력 기구 중립(pull만 채점).
+- **씬(`game/NoodleScene.ts`) 입력 교체:** 공간 드래그 → **홀드릴리스**. pointerdown=홀드 시작 → `update(_,dt)`가 pull을 시간 적분(`rate = stretchRate·(1−0.5·pull/bp)` → 한계 근처일수록 **저항↑**로 느려지며 긴장), danger(≥0.78bp)에서 **좌우 흔들림+붉은 tint** 연출, pointerup/pointerupoutside=커밋, 한계 초과 시 자동 끊김. **목표선·한계선 표시 제거**(숨김 — 배짱 핵심). drawGuides 삭제.
+- **content(`noodle-stretch.json`):** scoring {base 440, boldFrac 0.88, evenBonus 520, evenVarRef 0.006, perfectEven 0.7}. tiers strands 2→6 + breakMin/Max(숨은 한계 추첨, 라운드마다 추첨=암기 방지) + **stretchRate 0.55→1.42**(라운드 오를수록 빨라져 반응시간↓=긴장↑). `_scoring_note`·`_tiers_note` 추가.
+- **카피(`menu.noodle`):** pull "목표선까지 당겨요·한계선 넘으면 끊겨요"→**"꾹 눌러 길게 뽑고·끊기 직전에 떼요"**, 등급 "완벽해요!/좋아요/모자라요"→"끊기 직전! 완벽/길게 뽑았어요/너무 짧아요", target·limit·long 키 제거.
+- **메달 재확정(봇시뮬 probe 홀드릴리스 모델 600시드):** `noodleTotal`을 "숨은 한계선 비율 노림(캐주얼 aim 0.82·숙련 0.92)+라운드별 타이밍오차↑, 초과=끊김"으로 교체. 금10000/은7900/동6600 → **금10050/은7750/동6800**(동=캐주얼p10·은=p65·금=숙련p55). 캐주얼 **0/35/55/10**·숙련 **45/55** — 타 종목 분포대.
+- **적색선 준수:** 엔진 산술·결정론(엔진 Date.now 없음, 홀드 시간은 씬 render 전용)·sim/render 분리·세이브(BEST_KEY 동일, 새 필드 없음) 불변. content·씬·엔진 scoring만. 하드코딩 없음(카피=menu.json, 수치·연출율=content). 테스트는 새 명세로 갱신(목표맞추기→최대스트레치, 끊김/저점/균일성 재작성) — 검사 통과용 조작 아님(명세 변경 반영).
+- **게이트:** tsc0 / vitest **288**(noodle 14 통과) / build OK.
+- **실기(Playwright, seed 24680, 음소거, reduced-motion):** 콘솔 **0 에러**. 각 가닥 홀드→0.90bp에서 릴리스(끊김 없이 bold) → 5라운드 완주 **10725점=금메달**(컷 10050), 결과화면 정상. 면 뽑기 화면: 숨은 한계선 없음·반죽에서 면 아래로 늘어남·danger 긴장 연출 동작 확인.
+- **판정:** D-036 3/4(면) 해소. 미배포(마스터 푸시·일괄배포 대기). 다음: 라테(제한시간+난이도상승+정확도피드백).

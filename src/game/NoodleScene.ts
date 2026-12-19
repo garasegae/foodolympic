@@ -29,12 +29,15 @@ const COPY = menu.noodle;
 const Y0 = 432; // 반죽 아래 기준점
 const SPAN = 600; // 길이 1.0 = 600px
 const STRAND_LANES = [145, 207, 268, 452, 513, 575] as const;
+const DANGER_FRAC = 0.78; // 이 비율부터 긴장 연출(흔들림·붉은기) — 한계선 자체는 숨김
 const NOODLE_ART = ['noodle_dough', 'noodle_strand', 'noodle_handle', 'noodle_fx_perfect',
   'noodle_fx_good', 'noodle_fx_break', 'noodle_bundle', 'hub_thumb_noodle'];
 
 type Phase = 'playing' | 'grading' | 'done';
 
-/** 반죽을 당겨 목표 길이에 맞추되 한계선을 넘으면 끊긴다. 드래그 정밀(종목 10, D-035). */
+const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
+
+/** 반죽을 꾹 눌러 늘이되 숨은 한계선 넘기 직전에 뗀다. 배짱 홀드릴리스(종목 10, D-036). */
 export class NoodleScene extends Phaser.Scene {
   private content!: NoodleContent;
   private best = 0;
@@ -49,9 +52,10 @@ export class NoodleScene extends Phaser.Scene {
 
   private strandIndex = 0;
   private pulls: number[] = [];
-  private pull = 0;
+  private pull = 0; // 현재 가닥의 늘인 길이(정규화)
   private pulling = false;
   private committing = false;
+  private danger = false;
 
   private readonly fb = noodleFeedback;
   private dough!: Phaser.GameObjects.Image;
@@ -59,10 +63,7 @@ export class NoodleScene extends Phaser.Scene {
   private brokenPiece!: Phaser.GameObjects.Image;
   private handle!: Phaser.GameObjects.Image;
   private priorStrands: Phaser.GameObjects.Image[] = [];
-  private targetLabel!: Phaser.GameObjects.Text;
-  private limitLabel!: Phaser.GameObjects.Text;
   private nextPullCue = 0;
-  private nearLimit = false;
   private roundText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
   private strandText!: Phaser.GameObjects.Text;
@@ -86,6 +87,7 @@ export class NoodleScene extends Phaser.Scene {
     this.pull = 0;
     this.pulling = false;
     this.committing = false;
+    this.danger = false;
     this.gradeLabel = undefined;
     this.priorStrands = [];
   }
@@ -105,8 +107,6 @@ export class NoodleScene extends Phaser.Scene {
     this.brokenPiece = this.add.image(x, Y0, 'noodle_strand').setOrigin(0.5, 0).setDepth(D.strand);
     this.dough = this.add.image(x, Y0 - 46, 'noodle_dough').setDisplaySize(240, 142).setDepth(D.strand + 1);
     this.handle = this.add.image(x, Y0, 'noodle_handle').setDisplaySize(60, 49).setDepth(D.guide + 1);
-    this.targetLabel = this.label(590, Y0, COPY.target, 23, D.guide + 1, MENU_COLOR.primaryEdge);
-    this.limitLabel = this.label(590, Y0, COPY.limit, 23, D.guide + 1, NOODLE_FEEDBACK.broke);
     this.buildHud();
     this.bindInput();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.body.classList.remove('game-overlay'));
@@ -157,7 +157,6 @@ export class NoodleScene extends Phaser.Scene {
     this.priorStrands = Array.from({ length: this.round.strands }, (_, i) =>
       this.add.image(STRAND_LANES[i], Y0, 'noodle_strand').setDepth(D.strand)
         .setOrigin(0.5, 0).setVisible(false));
-    this.drawGuides();
     this.beginStrand();
   }
 
@@ -165,76 +164,78 @@ export class NoodleScene extends Phaser.Scene {
     this.pull = 0;
     this.pulling = false;
     this.committing = false;
+    this.danger = false;
     this.nextPullCue = 0;
-    this.nearLimit = false;
+    this.liveStrand.clearTint();
     this.refreshHud();
     this.draw();
   }
 
-  private drawGuides() {
-    const g = this.gfx.clear();
-    const targetY = Y0 + this.round.target * SPAN;
-    const limitY = Y0 + this.round.breakpoint * SPAN;
-    g.lineStyle(7, toInt(MENU_COLOR.white), 0.9).lineBetween(92, targetY, 542, targetY);
-    g.lineStyle(3, toInt(NOODLE_FEEDBACK.target)).lineBetween(92, targetY, 542, targetY);
-    for (let x = 92; x < 539; x += 26) {
-      const end = Math.min(x + 14, 542);
-      g.lineStyle(7, toInt(MENU_COLOR.white), 0.92).lineBetween(x, limitY, end, limitY);
-      g.lineStyle(3, toInt(NOODLE_FEEDBACK.limit)).lineBetween(x, limitY, end, limitY);
+  /** 홀드 중 시간에 따라 늘어남(점점 저항 → 한계 근처에서 느려지며 긴장). */
+  update(_time: number, delta: number) {
+    if (!this.pulling || this.committing || this.phase !== 'playing') return;
+    const bp = this.round.breakpoint;
+    const resistance = 1 - 0.5 * clamp01(this.pull / bp); // 한계 근처일수록 느리게(저항↑)
+    this.pull += this.round.stretchRate * resistance * (delta / 1000);
+    const frac = this.pull / bp;
+    if (!this.danger && frac >= DANGER_FRAC) {
+      this.danger = true;
+      this.fb.fire('noodle_stretch');
+    } else if (this.time.now >= this.nextPullCue) {
+      this.fb.fire('noodle_pull');
+      this.nextPullCue = this.time.now + 240;
     }
-    g.fillStyle(toInt(MENU_COLOR.paper)).fillRoundedRect(547, targetY - 18, 86, 36, 15)
-      .fillRoundedRect(547, limitY - 18, 86, 36, 15);
-    this.targetLabel.setY(targetY);
-    this.limitLabel.setY(limitY);
+    if (this.pull > bp) { this.draw(); this.commit(); return; } // 한계 초과 → 즉시 끊김
+    this.draw();
   }
 
   private draw() {
-    const length = Math.min(this.pull, this.round.breakpoint) * SPAN;
-    const broke = this.pull > this.round.breakpoint;
-    const width = Phaser.Math.Linear(25, 10, length / (this.round.breakpoint * SPAN));
-    this.liveStrand.setDisplaySize(width, Math.max(1, length * (broke ? 0.57 : 1))).setVisible(length > 0);
-    this.brokenPiece.setY(Y0 + length * 0.64).setDisplaySize(width * 0.86, Math.max(1, length * 0.36))
+    const bp = this.round.breakpoint;
+    const broke = this.pull > bp;
+    const capped = Math.min(this.pull, bp);
+    const length = capped * SPAN;
+    const frac = capped / bp;
+    const cx = this.content.world.width / 2;
+    const shake = this.danger && !broke && !this.reduceMotion
+      ? Math.sin(this.time.now / 26) * (clamp01((frac - DANGER_FRAC) / (1 - DANGER_FRAC)) * 7) : 0;
+    const width = Phaser.Math.Linear(25, 10, frac);
+    if (this.danger && !broke) this.liveStrand.setTint(0xffb0a0); else this.liveStrand.clearTint();
+    this.liveStrand.setX(cx + shake).setDisplaySize(width, Math.max(1, length * (broke ? 0.57 : 1))).setVisible(length > 0);
+    this.brokenPiece.setX(cx + shake).setY(Y0 + length * 0.64).setDisplaySize(width * 0.86, Math.max(1, length * 0.36))
       .setAlpha(0.8).setVisible(broke);
-    this.handle.setY(Y0 + length).setDisplaySize(28 + width * 1.1, 30 + width * 0.65).setVisible(!this.committing);
+    this.handle.setX(cx + shake).setY(Y0 + length).setDisplaySize(28 + width * 1.1, 30 + width * 0.65).setVisible(!this.committing);
   }
 
   private bindInput() {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (this.phase !== 'playing' || this.committing) return;
       if (this.fb.isSoundOn()) this.fb.unlock();
+      void p;
       this.pulling = true;
-      this.pull = Math.max(0, (p.y - Y0) / SPAN);
+      this.pull = 0;
+      this.danger = false;
+      this.nextPullCue = 0;
       this.draw();
     });
-    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (!this.pulling || this.committing || this.phase !== 'playing') return;
-      this.pull = Math.max(0, (p.y - Y0) / SPAN);
-      this.draw();
-      if (this.pull > this.round.breakpoint) {
-        this.commit();
-      } else if (!this.nearLimit && this.pull >= this.round.breakpoint * 0.92) {
-        this.nearLimit = true;
-        this.fb.fire('noodle_stretch');
-      } else if (this.time.now >= this.nextPullCue) {
-        this.fb.fire('noodle_pull');
-        this.nextPullCue = this.time.now + 240;
-      }
-    });
-    this.input.on('pointerup', () => {
+    const release = () => {
       if (!this.pulling || this.committing || this.phase !== 'playing') return;
       this.commit();
-    });
+    };
+    this.input.on('pointerup', release);
+    this.input.on('pointerupoutside', release);
   }
 
   private commit() {
     if (this.committing) return;
     this.committing = true;
     this.pulling = false;
+    this.liveStrand.clearTint();
     const pull = this.pull;
     this.pulls.push(pull);
-    const broke = pull > this.round.breakpoint;
+    const bp = this.round.breakpoint;
+    const broke = pull > bp;
     const cx = this.content.world.width / 2;
-    const length = Math.min(pull, this.round.breakpoint) * SPAN;
+    const length = Math.min(pull, bp) * SPAN;
     const filed = this.priorStrands[this.strandIndex];
     filed.setVisible(length > 0).setDisplaySize(12, Math.max(1, length * (broke ? 0.57 : 1)))
       .setAlpha(broke ? 0.62 : 1);
@@ -244,15 +245,15 @@ export class NoodleScene extends Phaser.Scene {
       showKitchenStamp(this, 'noodle_fx_break', cx - 118, cy, 72, D.fx, this.reduceMotion, 290);
       this.fb.fire('noodle_break');
     } else {
-      const deviation = Math.abs(pull - this.round.target);
-      const near = deviation <= this.round.tolBand * 0.5;
-      const close = deviation <= this.round.tolBand;
-      const text = near ? COPY.perfect : close ? COPY.good : pull > this.round.target ? COPY.long : COPY.short;
-      const color = near ? NOODLE_FEEDBACK.perfect : close ? NOODLE_FEEDBACK.good : NOODLE_FEEDBACK.short;
-      this.flashGrade(text, color, close ? cx + 34 : cx, cy);
-      if (close) showKitchenStamp(this, near ? 'noodle_fx_perfect' : 'noodle_fx_good', cx - 117, cy,
+      const closeness = pull / bp;
+      const bold = closeness >= this.content.scoring.boldFrac;
+      const good = closeness >= 0.62;
+      const text = bold ? COPY.perfect : good ? COPY.good : COPY.short;
+      const color = bold ? NOODLE_FEEDBACK.perfect : good ? NOODLE_FEEDBACK.good : NOODLE_FEEDBACK.short;
+      this.flashGrade(text, color, good ? cx + 34 : cx, cy);
+      if (good) showKitchenStamp(this, bold ? 'noodle_fx_perfect' : 'noodle_fx_good', cx - 117, cy,
         70, D.fx, this.reduceMotion, 290);
-      this.fb.fire(near ? 'noodle_perfect' : 'noodle_stretch');
+      this.fb.fire(bold ? 'noodle_perfect' : 'noodle_stretch');
     }
     this.draw();
     const delay = this.reduceMotion ? 300 : 520;
@@ -286,7 +287,7 @@ export class NoodleScene extends Phaser.Scene {
     this.hud.setVisible(false);
     this.gfx.clear();
     for (const sprite of [this.dough, this.liveStrand, this.brokenPiece, this.handle,
-      this.targetLabel, this.limitLabel, ...this.priorStrands]) sprite.setVisible(false);
+      ...this.priorStrands]) sprite.setVisible(false);
     const newBest = this.totalScore > this.best;
     if (newBest) {
       this.best = this.totalScore;

@@ -1,23 +1,24 @@
 {
   "world": { "width": 720, "height": 1280 },
   "scoring": {
-    "base": 420,
-    "tolBand": 0.28,
-    "evenBonus": 500,
-    "evenVarRef": 0.01,
-    "perfectEps": 0.04,
+    "base": 440,
+    "boldFrac": 0.88,
+    "evenBonus": 520,
+    "evenVarRef": 0.006,
     "perfectEven": 0.7
   },
-  "_medals_note": "봇시뮬 확정(D-035): 동=캐주얼p10·은=캐주얼p65·금=숙련p55. 캐주얼 0/37/53/10·숙련 46/54.",
-  "medals": { "gold": 10000, "silver": 7900, "bronze": 6600 },
+  "_scoring_note": "D-036 배짱 홀드릴리스: closeness=pull/breakpoint(한계에 가까울수록 1), boldFrac=끊기 직전. 끊김=0점. 라운드 최대 = base·strands + evenBonus.",
+  "_medals_note": "봇시뮬 재확정(D-036 홀드릴리스, 600시드): 동=캐주얼p10·은=p65·금=숙련p55. 캐주얼 0/35/55/10·숙련 45/55. 배짱(한계비율 노림)이라 캐주얼은 소심, 숙련은 끊기 직전.",
+  "medals": { "gold": 10050, "silver": 7750, "bronze": 6800 },
   "rounds": {
     "count": 5,
+    "_tiers_note": "strands 2→6(가닥 증가), breakMin/Max=숨은 한계선 추첨 범위, stretchRate=초당 늘어나는 길이(라운드마다 증가 → 반응시간 짧아짐=긴장↑).",
     "tiers": [
-      { "strands": 2, "targetMin": 0.40, "targetMax": 0.55, "safeMargin": 0.30 },
-      { "strands": 3, "targetMin": 0.50, "targetMax": 0.65, "safeMargin": 0.24 },
-      { "strands": 4, "targetMin": 0.60, "targetMax": 0.75, "safeMargin": 0.18 },
-      { "strands": 5, "targetMin": 0.68, "targetMax": 0.85, "safeMargin": 0.13 },
-      { "strands": 6, "targetMin": 0.75, "targetMax": 0.92, "safeMargin": 0.09 }
+      { "strands": 2, "breakMin": 0.55, "breakMax": 0.72, "stretchRate": 0.55 },
+      { "strands": 3, "breakMin": 0.58, "breakMax": 0.78, "stretchRate": 0.72 },
+      { "strands": 4, "breakMin": 0.60, "breakMax": 0.82, "stretchRate": 0.92 },
+      { "strands": 5, "breakMin": 0.64, "breakMax": 0.86, "stretchRate": 1.15 },
+      { "strands": 6, "breakMin": 0.68, "breakMax": 0.90, "stretchRate": 1.42 }
     ]
   }
 }
