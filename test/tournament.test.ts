@@ -23,7 +23,7 @@ const rivals: RivalsConfig = validateRivals(rawRivals);
 describe('content 검증', () => {
   it('tournament.json/rivals.json 스키마 통과', () => {
     expect(cfg.count).toBe(6);
-    expect(cfg.pool.length).toBe(10);
+    expect(cfg.pool.length).toBe(9);
     expect(cfg.count).toBeLessThanOrEqual(cfg.pool.length);
     expect(rivals.roster.length).toBeGreaterThanOrEqual(2);
   });

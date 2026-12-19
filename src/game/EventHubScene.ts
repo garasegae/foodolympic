@@ -12,6 +12,7 @@ const HUB = menu.hub;
 
 // 초밥(sushi)은 던지기 손맛이 끝내 안 맞아 로스터에서 제외(D-025) — 코드/엔진은 보관, 허브·대회에서만 뺌.
 // 대체: 재료 받기(catch) · 주문 조립(serve).
+// 김밥 말기(roll)도 손맛이 끝내 안 살아 로스터에서 제외(D-037) — 코드/엔진/세이브 보관, 허브·대회에서만 뺌.
 const EVENTS = [
   { texture: 'medal_gold', name: HUB.tourneyName, desc: HUB.tourneyDesc, color: MENU_COLOR.brass, target: 'tournament', data: {} },
   { texture: 'hub_thumb_burger', name: HUB.burgerName, desc: HUB.burgerDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'burger' } },
@@ -21,7 +22,6 @@ const EVENTS = [
   { texture: 'hub_thumb_catch', name: HUB.catchName, desc: HUB.catchDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'catch' } },
   { texture: 'hub_thumb_serve', name: HUB.serveName, desc: HUB.serveDesc, color: MENU_COLOR.courtTint, target: 'game', data: { event: 'serve' } },
   { texture: 'hub_thumb_latte', name: HUB.latteName, desc: HUB.latteDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'latte' } },
-  { texture: 'hub_thumb_roll', name: HUB.rollName, desc: HUB.rollDesc, color: MENU_COLOR.courtTint, target: 'game', data: { event: 'roll' } },
   { texture: 'hub_thumb_grill', name: HUB.grillName, desc: HUB.grillDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'grill' } },
   { texture: 'hub_thumb_noodle', name: HUB.noodleName, desc: HUB.noodleDesc, color: MENU_COLOR.courtTint, target: 'game', data: { event: 'noodle' } },
 ] as const;
@@ -35,7 +35,7 @@ export class EventHubScene extends Phaser.Scene {
     if (!this.textures.exists('bg')) this.load.image('bg', TEX.bg);
     if (!this.textures.exists('hub_thumb_burger')) this.load.image('hub_thumb_burger', burgerTexture('hub_thumb_burger'));
     loadFestivalArt(this, ['hub_thumb_pour', 'hub_thumb_rhythm', 'hub_thumb_slice', 'hub_thumb_catch', 'hub_thumb_serve', 'hub_thumb_latte',
-      'hub_thumb_roll', 'hub_thumb_grill', 'hub_thumb_noodle']);
+      'hub_thumb_grill', 'hub_thumb_noodle']);
     if (!this.textures.exists('medal_gold')) this.load.image('medal_gold', TEX.medal_gold);
     if (!this.textures.exists('icon_back')) this.load.svg('icon_back', TEX.icon_back, { width: 56, height: 56 });
     loadCollectionArt(this, ['meta_card_frame']);
