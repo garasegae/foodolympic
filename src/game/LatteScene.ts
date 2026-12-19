@@ -3,6 +3,7 @@ import {
   validateLatteContent,
   makeLatteRound,
   resolveDesign,
+  resampleStroke,
   latteMedal,
   lattePointsToNext,
   designGrade,
@@ -34,6 +35,9 @@ const MIN_POINT_GAP = 0.01; // 정규화 좌표 최소 간격(샘플 과밀 방�
 const GUIDE_STEP = 22;
 const CREAM_SIZE = 23;
 const POUR_CUE_INTERVAL = 360;
+const TIMER = { y: AREA.y + AREA.h + 10, h: 16 }; // 제한시간 바(캔버스 아래)
+const ACC_Y = AREA.y + AREA.h + 44; // 실시간 정확도 표시
+const GUIDE_SAMPLES = 64; // 실시간 정확도용 가이드 리샘플 밀도
 const TRAIL_KEY = 'latte-trail';
 const FX = { perfect: 'latte_fx_perfect', good: 'latte_fx_good', miss: 'latte_fx_miss' } as const;
 type Grade = keyof typeof FX;
@@ -72,6 +76,14 @@ export class LatteScene extends Phaser.Scene {
   private cream!: HTMLImageElement;
   private trailDirty = false;
   private nextDrawCue = 0;
+
+  // ── 제한시간 · 실시간 정확도 ──
+  private timerBar!: Phaser.GameObjects.Graphics;
+  private accuracyText!: Phaser.GameObjects.Text;
+  private designDeadline = 0;
+  private activeGuide: Vec[] = []; // 현재 그리는 획의 가이드 리샘플(정확도용)
+  private liveDevSum = 0;
+  private liveDevN = 0;
 
   constructor() { super('latte'); }
 
@@ -113,6 +125,8 @@ export class LatteScene extends Phaser.Scene {
     this.trail = this.textures.createCanvas(TRAIL_KEY, AREA.w, AREA.h)!;
     this.trailImage = this.add.image(AREA.x, AREA.y, TRAIL_KEY).setOrigin(0).setDepth(D.trail);
     this.cream = this.textures.get('latte_cream').getSourceImage() as HTMLImageElement;
+    this.timerBar = this.add.graphics().setDepth(D.hud);
+    this.accuracyText = this.label(AREA.x + AREA.w / 2, ACC_Y, '', 26, D.hud, MENU_COLOR.secondary);
     this.buildHud();
     this.bindInput();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -179,8 +193,45 @@ export class LatteScene extends Phaser.Scene {
     this.phase = 'playing';
     this.clearTrail();
     const design = this.content.designs[this.round.designIds[this.slot]];
-    this.designLabel.setText(`${COPY.designLabel} ${this.slot + 1}/${this.round.designIds.length} · ${design.name} · ${COPY.trace}`);
+    this.designLabel.setText(`${COPY.designLabel} ${this.slot + 1}/${this.round.designIds.length} · ${design.name}`);
     this.drawGuide();
+    this.designDeadline = this.time.now + this.round.timeLimit;
+    this.resetAccuracy();
+    this.drawTimer(1);
+  }
+
+  private resetAccuracy() {
+    this.activeGuide = [];
+    this.liveDevSum = 0;
+    this.liveDevN = 0;
+    this.accuracyText.setText('').setColor(MENU_COLOR.secondary);
+  }
+
+  /** 현재 획 점이 가이드에서 얼마나 가까운지 실시간 정확도(0..100%). */
+  private updateAccuracy(p: Vec) {
+    if (this.activeGuide.length === 0) return;
+    let m = Infinity;
+    for (const q of this.activeGuide) {
+      const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      if (d < m) m = d;
+    }
+    this.liveDevSum += m;
+    this.liveDevN += 1;
+    const avg = this.liveDevSum / this.liveDevN;
+    const acc = Phaser.Math.Clamp(1 - avg / this.round.tolerance, 0, 1);
+    const pct = Math.round(acc * 100);
+    const color = acc >= 0.8 ? LATTE_FEEDBACK.good : acc >= 0.5 ? LATTE_FEEDBACK.perfect : LATTE_FEEDBACK.miss;
+    this.accuracyText.setText(`${COPY.accuracy} ${pct}%`).setColor(color);
+  }
+
+  private drawTimer(frac: number) {
+    const f = Phaser.Math.Clamp(frac, 0, 1);
+    const g = this.timerBar.clear();
+    const r = TIMER.h / 2;
+    g.fillStyle(toInt(MENU_COLOR.courtTint)).fillRoundedRect(AREA.x, TIMER.y, AREA.w, TIMER.h, r);
+    const color = f > 0.5 ? LATTE_FEEDBACK.good : f > 0.25 ? LATTE_FEEDBACK.perfect : LATTE_FEEDBACK.miss;
+    const w = Math.max(TIMER.h, AREA.w * f);
+    g.fillStyle(toInt(color)).fillRoundedRect(AREA.x, TIMER.y, w, TIMER.h, r);
   }
 
   private drawGuide() {
@@ -213,8 +264,16 @@ export class LatteScene extends Phaser.Scene {
       if (!this.inArea(p.x, p.y)) return;
       if (this.fb.isSoundOn()) this.fb.unlock();
       this.drawing = true;
-      this.current = [this.toNorm(p.x, p.y)];
+      const start = this.toNorm(p.x, p.y);
+      this.current = [start];
       this.nextDrawCue = 0;
+      // 이번에 그릴 획의 가이드를 리샘플해 실시간 정확도 기준으로
+      const design = this.content.designs[this.round.designIds[this.slot]];
+      const stroke = design.strokes[Math.min(this.collected.length, design.strokes.length - 1)];
+      this.activeGuide = resampleStroke(stroke, GUIDE_SAMPLES);
+      this.liveDevSum = 0;
+      this.liveDevN = 0;
+      this.updateAccuracy(start);
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!this.drawing || this.phase !== 'playing') return;
@@ -223,6 +282,7 @@ export class LatteScene extends Phaser.Scene {
       if (last && Math.hypot(n[0] - last[0], n[1] - last[1]) >= MIN_POINT_GAP) {
         this.current.push(n);
         this.drawCream(last, n);
+        this.updateAccuracy(n);
         if (this.time.now >= this.nextDrawCue) {
           this.fb.fire('latte_draw');
           this.nextDrawCue = this.time.now + POUR_CUE_INTERVAL;
@@ -266,13 +326,39 @@ export class LatteScene extends Phaser.Scene {
   }
 
   update() {
-    if (!this.trailDirty) return;
-    this.trail.refresh();
-    this.trailDirty = false;
+    if (this.trailDirty) {
+      this.trail.refresh();
+      this.trailDirty = false;
+    }
+    if (this.phase !== 'playing') return;
+    const remain = this.designDeadline - this.time.now;
+    this.drawTimer(remain / this.round.timeLimit);
+    if (remain <= 0) this.timeUp();
+  }
+
+  /** 제한시간 종료 → 그린 만큼으로 자동 채점. */
+  private timeUp() {
+    if (this.phase !== 'playing') return;
+    this.drawing = false;
+    if (this.current.length >= 2) this.collected.push(this.current);
+    this.current = [];
+    this.drawTimer(0);
+    this.flashTimeout();
+    this.evaluateDesign();
+  }
+
+  private flashTimeout() {
+    const t = this.label(AREA.x + AREA.w / 2, AREA.y + AREA.h / 2, COPY.timeout, 46, D.fx + 1, LATTE_FEEDBACK.miss)
+      .setStroke(MENU_COLOR.paper, 10);
+    this.fb.fire('latte_miss');
+    this.time.delayedCall(this.reduceMotion ? 300 : 520, () => t.destroy());
   }
 
   private evaluateDesign() {
     this.phase = 'grading';
+    this.drawing = false;
+    this.accuracyText.setText('');
+    this.timerBar.clear();
     const res = resolveDesign(this.content, this.round, this.slot, this.collected, NEUTRAL_LATTE_MODS);
     this.totalScore += res.score;
     if (res.perfect) this.perfectCount += 1;
@@ -315,6 +401,8 @@ export class LatteScene extends Phaser.Scene {
     this.surface.setVisible(false);
     this.guide.setVisible(false);
     this.trailImage.setVisible(false);
+    this.timerBar.clear();
+    this.accuracyText.setVisible(false);
     const newBest = this.totalScore > this.best;
     if (newBest) {
       this.best = this.totalScore;

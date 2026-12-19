@@ -64,6 +64,7 @@ export const LatteContentSchema = z.object({
           palette: z.number().int().min(1), // 뽑는 디자인 풀 크기(designs 앞에서부터)
           tolerance: z.number().positive(), // 완주/오버슈트 판정 허용 거리(정규화)
           minCoverage: z.number().min(0).max(1), // 완주율 기준(렌더 가이드/별점용, 점수는 coverage 비례)
+          timeLimit: z.number().positive(), // 디자인 1장당 제한시간(ms). 씬 연출·압박 전용(엔진 점수 무관). 라운드마다 단축.
         }),
       )
       .min(1),
@@ -140,6 +141,7 @@ export interface LatteRound {
   designIds: number[]; // content.designs 인덱스(이 라운드가 낸 디자인들)
   tolerance: number;
   minCoverage: number;
+  timeLimit: number; // 디자인 1장당 제한시간(ms) — 씬 전용
   sampleCount: number;
 }
 
@@ -169,6 +171,7 @@ export function makeLatteRound(content: LatteContent, seed: number, roundIndex: 
     designIds,
     tolerance: tier.tolerance,
     minCoverage: tier.minCoverage,
+    timeLimit: tier.timeLimit,
     sampleCount: content.sampleCount,
   };
 }

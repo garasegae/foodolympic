@@ -780,3 +780,16 @@
 - **게이트:** tsc0 / vitest **288**(noodle 14 통과) / build OK.
 - **실기(Playwright, seed 24680, 음소거, reduced-motion):** 콘솔 **0 에러**. 각 가닥 홀드→0.90bp에서 릴리스(끊김 없이 bold) → 5라운드 완주 **10725점=금메달**(컷 10050), 결과화면 정상. 면 뽑기 화면: 숨은 한계선 없음·반죽에서 면 아래로 늘어남·danger 긴장 연출 동작 확인.
 - **판정:** D-036 3/4(면) 해소. 미배포(마스터 푸시·일괄배포 대기). 다음: 라테(제한시간+난이도상승+정확도피드백).
+
+## (69) 라테 — 제한시간 + 실시간 정확도 + 시간초과 자동채점 (D-036, 4종 재설계 4/4 = 완료)
+- **계기:** 마스터 "라떼아트도 하려면 시간을 정해두고 점점 복잡하게 그린다든지 선을 더 잘 맞춰서 … 전반적으로 손을 봐야될듯". 트레이싱 코어는 유지하되 긴장·피드백·실패 상태가 비어 손맛이 약함.
+- **핵심 설계(밸런스 보존):** 엔진 산술·메달·허용오차·minCoverage는 **불변** — 제한시간은 **씬 전용 압박**이라 점수식에 안 들어감(봇시뮬 밸런스 유지). 더한 것은 (1) 제한시간 (2) 실시간 정확도 피드백 (3) 시간초과 자동채점 세 가지 손맛 레이어.
+- **엔진(`engine/latte.ts`):** tier 스키마에 `timeLimit`(ms, 양수)만 추가. `LatteRound.timeLimit` 필드 + makeLatteRound가 세팅. scoring/medals/tolerance/minCoverage 전부 불변. `resampleStroke`는 이미 export(씬 실시간 정확도에서 사용).
+- **content(`latte-art.json`):** 각 tier에 `timeLimit` [7000,6000,5000,4200,3600] 추가(라운드 오를수록 짧아져 압박↑). 도안(6종 1-stroke)·tolerance·minCoverage·medals 전부 불변. `_tiers_note` 추가.
+- **씬(`game/LatteScene.ts`):** ① 제한시간 바(그리기 영역 아래, 남은 비율 소진, 색 >0.5 녹색·>0.25 호박·else 적색). ② 실시간 정확도 텍스트("정확도 NN%") — pointerdown에서 `activeGuide = resampleStroke(stroke, 64)`, pointermove마다 그린 점에서 가이드까지 최소거리 평균→`acc = clamp01(1 − avg/tolerance)`, 녹/호박/적 색. ③ `beginDesign`이 `designDeadline = time.now + round.timeLimit` 설정, `update()`가 남은시간≤0에서 `timeUp()`(그린 선 ≥2점이면 부분 커밋 후 evaluateDesign + 시간초과 플래시). **일시정지는 `scene.pause()`가 `time.now` 시계까지 얼려 타이머 공정 정지**(렌더 전용·상태 불변).
+- **카피(`menu.latte`):** trace "선을 따라 그리세요"→**"제한시간 안에 선을 따라 그리세요"**, `timeout`("시간 초과!")·`accuracy`("정확도") 키 추가.
+- **메달:** 변경 없음(엔진·scoring·tolerance 불변이라 봇시뮬 밸런스 그대로). 제한시간은 숙련이 넉넉히 완주할 만큼 관대, 캐주얼은 서두르다 정확도↓ = 긴장만 추가.
+- **적색선 준수:** 엔진 산술·메달·결정론(엔진 Date.now 없음, time.now는 씬 전용 render 시계)·sim/render 분리·세이브(키·스키마 불변, timeLimit는 content tier 필드) 전부 불변. 하드코딩 없음, 이모지/특수문자 없음(벡터 바·텍스트). 메뉴판 수집(D-035 Q2)·갤러리 그대로 동작. 테스트는 timeLimit 추가가 호환이라 latte.test.ts 불변.
+- **게이트:** tsc0 / vitest **288**(latte 19 통과) / build OK.
+- **실기(Playwright, seed 24680, 음소거, reduced-motion):** 콘솔 **0 에러**. 5라운드 완주 **10976점=금메달**(컷 9500), 제한시간 바(녹색) 소진·"정확도 92%"(녹색) 실시간 표시·시간초과 자동커밋(무입력 라운드=0점 후 다음 라운드 진행) 확인. 결과화면 메뉴판 **4/6** 수집 유지.
+- **판정:** D-036 4/4(라테) 해소 = **4종 재설계 완료**(그릴·김밥·면·라테). 미배포(마스터 푸시·일괄배포 대기 — 4종 마지막).
