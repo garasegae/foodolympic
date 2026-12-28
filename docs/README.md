@@ -10,6 +10,7 @@
 | 미결·결정 확인/갱신 | `decisions.md` |
 | 작업 기록 | `worklog.md` |
 | 종목별 재미·표현 판정, 알려진 버그 | [qa/2026-12-28-fun-expression-audit.md](qa/2026-12-28-fun-expression-audit.md) — D-038 |
+| 햄버거 화면 시안 선택·구현 | [product/mockups/burger.md](product/mockups/burger.md) |
 | 데인 것(재발 방지) | `lessons-learned.md` |
 
 | 게임 코드 구조 | `../src/engine/`(결정론 로직) · `../src/game/`(렌더/입력) · `../src/content/`(JSON SSOT) |
