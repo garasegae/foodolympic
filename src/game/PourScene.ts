@@ -13,18 +13,20 @@ import {
 } from '../engine/pour';
 import { MENU_COLOR } from './palette';
 import { FONT, TEX, toInt } from './art';
-import { burgerFeedback } from './burgerArt';
 import { applyFestivalPivot, loadFestivalArt, pourArt, pourFeedback, pourLoopGain, preloadPourLoop } from './festivalEventArt';
-import { mountFestivalBackdrop } from './festivalBackdrop';
-import { bindMenuPress } from './menuPress';
+import { mountKitchenBackdrop, type KitchenBackdrop } from './kitchenBackdrop';
+import { CounterAthlete, preloadCounterAthlete } from './counterAthlete';
+import { preloadShelfPlate, shelveItem, showCounterResult } from './counterResult';
 import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawPour from '../content/pour-fill.json';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
 import { getActiveAthlete, recordAthleteResults } from '../meta/economy';
-import { JUICE, flawlessFinale } from './juice';
+import { JUICE } from './juice';
 
 const BEST_KEY = 'foodolympic.pour.best.v1';
+const COUNTER_Y = 930;       // 조리대 끝선
+const ATHLETE_HEIGHT = 372;  // 원화 한 변의 표시 크기
 const GLASS = pourArt.glassWorld;
 const FILL = pourArt.fillRectPx;
 const CX = GLASS.x + GLASS.width / 2;
@@ -33,9 +35,12 @@ const fillHeight = FILL.height * GLASS.height / 640;
 const fillTop = GLASS.y + FILL.top * GLASS.height / 640;
 const fillBottom = fillTop + fillHeight;
 const [nozzleX, nozzleY] = pourArt.nozzleWorld;
-const D = { glass: 10, liquid: 14, stream: 15, surface: 16, front: 17, target: 18, fx: 60, hud: 100, done: 200 };
+const D = { athlete: 2, glass: 10, liquid: 14, stream: 15, surface: 16, front: 17, target: 18, fx: 60, hud: 100, done: 200 };
 
 const COPY = menu.pour;
+const HINT_Y = 1160;
+/** 라운드에서 가장 잘 따른 한 잔(결과 진열용). */
+interface MadeGlass { fill: number; target: number; flavor: string; overflow: boolean; score: number }
 type Phase = 'ready' | 'pouring' | 'resolving' | 'done';
 
 /** 입력(누름 길이)과 연출을 연결하고, 판정·점수·메달은 음료 엔진의 결과를 표시한다. */
@@ -56,10 +61,15 @@ export class PourScene extends Phaser.Scene {
   private liveFill = 0;
   private athleteId = 'gimbap';
   private tournament?: TournamentCtx;
+  private made: MadeGlass[] = [];
+  private kitchen!: KitchenBackdrop;
+  private athlete!: CounterAthlete;
   private mods: PourMods = NEUTRAL_POUR_MODS;
   private glassBack!: Phaser.GameObjects.Image;
   private glassFront!: Phaser.GameObjects.Image;
   private tap!: Phaser.GameObjects.Image;
+  private pipe!: Phaser.GameObjects.Graphics;
+  private shadow!: Phaser.GameObjects.Ellipse;
   private liquid!: Phaser.GameObjects.Image;
   private stream!: Phaser.GameObjects.Image;
   private surface!: Phaser.GameObjects.Image;
@@ -93,6 +103,7 @@ export class PourScene extends Phaser.Scene {
     this.flawed = false;
     this.liveFill = 0;
     this.rateTags = [];
+    this.made = [];
     pourFeedback.refreshPreferences();
   }
 
@@ -103,13 +114,18 @@ export class PourScene extends Phaser.Scene {
       if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     }
     preloadEventHeader(this, this.athleteId);
+    preloadCounterAthlete(this, this.athleteId);
+    preloadShelfPlate(this);
     loadFestivalArt(this, ['pour_glass_back', 'pour_glass_front', 'pour_tap', 'hub_thumb_pour',
       ...pourArt.flavors.flatMap((flavor) => ['body', 'surface', 'stream', 'spill'].map((part) => `pour_${part}_${flavor}`))]);
     preloadPourLoop(this);
   }
 
   create() {
-    mountFestivalBackdrop(this, 'bg_clean');
+    this.kitchen = mountKitchenBackdrop(this, 'bg_clean', COUNTER_Y);
+    this.athlete = new CounterAthlete(this, this.athleteId, {
+      edgeY: COUNTER_Y, height: ATHLETE_HEIGHT, depth: D.athlete, reduceMotion: this.reduceMotion,
+    });
     this.buildStation();
     this.flowSound = this.cache.audio.exists('pour_loop') ? this.sound.add('pour_loop', { loop: true, volume: pourLoopGain }) : undefined;
     this.buildHud();
@@ -195,6 +211,11 @@ export class PourScene extends Phaser.Scene {
   }
 
   private buildStation() {
+    this.pipe = this.add.graphics().setDepth(D.glass - 1);
+    this.pipe.fillStyle(toInt(MENU_COLOR.brassEdge)).fillRect(nozzleX - 17, 236, 34, 60)
+      .fillStyle(toInt(MENU_COLOR.brass)).fillRect(nozzleX - 13, 236, 26, 60)
+      .fillStyle(toInt(MENU_COLOR.white), 0.55).fillRect(nozzleX - 8, 236, 6, 60);
+    this.shadow = this.add.ellipse(CX, GLASS.y + GLASS.height - 8, GLASS.width * 0.92, 40, toInt(MENU_COLOR.shadow), 0.22).setDepth(D.glass - 1);
     const glass = (key: string, depth: number) => this.add.image(GLASS.x, GLASS.y, key)
       .setOrigin(0).setDisplaySize(GLASS.width, GLASS.height).setDepth(depth);
     this.glassBack = glass('pour_glass_back', D.glass);
@@ -300,6 +321,7 @@ export class PourScene extends Phaser.Scene {
     const controls = createEventHeaderControls(this, {
       event: 'pour', fb: pourFeedback,
       athleteId: () => this.athleteId, tournament: this.tournament, canPause: () => this.phase === 'ready' || this.phase === 'pouring',
+      badge: false,
     });
     const matchPanel = this.panel(x, 198, 656, 106, D.hud);
     this.roundText = this.label(57, 175, '', 35, D.hud + 1).setOrigin(0, 0.5);
@@ -308,8 +330,8 @@ export class PourScene extends Phaser.Scene {
     this.progress = this.add.graphics().setDepth(D.hud + 1);
     this.hud = this.add.container(0, 0, [titlePanel, title, ...controls, matchPanel,
       this.roundText, this.scoreText, glasses, this.progress]).setDepth(D.hud);
-    this.hintText = this.label(x, 1108, COPY.hold, 34, D.fx + 1);
-    this.hintPanel = this.panel(x, 1108, this.hintText.width + 48, 66, D.fx);
+    this.hintText = this.label(x, HINT_Y, COPY.hold, 34, D.fx + 1);
+    this.hintPanel = this.panel(x, HINT_Y, this.hintText.width + 48, 66, D.fx);
   }
 
   private refreshHud() {
@@ -347,6 +369,7 @@ export class PourScene extends Phaser.Scene {
     const target = this.round.targets[this.glassIndex];
     const overflowLimit = target + this.content.glass.overflowMargin + this.mods.grace;
     this.drawLiquid(this.liveFill);
+    this.athlete.setMood(this.liveFill > target ? 'sad' : 'focus'); // 목표선을 넘기면 진땀
     // 손을 떼지 않아도 확실히 넘치면 자동 종료(무한 보유 방지).
     if (this.liveFill > overflowLimit + 0.08) this.resolveGlass(holdTime);
   }
@@ -358,6 +381,13 @@ export class PourScene extends Phaser.Scene {
     this.drawLiquid(res.overflow ? 1 : res.fill);
 
     const y = this.fillToY(Math.min(res.fill, 1));
+    this.athlete.setMood('focus');
+    this.athlete.react(res.overflow ? 'sad' : res.perfect ? 'happy' : 'focus', 520);
+    const kept = this.made[this.roundIndex];
+    if (!kept || res.score > kept.score) {
+      this.made[this.roundIndex] = { fill: Math.min(res.fill, 1), target: this.round.targets[this.glassIndex],
+        flavor: this.flavor, overflow: res.overflow, score: res.score };
+    }
     this.totalScore += res.score;
     this.judged += 1;
     if (res.overflow) {
@@ -454,7 +484,7 @@ export class PourScene extends Phaser.Scene {
   private showDone() {
     this.phase = 'done';
     this.hud.setVisible(false);
-    for (const item of [this.glassBack, this.glassFront, this.tap, this.liquid, this.stream,
+    for (const item of [this.pipe, this.shadow, this.glassBack, this.glassFront, this.tap, this.liquid, this.stream,
       this.surface, this.targetGfx, this.targetText, this.rateBandGfx, this.rateTagGfx]) item.setVisible(false);
     this.rateTags.forEach((t) => t.setVisible(false));
     this.hintText.setVisible(false);
@@ -464,57 +494,49 @@ export class PourScene extends Phaser.Scene {
       this.best = this.totalScore;
       try { localStorage.setItem(BEST_KEY, String(this.best)); } catch { /* 세션 기록은 유지 */ }
     }
-    const { width, height } = this.content.world;
-    const x = width / 2;
     const medal = pourMedal(this.content, this.totalScore);
     if (this.tournament) { reportTournamentResult(this, this.tournament, this.totalScore, medal); return; }
     recordAthleteResults(this.athleteId, [{ event: 'pour', score: this.totalScore, medal }]);
     const next = pourPointsToNext(this.content, this.totalScore);
-    const depth = D.done + 2;
-    const copy = menu.result;
-    document.body.classList.add('game-overlay');
-    this.add.zone(x, height / 2, width, height).setDepth(D.done).setInteractive();
-    this.panel(x, 640, 648, 948, D.done + 1);
-    this.label(x, 242, copy.title, 58, depth);
-    this.label(x, 303, COPY.title, 32, depth, MENU_COLOR.secondary);
-
-    this.add.circle(x, 418, 87, toInt(MENU_COLOR.courtTint)).setDepth(depth);
-    if (medal === 'none') {
-      this.add.image(x, 418, 'hub_thumb_pour').setDisplaySize(96, 148).setDepth(depth + 1);
-    } else {
-      this.add.image(x, 418, `medal_${medal}`).setDisplaySize(157, 157).setDepth(depth + 1);
-    }
-    this.label(x, 529, COPY.medal[medal], 38, depth, MENU_COLOR.primaryEdge);
-    this.label(x, 590, copy.score, 32, depth, MENU_COLOR.secondary);
-    this.label(x, 656, this.totalScore.toLocaleString('ko-KR'), 91, depth);
-
-    const recordLabel = newBest ? COPY.newBest : copy.best;
-    const record = this.best.toLocaleString('ko-KR');
-    if (next) {
-      this.resultStat(x - 148, recordLabel, record, depth);
-      this.resultStat(x + 148, COPY.untilMedal.replace('{medal}', COPY.medal[next.tier]),
-        `${next.remaining.toLocaleString('ko-KR')}점`, depth);
-    } else {
-      this.resultStat(x, recordLabel, record, depth, 568);
-    }
-
-    this.action(x, 916, 568, 106, COPY.retry, depth, true,
-      () => this.scene.restart({ athleteId: this.athleteId }));
-    this.action(x - 148, 1032, 272, 104, copy.back, depth, false,
-      () => this.scene.start('game', { event: 'pour' }));
-    this.action(x + 148, 1032, 272, 104, COPY.hub, depth, false, () => this.scene.start('hub'));
-
-    if (!this.flawed && this.judged >= JUICE.finale.minJudgments) {
-      flawlessFinale(this, { x, y: 418, depth: depth + 20, label: menu.juice.flawless, fb: pourFeedback, cue: 'pour_perfect' });
-    }
+    showCounterResult(this, {
+      event: 'pour', copy: COPY, athleteId: this.athleteId, athlete: this.athlete, kitchen: this.kitchen,
+      score: this.totalScore, best: this.best, newBest, medal, next,
+      thumb: { key: 'hub_thumb_pour', width: 118, height: 182 },
+      depth: D.done, fb: pourFeedback,
+      finaleCue: !this.flawed && this.judged >= JUICE.finale.minJudgments ? 'pour_perfect' : undefined,
+    });
+    this.made.forEach((made, i) => this.shelve(made, i));
   }
 
-  private resultStat(x: number, label: string, value: string, depth: number, width = 272) {
-    this.add.graphics().setDepth(depth).fillStyle(toInt(MENU_COLOR.courtTint))
-      .fillRoundedRect(x - width / 2, 733, width, 106, 24);
-    this.label(x, 764, label, 29, depth + 1, MENU_COLOR.secondary);
-    const number = this.label(x, 807, value, 43, depth + 1);
-    number.setScale(Math.min(1, (width - 32) / number.width));
+  /** 라운드마다 가장 잘 따른 잔을 목표선과 함께 올린다. */
+  private shelve(made: MadeGlass, index: number) {
+    const slot = { event: 'pour', index, count: this.content.rounds.count, depth: D.done + 2, reduceMotion: this.reduceMotion, shadow: 92 };
+    shelveItem(this, slot, { width: GLASS.width + 110, height: GLASS.height + 40, below: 6 }, (pen) => {
+      const { ctx } = pen;
+      const floor = fillBottom - (GLASS.y + GLASS.height);
+      const level = (made.overflow ? 1 : made.fill) * fillHeight;
+      const whole = { up: GLASS.height };
+      pen.draw('pour_glass_back', 0, 0, GLASS.width, GLASS.height, whole);
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(-fillWidth / 2, floor - fillHeight - 3, fillWidth, fillHeight + 3, 20);
+      ctx.clip();
+      if (level > 1) pen.draw(`pour_body_${made.flavor}`, 0, floor, fillWidth, level, { up: level });
+      ctx.restore();
+      if (level > 3) pen.draw(`pour_surface_${made.flavor}`, 0, floor - level + pourArt.surfaceCenterOffsetWorld, fillWidth - 4, 30);
+      const y = floor - made.target * fillHeight;
+      for (const [w, color] of [[16, MENU_COLOR.paper], [8, MENU_COLOR.primaryEdge]] as const) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = w;
+        ctx.setLineDash([30, 22]);
+        ctx.beginPath();
+        ctx.moveTo(-fillWidth / 2, y);
+        ctx.lineTo(fillWidth / 2, y);
+        ctx.stroke();
+      }
+      pen.draw('pour_glass_front', 0, 0, GLASS.width, GLASS.height, whole);
+      if (made.overflow) pen.draw(`pour_spill_${made.flavor}`, 0, -GLASS.height, GLASS.width + 82, GLASS.height + 21, { up: -20 });
+    });
   }
 
   private label(x: number, y: number, text: string, size: number, depth: number, color: string = MENU_COLOR.ink) {
@@ -531,17 +553,5 @@ export class PourScene extends Phaser.Scene {
     g.fillStyle(toInt(primary ? MENU_COLOR.primary : MENU_COLOR.paper)).fillRoundedRect(left, top, width, height, radius);
     g.lineStyle(3, toInt(primary ? MENU_COLOR.primaryEdge : MENU_COLOR.paperEdge)).strokeRoundedRect(left, top, width, height, radius);
     return g;
-  }
-
-  private action(x: number, y: number, width: number, height: number, text: string, depth: number, primary: boolean, run: () => void) {
-    const panel = this.panel(x, y, width, height, depth, primary);
-    const label = this.label(x, y, text, 35, depth + 1, primary ? MENU_COLOR.white : MENU_COLOR.primaryEdge);
-    const zone = this.add.zone(x, y, width, height).setDepth(depth + 2).setInteractive({ useHandCursor: true });
-    bindMenuPress(zone, () => {
-      pourFeedback.unlock();
-      burgerFeedback.fire('select');
-      run();
-    });
-    return [panel, label, zone];
   }
 }

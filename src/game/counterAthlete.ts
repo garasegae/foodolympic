@@ -34,7 +34,7 @@ export class CounterAthlete {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly id: string,
-    private readonly opts: { edgeY: number; height: number; depth: number; reduceMotion: boolean },
+    private readonly opts: { edgeY: number; height: number; depth: number; reduceMotion: boolean; x?: number },
   ) {
     this.height = opts.height;
     this.ink = ART[`char_${id}_idle`].inkBoundsPx;
@@ -47,7 +47,7 @@ export class CounterAthlete {
     this.body = scene.add.container(0, 0, costume ? [this.model, costume] : [this.model]);
     this.sweat = scene.add.graphics().setVisible(false);
     this.drawSweat(scale);
-    this.root = scene.add.container(this.sideX(), opts.edgeY, [this.body, this.sweat]).setDepth(opts.depth);
+    this.root = scene.add.container(opts.x ?? this.sideX(), opts.edgeY, [this.body, this.sweat]).setDepth(opts.depth);
     this.clip = scene.make.graphics({}, false);
     this.drawClip(opts.edgeY);
     this.root.setMask(this.clip.createGeometryMask());
@@ -84,6 +84,7 @@ export class CounterAthlete {
 
   /** 계속 유지되는 표정. 잠깐 짓는 표정이 끝나면 여기로 돌아온다. */
   setMood(face: Face) {
+    if (face === this.mood) return;
     this.mood = face;
     this.sweat.setVisible(face === 'sad');
     if (face === 'sad') { this.reaction?.remove(); this.reaction = undefined; } // 위태로우면 웃던 얼굴도 바로 바뀐다
@@ -112,14 +113,24 @@ export class CounterAthlete {
     this.scene.tweens.add({ targets: this.root, x: this.sideX(), duration: 300, ease: 'Sine.easeInOut', onComplete: face });
   }
 
+  /** 손에 든 것(바구니 등)을 따라 옆으로 움직인다. */
+  follow(x: number, delta: number) {
+    const inset = this.halfWidth + SIDE_MARGIN;
+    const goal = Phaser.Math.Clamp(x, inset, this.scene.scale.width - inset);
+    const gap = goal - this.root.x;
+    this.root.x += gap * (this.opts.reduceMotion ? 1 : Math.min(1, delta / 70));
+    this.body.angle = this.opts.reduceMotion ? 0 : Phaser.Math.Clamp(gap * 0.05, -7, 7);
+  }
+
   /** 결과 화면: 가운데에 크게 선다. */
   present(edgeY: number, height: number, face: Face) {
     this.reaction?.remove();
     this.reaction = undefined;
     this.scene.tweens.killTweensOf([this.root, this.body]);
-    this.setMood(face);
+    this.mood = face;
+    this.show(face);
     this.sweat.setVisible(false);
-    this.body.setPosition(0, 0).setScale(1);
+    this.body.setPosition(0, 0).setScale(1).setAngle(0);
     this.root.setPosition(this.scene.scale.width / 2, edgeY).setScale(height / this.height);
     this.drawClip(edgeY);
     if (face === 'happy') this.react('happy', 700);

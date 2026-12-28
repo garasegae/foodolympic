@@ -13,11 +13,11 @@ import {
 } from '../engine/grill';
 import { MENU_COLOR, GRILL_FEEDBACK } from './palette';
 import { FONT, TEX, toInt } from './art';
-import { burgerFeedback } from './burgerArt';
-import { mountFestivalBackdrop } from './festivalBackdrop';
+import { mountKitchenBackdrop, type KitchenBackdrop } from './kitchenBackdrop';
+import { CounterAthlete, preloadCounterAthlete } from './counterAthlete';
+import { preloadShelfPlate, shelveItem, showCounterResult } from './counterResult';
 import { loadFestivalArt, grillFeedback } from './festivalEventArt';
 import { showKitchenStamp } from './kitchenStamp';
-import { bindMenuPress } from './menuPress';
 import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawGrill from '../content/grill-flip.json';
 import menu from '../content/menu.json';
@@ -25,10 +25,14 @@ import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
 import { getActiveAthlete, recordAthleteResults } from '../meta/economy';
 
 const BEST_KEY = 'foodolympic.grill.best.v1';
+const COUNTER_Y = 575;       // 조리대 끝선
+const ATHLETE_HEIGHT = 330;  // 원화 한 변의 표시 크기
 const ONBOARD_KEY = 'foodolympic.grill.onboarded.v1';
-const D = { grill: 10, slot: 20, gauge: 24, fx: 60, hud: 100, done: 200 };
+const D = { athlete: 2, grill: 10, slot: 20, gauge: 24, fx: 60, hud: 100, done: 200 };
 const COPY = menu.grill;
-const AREA = { x: 60, y: 372, w: 600, h: 788 };
+const AREA = { x: 84, y: 628, w: 552, h: 582 };
+const PLATE = { w: 640, h: 650, frame: 120 } as const; // 그릴판 표시 크기와 늘이지 않을 테두리(원화 px)
+const TIMER = { x: 58, y: 218, w: 604, h: 14 } as const; // 남은 시간(점수판 안)
 const ITEM = { raw: 'grill_item_raw', cooking: 'grill_item_cooking', done: 'grill_item_done', burned: 'grill_item_burned' } as const;
 const GRILL_ART = ['grill_plate', ...Object.values(ITEM), 'grill_fx_flip', 'grill_fx_perfect', 'grill_fx_burn', 'hub_thumb_grill'];
 
@@ -63,13 +67,17 @@ export class GrillScene extends Phaser.Scene {
   private totalScore = 0;
   private athleteId = 'gimbap';
   private tournament?: TournamentCtx;
+  private made: SlotOutcome[][] = []; // 라운드마다 구운 결과(결과 진열용)
+  private kitchen!: KitchenBackdrop;
+  private athlete!: CounterAthlete;
 
   private tick = 0;
   private taps: GrillTap[] = [];
   private slots: SlotView[] = [];
 
   private readonly fb = grillFeedback;
-  private plateArt!: Phaser.GameObjects.Image;
+  private plateArt!: Phaser.GameObjects.Image | Phaser.GameObjects.NineSlice;
+  private plateShadow!: Phaser.GameObjects.Graphics;
   private nextSizzle = 0;
   private waitingForStart = false;
   private roundText!: Phaser.GameObjects.Text;
@@ -88,6 +96,7 @@ export class GrillScene extends Phaser.Scene {
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.athleteId = data.athleteId ?? getActiveAthlete();
     this.fb.refreshPreferences();
+    this.made = [];
     this.totalScore = 0;
     this.tick = 0;
     this.waitingForStart = false;
@@ -100,18 +109,36 @@ export class GrillScene extends Phaser.Scene {
     const shared = ['bg_clean', 'medal_gold', 'medal_silver', 'medal_bronze'];
     for (const key of shared) if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     preloadEventHeader(this, this.athleteId);
+    preloadCounterAthlete(this, this.athleteId);
+    preloadShelfPlate(this);
     loadFestivalArt(this, GRILL_ART);
   }
 
   create() {
-    mountFestivalBackdrop(this, 'bg_clean');
-    this.plateArt = this.add.image(AREA.x + AREA.w / 2, AREA.y + AREA.h / 2, 'grill_plate')
-      .setDisplaySize(AREA.w + 40, AREA.h + 38).setDepth(D.grill);
-    this.timerBar = this.add.graphics().setDepth(D.hud);
+    this.kitchen = mountKitchenBackdrop(this, 'bg_clean', COUNTER_Y, 'table');
+    this.athlete = new CounterAthlete(this, this.athleteId, {
+      edgeY: COUNTER_Y, height: ATHLETE_HEIGHT, depth: D.athlete, reduceMotion: this.reduceMotion, x: this.content.world.width / 2,
+    });
+    const px = AREA.x + AREA.w / 2;
+    const py = AREA.y + AREA.h / 2;
+    this.plateShadow = this.add.graphics().setDepth(D.grill - 1);
+    this.plateShadow.fillStyle(toInt(MENU_COLOR.shadow), 0.2)
+      .fillRoundedRect(px - PLATE.w / 2 + 4, py - PLATE.h / 2 + 14, PLATE.w - 4, PLATE.h - 4, 64);
+    this.plateArt = this.makePlate(px, py).setDepth(D.grill);
+    this.timerBar = this.add.graphics().setDepth(D.hud + 2);
     this.buildHud();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => document.body.classList.remove('game-overlay'));
     this.maybeOnboard();
     this.startRound(0);
+  }
+
+  /** 그릴판을 테두리 모양은 그대로 두고 가운데만 줄여 낮게 놓는다. */
+  private makePlate(x: number, y: number) {
+    const { width } = this.textures.get('grill_plate').getSourceImage();
+    if (this.game.renderer.type !== Phaser.WEBGL) return this.add.image(x, y, 'grill_plate').setDisplaySize(PLATE.w, PLATE.h);
+    const scale = PLATE.w / width;
+    const f = PLATE.frame;
+    return this.add.nineslice(x, y, 'grill_plate', undefined, width, PLATE.h / scale, f, f, f, f).setScale(scale);
   }
 
   private readBest(): number {
@@ -128,10 +155,11 @@ export class GrillScene extends Phaser.Scene {
     const controls = createEventHeaderControls(this, {
       event: 'grill', fb: this.fb,
       athleteId: () => this.athleteId, tournament: this.tournament, canPause: () => this.phase === 'playing',
+      badge: false,
     });
     const infoPanel = this.panel(x, 198, 656, 106, D.hud);
-    this.roundText = this.label(57, 198, '', 35, D.hud + 1).setOrigin(0, 0.5);
-    this.scoreText = this.label(661, 198, '', 39, D.hud + 1).setOrigin(1, 0.5);
+    this.roundText = this.label(57, 180, '', 35, D.hud + 1).setOrigin(0, 0.5);
+    this.scoreText = this.label(661, 180, '', 39, D.hud + 1).setOrigin(1, 0.5);
     const promptPanel = this.panel(x, 285, 584, 52, D.hud);
     const prompt = this.label(x, 285, COPY.flip, 27, D.hud + 1, MENU_COLOR.primaryEdge);
     this.hud = this.add.container(0, 0, [titlePanel, title, ...controls, infoPanel, this.roundText, this.scoreText, promptPanel, prompt]).setDepth(D.hud);
@@ -198,6 +226,7 @@ export class GrillScene extends Phaser.Scene {
     showKitchenStamp(this, key, s.cx + s.size * 0.28, s.cy - s.size * 0.30, s.size * 0.37,
       D.fx, this.reduceMotion, 280);
     if (s.outcome === 'perfect') this.fb.fire('grill_perfect');
+    if (s.outcome) this.athlete.react(s.outcome === 'perfect' ? 'happy' : s.outcome === 'cooked' ? 'focus' : 'sad', 560);
     if (!this.reduceMotion) {
       const width = s.size * 0.82 / s.food.width;
       this.tweens.killTweensOf(s.food);
@@ -254,6 +283,7 @@ export class GrillScene extends Phaser.Scene {
       .strokeRoundedRect(gx + windowStart, gy - 3, windowWidth, 18, 4);
     if (key === ITEM.burned && !s.burned) {
       s.burned = true;
+      this.athlete.react('sad', 640);
       this.fb.fire('grill_burn');
       showKitchenStamp(this, 'grill_fx_burn', s.cx + s.size * 0.24, s.cy - s.size * 0.26,
         s.size * 0.37, D.fx, this.reduceMotion, 340);
@@ -266,6 +296,9 @@ export class GrillScene extends Phaser.Scene {
     if (this.phase !== 'playing' || this.waitingForStart) return;
     this.tick += delta;
     for (const s of this.slots) this.paintSlot(s);
+    // 뒤집을 때를 놓쳐 타기 직전인 칸이 있으면 진땀을 흘린다.
+    const late = this.slots.some((s) => !s.done && !s.burned && this.doneness(s) > this.round.perfectHi);
+    this.athlete.setMood(late ? 'sad' : 'focus');
     if (this.tick >= this.nextSizzle &&
       this.slots.some((s) => !s.done && !s.burned && this.doneness(s) > 0)) {
       this.fb.fire('grill_sizzle');
@@ -274,19 +307,21 @@ export class GrillScene extends Phaser.Scene {
     // 라운드 타이머 바
     const tb = this.timerBar.clear();
     const frac = Math.min(1, this.tick / this.round.maxTick);
-    tb.fillStyle(toInt(MENU_COLOR.overlay), 0.3).fillRoundedRect(60, 328, 600, 10, 5);
-    tb.fillStyle(toInt(frac > 0.85 ? GRILL_FEEDBACK.burn : MENU_COLOR.primary), 1).fillRoundedRect(60, 328, 600 * (1 - frac), 10, 5);
+    tb.fillStyle(toInt(MENU_COLOR.overlay), 0.3).fillRoundedRect(TIMER.x, TIMER.y, TIMER.w, TIMER.h, TIMER.h / 2);
+    tb.fillStyle(toInt(frac > 0.85 ? GRILL_FEEDBACK.burn : MENU_COLOR.primary), 1).fillRoundedRect(TIMER.x, TIMER.y, TIMER.w * (1 - frac), TIMER.h, TIMER.h / 2);
     if (this.tick >= this.round.maxTick) this.endRound();
   }
 
   private endRound() {
     if (this.phase !== 'playing') return;
     this.phase = 'grading';
-    this.timerBar.clear();
     const res = resolveGrill(this.content, this.round, this.taps, NEUTRAL_GRILL_MODS);
     this.totalScore += res.score;
+    this.made.push(res.slots.map((s) => s.outcome));
+    this.athlete.setMood('focus');
+    this.athlete.react(res.perfects > 0 ? 'happy' : res.burned > 0 ? 'sad' : 'focus', 700);
     const cx = this.content.world.width / 2;
-    const cy = 348;
+    const cy = 602;
     const txt = res.perfects > 0 ? COPY.perfectCount.replace('{n}', String(res.perfects)) : res.burned > 0 ? COPY.burn : res.cooked > 0 ? COPY.cooked : COPY.under;
     const color = res.perfects > 0 ? GRILL_FEEDBACK.perfect : res.burned > 0 ? GRILL_FEEDBACK.burn : GRILL_FEEDBACK.cooked;
     this.flashGrade(txt, color, cx, cy);
@@ -306,6 +341,7 @@ export class GrillScene extends Phaser.Scene {
     this.hud.setVisible(false);
     this.timerBar.clear();
     this.plateArt.setVisible(false);
+    this.plateShadow.setVisible(false);
     this.slots.forEach((s) => { s.g.destroy(); s.food.destroy(); s.zone.destroy(); });
     this.slots = [];
     const newBest = this.totalScore > this.best;
@@ -313,43 +349,32 @@ export class GrillScene extends Phaser.Scene {
       this.best = this.totalScore;
       try { localStorage.setItem(BEST_KEY, String(this.best)); } catch { /* 유지 */ }
     }
-    const { width, height } = this.content.world;
-    const x = width / 2;
     const medal = grillMedal(this.content, this.totalScore);
     if (this.tournament) { reportTournamentResult(this, this.tournament, this.totalScore, medal); return; }
     recordAthleteResults(this.athleteId, [{ event: 'grill', score: this.totalScore, medal }]);
     const next = grillPointsToNext(this.content, this.totalScore);
-    const depth = D.done + 2;
-    const copy = menu.result;
-    document.body.classList.add('game-overlay');
-    this.add.zone(x, height / 2, width, height).setDepth(D.done).setInteractive();
-    this.panel(x, 640, 648, 948, D.done + 1);
-    this.label(x, 242, copy.title, 58, depth);
-    this.label(x, 303, COPY.title, 32, depth, MENU_COLOR.secondary);
-    this.add.circle(x, 418, 87, toInt(MENU_COLOR.courtTint)).setDepth(depth);
-    if (medal === 'none') this.add.image(x, 418, 'hub_thumb_grill').setDisplaySize(144, 144).setDepth(depth + 1);
-    else this.add.image(x, 418, `medal_${medal}`).setDisplaySize(157, 157).setDepth(depth + 1);
-    this.label(x, 529, COPY.medal[medal], 38, depth, MENU_COLOR.primaryEdge);
-    this.label(x, 590, copy.score, 32, depth, MENU_COLOR.secondary);
-    this.label(x, 656, this.totalScore.toLocaleString('ko-KR'), 91, depth);
-    const recordLabel = newBest ? COPY.newBest : copy.best;
-    const record = this.best.toLocaleString('ko-KR');
-    if (next) {
-      this.resultStat(x - 148, recordLabel, record, depth);
-      this.resultStat(x + 148, COPY.untilMedal.replace('{medal}', COPY.medal[next.tier]), `${next.remaining.toLocaleString('ko-KR')}점`, depth);
-    } else {
-      this.resultStat(x, recordLabel, record, depth, 568);
-    }
-    this.action(x, 916, 568, 106, COPY.retry, depth, true, () => this.scene.restart({ athleteId: this.athleteId }));
-    this.action(x - 148, 1032, 272, 104, copy.back, depth, false, () => this.scene.start('game', { event: 'grill' }));
-    this.action(x + 148, 1032, 272, 104, COPY.hub, depth, false, () => this.scene.start('hub'));
+    showCounterResult(this, {
+      event: 'grill', copy: COPY, athleteId: this.athleteId, athlete: this.athlete, kitchen: this.kitchen,
+      score: this.totalScore, best: this.best, newBest, medal, next,
+      thumb: { key: 'hub_thumb_grill', width: 184, height: 184 },
+      depth: D.done, fb: this.fb,
+    });
+    this.made.forEach((made, i) => this.shelve(made, i));
   }
 
-  private resultStat(x: number, label: string, value: string, depth: number, width = 272) {
-    this.add.graphics().setDepth(depth).fillStyle(toInt(MENU_COLOR.courtTint)).fillRoundedRect(x - width / 2, 733, width, 106, 24);
-    this.label(x, 764, label, 29, depth + 1, MENU_COLOR.secondary);
-    const number = this.label(x, 807, value, 43, depth + 1);
-    number.setScale(Math.min(1, (width - 32) / number.width));
+  /** 라운드마다 구운 패티를 접시에 포개 올린다. 탄 것과 덜 익은 것도 그대로 보인다. */
+  private shelve(outcomes: SlotOutcome[], index: number) {
+    const slot = { event: 'grill', index, count: this.content.rounds.count, depth: D.done + 2, reduceMotion: this.reduceMotion };
+    const size = 262;
+    const flat = 0.5; // 옆에서 본 접시에 맞춰 납작하게
+    shelveItem(this, slot, { width: 432, height: 420, below: 94 }, (pen) => {
+      pen.plate();
+      outcomes.forEach((outcome, i) => {
+        const texture = outcome === 'burned' ? ITEM.burned : outcome === 'perfect' || outcome === 'cooked' ? ITEM.done : ITEM.raw;
+        const [x, y] = [(i % 2 ? 1 : -1) * (outcomes.length > 1 ? 13 : 0), 14 - i * 44];
+        for (let edge = 24; edge >= 0; edge -= 4) pen.draw(texture, x, y + edge, size, size * flat); // 두께
+      });
+    });
   }
 
   private maybeOnboard() {
@@ -407,14 +432,5 @@ export class GrillScene extends Phaser.Scene {
     g.fillStyle(toInt(primary ? MENU_COLOR.primary : MENU_COLOR.paper)).fillRoundedRect(left, top, width, height, radius);
     g.lineStyle(3, toInt(primary ? MENU_COLOR.primaryEdge : MENU_COLOR.paperEdge)).strokeRoundedRect(left, top, width, height, radius);
     return g;
-  }
-
-  private action(x: number, y: number, width: number, height: number, text: string, depth: number, primary: boolean, run: () => void) {
-    const panel = this.panel(x, y, width, height, depth, primary);
-    const label = this.label(x, y, text, 35, depth + 1, primary ? MENU_COLOR.white : MENU_COLOR.primaryEdge);
-    const zone = this.add.zone(x, y, width, height).setDepth(depth + 2).setInteractive({ useHandCursor: true });
-    zone.setData('ui', true);
-    bindMenuPress(zone, () => { burgerFeedback.unlock(); burgerFeedback.fire('select'); run(); });
-    return [panel, label, zone];
   }
 }

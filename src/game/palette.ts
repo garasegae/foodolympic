@@ -127,4 +127,10 @@ export const MENU_COLOR = {
   overlay: '#142e22',
   sweat: '#bfe9ff',
   sweatEdge: '#3d86a8',
+  wood: '#b9763a',
+  woodLight: '#e3ad69',
+  woodEdge: '#6c3a15',
+  brassEdge: '#8a5a1e',
+  ketchup: '#d2362b',
+  ketchupEdge: '#9c2119',
 } as const;

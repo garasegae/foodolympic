@@ -20,14 +20,14 @@ import { FONT, TEX, toInt } from './art';
 import { BURGER_ASSETS, INGREDIENTS, burgerFeedback, burgerTexture } from './burgerArt';
 import { mountKitchenBackdrop, type KitchenBackdrop } from './kitchenBackdrop';
 import { CounterAthlete, preloadCounterAthlete } from './counterAthlete';
-import { bindMenuPress } from './menuPress';
+import { shelveItem, showCounterResult } from './counterResult';
 import { attachPlayClock, type PlayClock } from './playClock';
 import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawBurger from '../content/burger-stack.json';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
 import { getActiveAthlete, recordAthleteResults } from '../meta/economy';
-import { JUICE, flawlessFinale } from './juice';
+import { JUICE } from './juice';
 
 const BEST_KEY = 'foodolympic.burger.best.v1';
 const SLIDER_Y = 328;
@@ -38,8 +38,6 @@ const HINT_Y = 1236;          // 조리대 앞면
 const ATHLETE_HEIGHT = 372;   // 원화 한 변의 표시 크기
 const DODGE_LEAN = 0.18;      // 이만큼 쏠리면 선수가 반대쪽으로 비킨다
 const HAPPY_MS = 720;
-// 결과 화면: 조리대를 올리고 만든 버거를 진열한다.
-const SHELF = { edgeY: 846, plateY: 976, spacing: 139, scale: 0.31, athleteHeight: 520 } as const;
 const D = { athlete: 2, guide: 5, base: 10, layer: 20, active: 30, scrap: 35, fx: 60, hud: 100, done: 200 };
 const COPY = menu.burger;
 /** 한 라운드에서 남은 버거(결과 진열용). */
@@ -502,89 +500,37 @@ export class BurgerScene extends Phaser.Scene {
       this.best = this.totalScore;
       try { localStorage.setItem(BEST_KEY, String(this.best)); } catch { /* 세션 기록은 유지 */ }
     }
-    const { width, height } = this.content.world;
-    const x = width / 2;
     const medal = burgerMedal(this.content, this.totalScore);
     if (this.tournament) { reportTournamentResult(this, this.tournament, this.totalScore, medal); return; }
     recordAthleteResults(this.athleteId, [{ event: 'burger', score: this.totalScore, medal }]);
     const next = burgerPointsToNext(this.content, this.totalScore);
-    const copy = menu.result;
-    const won = medal !== 'none';
-    this.kitchen.setEdge(SHELF.edgeY);
-    this.athlete.present(SHELF.edgeY, SHELF.athleteHeight, won ? 'happy' : 'focus');
-    this.add.zone(x, height / 2, width, height).setDepth(D.done).setInteractive();
-
-    const depth = D.done + 2;
-    this.panel(x, 232, 656, 384, D.done + 1);
-    this.label(x, 82, COPY.title, 38, depth, MENU_COLOR.secondary);
-    if (won) this.add.image(178, 230, `medal_${medal}`).setDisplaySize(204, 204).setDepth(depth);
-    else this.add.image(178, 230, 'hub_thumb_burger').setDisplaySize(196, 153).setDepth(depth);
-    this.label(178, 370, COPY.medal[medal], 36, depth, MENU_COLOR.primaryEdge);
-    this.label(474, 144, copy.score, 30, depth, MENU_COLOR.secondary);
-    this.label(474, 212, this.totalScore.toLocaleString('ko-KR'), 88, depth);
-    this.label(474, 296, newBest ? COPY.newBest : `${copy.best} ${this.best.toLocaleString('ko-KR')}`, 32, depth,
-      newBest ? MENU_COLOR.primary : MENU_COLOR.ink);
-    this.label(474, 350, next
-      ? `${COPY.untilMedal.replace('{medal}', COPY.medal[next.tier])} ${next.remaining.toLocaleString('ko-KR')}점`
-      : COPY.topMedal, 30, depth, MENU_COLOR.secondary);
-
-    this.made.forEach((burger, i) => this.shelveBurger(burger, i));
-    this.action(x, 1088, 600, 98, COPY.retry, depth, true,
-      () => this.scene.restart({ athleteId: this.athleteId }));
-    this.action(x - 154, 1196, 292, 92, copy.back, depth, false,
-      () => this.scene.start('game', { event: 'burger' }));
-    this.action(x + 154, 1196, 292, 92, COPY.hub, depth, false, () => this.scene.start('hub'));
-
-    if (!this.flawed && this.judged >= JUICE.finale.minJudgments) {
-      flawlessFinale(this, { x, y: 560, depth: depth + 20, label: menu.juice.flawless, fb: burgerFeedback, cue: 'perfect' });
-    }
+    showCounterResult(this, {
+      event: 'burger', copy: COPY, athleteId: this.athleteId, athlete: this.athlete, kitchen: this.kitchen,
+      score: this.totalScore, best: this.best, newBest, medal, next,
+      thumb: { key: 'hub_thumb_burger', width: 196, height: 153 }, depth: D.done, fb: burgerFeedback,
+      finaleCue: !this.flawed && this.judged >= JUICE.finale.minJudgments ? 'perfect' : undefined,
+    });
+    this.made.forEach((burger, i) => this.shelve(burger, i));
   }
 
   /** 만든 버거를 쌓은 모양 그대로 작게 그려 조리대에 올린다. */
-  private shelveBurger({ layers, complete }: MadeBurger, index: number) {
-    const { base, layerHeight, tilt } = this.content;
-    const [plateW, plateH] = BURGER_ASSETS.burger_plate.frameWorld;
+  private shelve({ layers, complete }: MadeBurger, index: number) {
+    const { base, layerHeight, tilt, rounds } = this.content;
     const [, baseH] = BURGER_ASSETS.burger_base.frameWorld;
-    const crisp = SHELF.scale * 2; // 화면 크기의 2배로 그려 선명하게
-    const w = plateW + 160;
-    const plateBottom = 94;
-    const h = plateBottom + this.content.rounds.layersPerRound * layerHeight + BURGER_ASSETS.burger_topbun.frameWorld[1] + 30;
-    const key = `burger_shelf_${index}`;
-    if (this.textures.exists(key)) this.textures.remove(key);
-    const canvas = this.textures.createCanvas(key, Math.ceil(w * crisp), Math.ceil(h * crisp));
-    if (!canvas) return;
-    const ctx = canvas.getContext();
-    ctx.imageSmoothingQuality = 'high';
-    const floor = h - plateBottom; // 빵이 놓이는 높이
-    const draw = (texture: string, cx: number, pivotY: number, dw: number, dh: number, up: number, deg = 0) => {
-      const source = this.textures.get(texture).getSourceImage();
-      if (!(source instanceof HTMLImageElement || source instanceof HTMLCanvasElement)) return;
-      ctx.setTransform(crisp, 0, 0, crisp, (w / 2 + cx - base.cx) * crisp, pivotY * crisp);
-      ctx.rotate(deg * Math.PI / 180);
-      ctx.drawImage(source, -dw / 2, -up, dw, dh);
-    };
-    draw('burger_plate', base.cx, floor + 49, plateW, plateH, plateH / 2);
-    draw('burger_base', base.cx, floor, base.halfWidth * 2, baseH, 0);
-    const top = stackLean(this.content, layers) * tilt.maxDeg;
-    layers.forEach((layer, i) => {
-      const dh = layerHeight + LAYER_OVERLAP;
-      draw(INGREDIENTS[i % INGREDIENTS.length], layer.cx, floor - (i + 0.5) * layerHeight,
-        layer.halfW * 2, dh, dh / 2, top * (i + 1) / layers.length);
-    });
-    const last = layers[layers.length - 1];
-    if (complete && last) {
+    const slot = { event: 'burger', index, count: rounds.count, depth: D.done + 2, reduceMotion: this.reduceMotion };
+    const below = 94;
+    const height = below + rounds.layersPerRound * layerHeight + BURGER_ASSETS.burger_topbun.frameWorld[1] + 30;
+    shelveItem(this, slot, { width: BURGER_ASSETS.burger_plate.frameWorld[0] + 160, height, below }, (pen) => {
+      pen.plate();
+      pen.draw('burger_base', 0, 0, base.halfWidth * 2, baseH, { up: 0 });
+      const top = stackLean(this.content, layers) * tilt.maxDeg;
+      layers.forEach((layer, i) => pen.draw(INGREDIENTS[i % INGREDIENTS.length], layer.cx - base.cx, -(i + 0.5) * layerHeight,
+        layer.halfW * 2, layerHeight + LAYER_OVERLAP, { deg: top * (i + 1) / layers.length }));
+      const last = layers[layers.length - 1];
+      if (!complete || !last) return;
       const bunH = topBunHeight(last.halfW);
-      draw('burger_topbun', last.cx, floor - layers.length * layerHeight + 2, last.halfW * 2, bunH, bunH, top);
-    }
-    canvas.refresh();
-    const x = this.content.world.width / 2 + (index - (this.content.rounds.count - 1) / 2) * SHELF.spacing;
-    this.add.ellipse(x, SHELF.plateY - 3, plateW * SHELF.scale * 0.95, 16, toInt(MENU_COLOR.shadow), 0.24).setDepth(D.done + 2);
-    const image = this.add.image(x, SHELF.plateY, key).setOrigin(0.5, 1)
-      .setDisplaySize(w * SHELF.scale, h * SHELF.scale).setDepth(D.done + 3 + index / 10);
-    if (this.reduceMotion) return;
-    const { scaleX, scaleY } = image;
-    image.setScale(scaleX * 0.6, 0).setAlpha(0);
-    this.tweens.add({ targets: image, scaleX, scaleY, alpha: 1, delay: 160 + index * 110, duration: 260, ease: 'Back.easeOut' });
+      pen.draw('burger_topbun', last.cx - base.cx, 2 - layers.length * layerHeight, last.halfW * 2, bunH, { up: bunH, deg: top });
+    });
   }
 
   private label(x: number, y: number, text: string, size: number, depth: number, color: string = MENU_COLOR.ink) {
@@ -602,17 +548,5 @@ export class BurgerScene extends Phaser.Scene {
     g.lineStyle(3, toInt(primary ? MENU_COLOR.primaryEdge : MENU_COLOR.paperEdge))
       .strokeRoundedRect(left, top, width, height, radius);
     return g;
-  }
-
-  private action(x: number, y: number, width: number, height: number, text: string, depth: number, primary: boolean, run: () => void) {
-    const panel = this.panel(x, y, width, height, depth, primary);
-    const label = this.label(x, y, text, 35, depth + 1, primary ? MENU_COLOR.white : MENU_COLOR.primaryEdge);
-    const zone = this.add.zone(x, y, width, height).setDepth(depth + 2).setInteractive({ useHandCursor: true });
-    bindMenuPress(zone, () => {
-      burgerFeedback.unlock();
-      burgerFeedback.fire('select');
-      run();
-    });
-    return [panel, label, zone];
   }
 }

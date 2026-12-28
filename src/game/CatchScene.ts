@@ -14,20 +14,25 @@ import {
 } from '../engine/catch';
 import { MENU_COLOR, CATCH_FEEDBACK } from './palette';
 import { FONT, TEX, toInt } from './art';
-import { burgerFeedback } from './burgerArt';
-import { mountFestivalBackdrop } from './festivalBackdrop';
+import { mountKitchenBackdrop, type KitchenBackdrop } from './kitchenBackdrop';
+import { CounterAthlete, preloadCounterAthlete } from './counterAthlete';
+import { LIT_BOMB_GROW, paintLitBomb, preloadShelfPlate, shelveItem, showCounterResult } from './counterResult';
 import { applyFestivalPivot, catchArt, catchFeedback, loadFestivalArt } from './festivalEventArt';
-import { bindMenuPress } from './menuPress';
 import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawCatch from '../content/catch-drop.json';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
 import { getActiveAthlete, recordAthleteResults } from '../meta/economy';
-import { JUICE, flawlessFinale } from './juice';
+import { JUICE } from './juice';
 
 const BEST_KEY = 'foodolympic.catch.best.v1';
-const D = { item: 16, basket: 30, fx: 60, hud: 100, done: 200 };
+const COUNTER_Y = 1040;       // 조리대 끝선
+const ATHLETE_HEIGHT = 372;  // 원화 한 변의 표시 크기
+const D = { athlete: 2, item: 16, basket: 30, fx: 60, hud: 100, done: 200 };
 const COPY = menu.catch;
+const HINT_Y = 1242;
+const HEAP_ROWS = [5, 4, 3, 2, 1] as const; // 결과 바구니에 담는 모양(아래부터)
+const SHADOW_Y = 1198;
 const MATCH_HUD = { y: 198, height: 106 };
 
 type Phase = 'playing' | 'rounddone' | 'done';
@@ -54,6 +59,9 @@ export class CatchScene extends Phaser.Scene {
   private flawed = false; // 손맛: 놓침/폭탄적중이 하나라도 있었는가
   private athleteId = 'gimbap';
   private tournament?: TournamentCtx;
+  private made: string[][] = []; // 라운드마다 받은 재료(결과 진열용)
+  private kitchen!: KitchenBackdrop;
+  private athlete!: CounterAthlete;
   private mods: CatchMods = NEUTRAL_CATCH_MODS;
 
   private clock = 0;
@@ -66,14 +74,15 @@ export class CatchScene extends Phaser.Scene {
   private readonly fb = catchFeedback;
 
   private basket!: Phaser.GameObjects.Image;
+  private bombKey = '';
+  private basketShadow!: Phaser.GameObjects.Ellipse;
   private fallMask!: Phaser.Display.Masks.GeometryMask;
   private roundText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
   private comboText!: Phaser.GameObjects.Text;
   private progress!: Phaser.GameObjects.Graphics;
   private hud!: Phaser.GameObjects.Container;
-  private hintText!: Phaser.GameObjects.Text;
-  private hintPanel!: Phaser.GameObjects.Graphics;
+  private hints: Phaser.GameObjects.Container[] = []; // [조작 방법, 폭탄 주의]
   private gradeLabel?: Phaser.GameObjects.Text;
 
   constructor() { super('catch'); }
@@ -86,6 +95,7 @@ export class CatchScene extends Phaser.Scene {
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.athleteId = data.athleteId ?? getActiveAthlete();
     this.fb.refreshPreferences();
+    this.made = [];
     this.totalScore = 0;
     this.combo = 0;
     this.judged = 0;
@@ -104,13 +114,20 @@ export class CatchScene extends Phaser.Scene {
       if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     }
     preloadEventHeader(this, this.athleteId);
+    preloadCounterAthlete(this, this.athleteId);
+    preloadShelfPlate(this);
     loadFestivalArt(this, [
       ...catchArt.ingredients, 'catch_basket', 'catch_hazard', 'catch_fx_catch', 'hub_thumb_catch',
     ]);
   }
 
   create() {
-    mountFestivalBackdrop(this, 'bg_clean');
+    this.kitchen = mountKitchenBackdrop(this, 'bg_clean', COUNTER_Y);
+    this.athlete = new CounterAthlete(this, this.athleteId, {
+      edgeY: COUNTER_Y, height: ATHLETE_HEIGHT, depth: D.athlete, reduceMotion: this.reduceMotion,
+    });
+    this.bombKey = paintLitBomb(this, 'catch_hazard', 20);
+    this.basketShadow = this.add.ellipse(this.basketX, SHADOW_Y, 100, 26, toInt(MENU_COLOR.shadow), 0.24).setDepth(D.item - 1);
     this.basket = applyFestivalPivot(this.add.image(this.basketX, this.content.physics.catchY, 'catch_basket')
       .setDepth(D.basket), 'catch_basket');
     this.basket.displayHeight = catchArt.basketHeightWorld;
@@ -147,6 +164,7 @@ export class CatchScene extends Phaser.Scene {
     const controls = createEventHeaderControls(this, {
       event: 'catch', fb: this.fb,
       athleteId: () => this.athleteId, tournament: this.tournament, canPause: () => this.phase === 'playing',
+      badge: false,
     });
     const matchPanel = this.panel(x, MATCH_HUD.y, 656, MATCH_HUD.height, D.hud);
     this.roundText = this.label(57, 175, '', 35, D.hud + 1).setOrigin(0, 0.5);
@@ -155,9 +173,10 @@ export class CatchScene extends Phaser.Scene {
     this.progress = this.add.graphics().setDepth(D.hud + 1);
     this.hud = this.add.container(0, 0, [titlePanel, title, ...controls, matchPanel,
       this.roundText, this.scoreText, this.comboText, this.progress]).setDepth(D.hud);
-    this.hintText = this.label(x, 1016, `${COPY.move}\n${COPY.warnBomb}`, 29, D.fx + 1)
-      .setLineSpacing(6).setAlign('center');
-    this.hintPanel = this.panel(x, 1016, this.hintText.width + 54, this.hintText.height + 30, D.fx);
+    this.hints = [COPY.move, COPY.warnBomb].map((copy) => {
+      const text = this.label(x, HINT_Y, copy, 30, 1);
+      return this.add.container(0, 0, [this.panel(x, HINT_Y, text.width + 48, 60, 0), text]).setDepth(D.fx).setVisible(false);
+    });
   }
 
   private refreshHud() {
@@ -189,8 +208,10 @@ export class CatchScene extends Phaser.Scene {
     this.basket.displayWidth = this.roundHalf() * 2 * this.basket.width / catchArt.basketMouthWidthPx;
     this.phase = 'playing';
     this.refreshHud();
-    this.hintText.setVisible(true);
-    this.hintPanel.setVisible(true);
+    const bombs = this.round.spawns.some((s) => s.kind === 'bad');
+    this.hints.forEach((hint, i) => hint.setVisible(i === Number(bombs)));
+    this.made[index] = [];
+    this.basketShadow.setPosition(this.basketX, SHADOW_Y).setDisplaySize(this.basket.displayWidth * 0.9, 26);
   }
 
   // ---- 입력(바구니 이동) ----
@@ -214,10 +235,12 @@ export class CatchScene extends Phaser.Scene {
     const w = this.content.world.width;
     this.basketX = Phaser.Math.Clamp(x, half, w - half);
     this.basket.setX(this.basketX);
+    this.basketShadow.setX(this.basketX);
   }
 
   // ---- 스폰·낙하·받기 루프 ----
   update(_t: number, delta: number) {
+    if (this.phase !== 'done') this.athlete.follow(this.basketX, delta);
     if (this.phase !== 'playing') return;
     this.clock += delta / 1000;
 
@@ -252,8 +275,9 @@ export class CatchScene extends Phaser.Scene {
 
   private emit(sp: CatchSpawn) {
     const pos = catchItemPos(this.round, this.content, sp, 0);
-    const diameter = this.content.physics.itemRadius * 2;
-    const key = sp.kind === 'bad' ? 'catch_hazard' : catchArt.ingredients[sp.index % catchArt.ingredients.length];
+    const bad = sp.kind === 'bad';
+    const diameter = this.content.physics.itemRadius * 2 * (bad ? LIT_BOMB_GROW : 1);
+    const key = bad ? this.bombKey : catchArt.ingredients[sp.index % catchArt.ingredients.length];
     const obj = this.add.image(pos.x, pos.y, key)
       .setDisplaySize(diameter, diameter).setDepth(D.item).setMask(this.fallMask);
     this.live.push({ sp, obj, prevY: pos.y, judged: false });
@@ -273,6 +297,7 @@ export class CatchScene extends Phaser.Scene {
         this.flashGrade(COPY.bomb, CATCH_FEEDBACK.bad, 48, x, y);
         if (res.score !== 0) this.floatScore(res.score, x, y);
         this.bombBurst(x, y);
+        this.athlete.react('sad', 700);
         this.fb.fire('catch_bomb');
       }
       // 폭탄을 피하면 아무 일 없음(중립)
@@ -286,11 +311,14 @@ export class CatchScene extends Phaser.Scene {
     if (!res.caught) {
       this.combo = 0;
       this.flawed = true;
+      this.athlete.react('sad', 480);
       this.fb.fire('catch_miss');
       this.refreshHud();
       return;
     }
     this.combo += 1;
+    this.made[this.roundIndex].push(it.obj.texture.key);
+    if (res.perfect) this.athlete.react('happy', 480);
     this.judged += 1;
     this.totalScore += res.score;
     this.catchBurst(x, y, res.perfect);
@@ -305,8 +333,7 @@ export class CatchScene extends Phaser.Scene {
   }
 
   private hideHint() {
-    this.hintText.setVisible(false);
-    this.hintPanel.setVisible(false);
+    this.hints.forEach((hint) => hint.setVisible(false));
   }
 
   private catchBurst(x: number, y: number, perfect: boolean) {
@@ -382,63 +409,49 @@ export class CatchScene extends Phaser.Scene {
     this.phase = 'done';
     this.hud.setVisible(false);
     this.basket.setVisible(false);
+    this.basketShadow.setVisible(false);
     this.hideHint();
     const newBest = this.totalScore > this.best;
     if (newBest) {
       this.best = this.totalScore;
       try { localStorage.setItem(BEST_KEY, String(this.best)); } catch { /* 세션 기록 유지 */ }
     }
-    const { width, height } = this.content.world;
-    const x = width / 2;
     const medal = catchMedal(this.content, this.totalScore);
     if (this.tournament) { reportTournamentResult(this, this.tournament, this.totalScore, medal); return; }
     recordAthleteResults(this.athleteId, [{ event: 'catch', score: this.totalScore, medal }]);
     const next = catchPointsToNext(this.content, this.totalScore);
-    const depth = D.done + 2;
-    const copy = menu.result;
-    document.body.classList.add('game-overlay');
-    this.add.zone(x, height / 2, width, height).setDepth(D.done).setInteractive();
-    this.panel(x, 640, 648, 948, D.done + 1);
-    this.label(x, 242, copy.title, 58, depth);
-    this.label(x, 303, COPY.title, 32, depth, MENU_COLOR.secondary);
-
-    this.add.circle(x, 418, 87, toInt(MENU_COLOR.courtTint)).setDepth(depth);
-    if (medal === 'none') {
-      this.add.image(x, 418, 'hub_thumb_catch').setDisplaySize(142, 142).setDepth(depth + 1);
-    } else {
-      this.add.image(x, 418, `medal_${medal}`).setDisplaySize(157, 157).setDepth(depth + 1);
-    }
-    this.label(x, 529, COPY.medal[medal], 38, depth, MENU_COLOR.primaryEdge);
-    this.label(x, 590, copy.score, 32, depth, MENU_COLOR.secondary);
-    this.label(x, 656, this.totalScore.toLocaleString('ko-KR'), 91, depth);
-
-    const recordLabel = newBest ? COPY.newBest : copy.best;
-    const record = this.best.toLocaleString('ko-KR');
-    if (next) {
-      this.resultStat(x - 148, recordLabel, record, depth);
-      this.resultStat(x + 148, COPY.untilMedal.replace('{medal}', COPY.medal[next.tier]),
-        `${next.remaining.toLocaleString('ko-KR')}점`, depth);
-    } else {
-      this.resultStat(x, recordLabel, record, depth, 568);
-    }
-
-    this.action(x, 916, 568, 106, COPY.retry, depth, true,
-      () => this.scene.restart({ athleteId: this.athleteId }));
-    this.action(x - 148, 1032, 272, 104, copy.back, depth, false,
-      () => this.scene.start('game', { event: 'catch' }));
-    this.action(x + 148, 1032, 272, 104, COPY.hub, depth, false, () => this.scene.start('hub'));
-
-    if (!this.flawed && this.judged >= JUICE.finale.minJudgments) {
-      flawlessFinale(this, { x, y: 418, depth: depth + 20, label: menu.juice.flawless, fb: this.fb, cue: 'catch_perfect' });
-    }
+    showCounterResult(this, {
+      event: 'catch', copy: COPY, athleteId: this.athleteId, athlete: this.athlete, kitchen: this.kitchen,
+      score: this.totalScore, best: this.best, newBest, medal, next,
+      thumb: { key: 'hub_thumb_catch', width: 184, height: 184 },
+      depth: D.done, fb: this.fb,
+      finaleCue: !this.flawed && this.judged >= JUICE.finale.minJudgments ? 'catch_perfect' : undefined,
+    });
+    this.made.forEach((made, i) => this.shelve(made, i));
   }
 
-  private resultStat(x: number, label: string, value: string, depth: number, width = 272) {
-    this.add.graphics().setDepth(depth).fillStyle(toInt(MENU_COLOR.courtTint))
-      .fillRoundedRect(x - width / 2, 733, width, 106, 24);
-    this.label(x, 764, label, 29, depth + 1, MENU_COLOR.secondary);
-    const number = this.label(x, 807, value, 43, depth + 1);
-    number.setScale(Math.min(1, (width - 32) / number.width));
+  /** 라운드마다 받은 재료를 바구니에 담아 올린다. */
+  private shelve(items: string[], index: number) {
+    const slot = { event: 'catch', index, count: this.content.rounds.count, depth: D.done + 2, reduceMotion: this.reduceMotion };
+    const { width, height } = this.basket.texture.getSourceImage();
+    const top = 8 - height;
+    shelveItem(this, slot, { width: width + 20, height: 470, below: 8, scale: 0.37 }, (pen) => {
+      const basket = () => pen.draw('catch_basket', 0, 8, width, height, { up: height });
+      basket();
+      const cells = HEAP_ROWS.flatMap((n, row) => Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * 54, row })));
+      const shown = items.slice(0, cells.length);
+      // 뒤(위)에서 앞(아래)으로 그려 아랫줄이 앞에 보이게 한다.
+      for (let i = shown.length - 1; i >= 0; i--) pen.draw(shown[i], cells[i].x, top + 50 - cells[i].row * 44, 84, 84);
+      // 바구니 앞쪽 테두리를 다시 덮어 재료가 안에 담긴 것처럼 보이게 한다.
+      const { ctx } = pen;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-width / 2, top + 46, width, height);
+      ctx.ellipse(0, top + 46, width * 0.43, 30, 0, 0, Math.PI, false);
+      ctx.clip('evenodd');
+      basket();
+      ctx.restore();
+    });
   }
 
   private label(x: number, y: number, text: string, size: number, depth: number, color: string = MENU_COLOR.ink) {
@@ -455,18 +468,5 @@ export class CatchScene extends Phaser.Scene {
     g.fillStyle(toInt(primary ? MENU_COLOR.primary : MENU_COLOR.paper)).fillRoundedRect(left, top, width, height, radius);
     g.lineStyle(3, toInt(primary ? MENU_COLOR.primaryEdge : MENU_COLOR.paperEdge)).strokeRoundedRect(left, top, width, height, radius);
     return g;
-  }
-
-  private action(x: number, y: number, width: number, height: number, text: string, depth: number, primary: boolean, run: () => void) {
-    const panel = this.panel(x, y, width, height, depth, primary);
-    const label = this.label(x, y, text, 35, depth + 1, primary ? MENU_COLOR.white : MENU_COLOR.primaryEdge);
-    const zone = this.add.zone(x, y, width, height).setDepth(depth + 2).setInteractive({ useHandCursor: true });
-    zone.setData('ui', true);
-    bindMenuPress(zone, () => {
-      burgerFeedback.unlock();
-      burgerFeedback.fire('select');
-      run();
-    });
-    return [panel, label, zone];
   }
 }

@@ -15,10 +15,10 @@ import {
 } from '../engine/latte';
 import { MENU_COLOR, LATTE_FEEDBACK } from './palette';
 import { FONT, TEX, toInt } from './art';
-import { burgerFeedback } from './burgerArt';
-import { mountFestivalBackdrop } from './festivalBackdrop';
+import { mountKitchenBackdrop, type KitchenBackdrop } from './kitchenBackdrop';
+import { CounterAthlete, preloadCounterAthlete } from './counterAthlete';
+import { preloadShelfPlate, shelveItem, showCounterResult } from './counterResult';
 import { applyFestivalPivot, latteFeedback, loadFestivalArt } from './festivalEventArt';
-import { bindMenuPress } from './menuPress';
 import { attachPlayClock, type PlayClock } from './playClock';
 import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawLatte from '../content/latte-art.json';
@@ -28,16 +28,18 @@ import { getActiveAthlete, recordAthleteResults } from '../meta/economy';
 import { recordLatteDesigns, menuRank, latteMenuSummary } from '../meta/latteMenu';
 
 const BEST_KEY = 'foodolympic.latte.best.v1';
+const COUNTER_Y = 575;       // 조리대 끝선
+const ATHLETE_HEIGHT = 330;  // 원화 한 변의 표시 크기
 const ONBOARD_KEY = 'foodolympic.latte.onboarded.v1';
-const D = { surface: 12, guide: 16, trail: 24, fx: 60, hud: 100, done: 200 };
+const D = { athlete: 2, surface: 12, guide: 16, trail: 24, fx: 60, hud: 100, done: 200 };
 const COPY = menu.latte;
-const AREA = { x: 48, y: 318, w: 624, h: 624 }; // 그리는 정사각 영역
+const AREA = { x: 48, y: 592, w: 624, h: 624 }; // 그리는 정사각 영역
 const MIN_POINT_GAP = 0.01; // 정규화 좌표 최소 간격(샘플 과밀 방지)
 const GUIDE_STEP = 22;
 const CREAM_SIZE = 23;
 const POUR_CUE_INTERVAL = 360;
-const TIMER = { y: AREA.y + AREA.h + 10, h: 16 }; // 제한시간 바(캔버스 아래)
-const ACC_Y = AREA.y + AREA.h + 44; // 실시간 정확도 표시
+const TIMER = { x: 58, y: 216, w: 604, h: 16 }; // 제한시간 바(점수판 안, 손에 가리지 않게)
+const ACC_Y = AREA.y + AREA.h + 28; // 실시간 정확도 표시
 const GUIDE_SAMPLES = 64; // 실시간 정확도용 가이드 리샘플 밀도
 const TRAIL_KEY = 'latte-trail';
 const FX = { perfect: 'latte_fx_perfect', good: 'latte_fx_good', miss: 'latte_fx_miss' } as const;
@@ -58,6 +60,10 @@ export class LatteScene extends Phaser.Scene {
   private perfectCount = 0;
   private athleteId = 'gimbap';
   private tournament?: TournamentCtx;
+  private made: { art: HTMLCanvasElement; score: number }[] = []; // 라운드마다 가장 잘 그린 잔(결과 진열용)
+  private cupShadow!: Phaser.GameObjects.Ellipse;
+  private kitchen!: KitchenBackdrop;
+  private athlete!: CounterAthlete;
   private designGrades: Record<string, MedalTier> = {}; // 이번 판 디자인별 최고 등급(메뉴판 수집용)
 
   private slot = 0; // 라운드 내 디자인 인덱스
@@ -71,6 +77,7 @@ export class LatteScene extends Phaser.Scene {
   private designLabel!: Phaser.GameObjects.Text;
   private hud!: Phaser.GameObjects.Container;
   private surface!: Phaser.GameObjects.Image;
+  private offLine = false; // 지금 획이 선에서 많이 벗어났는가(표정용)
   private guide!: Phaser.GameObjects.Container;
   private trail!: Phaser.Textures.CanvasTexture;
   private trailImage!: Phaser.GameObjects.Image;
@@ -98,6 +105,7 @@ export class LatteScene extends Phaser.Scene {
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.athleteId = data.athleteId ?? getActiveAthlete();
     this.fb.refreshPreferences();
+    this.made = [];
     this.totalScore = 0;
     this.perfectCount = 0;
     this.designGrades = {};
@@ -116,21 +124,27 @@ export class LatteScene extends Phaser.Scene {
       if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
     }
     preloadEventHeader(this, this.athleteId);
+    preloadCounterAthlete(this, this.athleteId);
+    preloadShelfPlate(this);
     loadFestivalArt(this, ['latte_canvas', 'latte_guide', 'latte_start', 'latte_cream', ...Object.values(FX), 'hub_thumb_latte']);
   }
 
   create() {
     this.playClock = attachPlayClock(this);
-    mountFestivalBackdrop(this, 'bg_clean');
+    this.kitchen = mountKitchenBackdrop(this, 'bg_clean', COUNTER_Y, 'table');
+    this.athlete = new CounterAthlete(this, this.athleteId, {
+      edgeY: COUNTER_Y, height: ATHLETE_HEIGHT, depth: D.athlete, reduceMotion: this.reduceMotion, x: this.content.world.width / 2,
+    });
     const cx = AREA.x + AREA.w / 2;
     const cy = AREA.y + AREA.h / 2;
     this.surface = applyFestivalPivot(this.add.image(cx, cy, 'latte_canvas'), 'latte_canvas')
       .setDisplaySize(AREA.w, AREA.h).setDepth(D.surface);
+    this.cupShadow = this.add.ellipse(cx + 6, cy + 12, AREA.w * 0.99, AREA.h * 0.99, toInt(MENU_COLOR.shadow), 0.26).setDepth(D.surface - 1);
     this.guide = this.add.container(0, 0).setDepth(D.guide);
     this.trail = this.textures.createCanvas(TRAIL_KEY, AREA.w, AREA.h)!;
     this.trailImage = this.add.image(AREA.x, AREA.y, TRAIL_KEY).setOrigin(0).setDepth(D.trail);
     this.cream = this.textures.get('latte_cream').getSourceImage() as HTMLImageElement;
-    this.timerBar = this.add.graphics().setDepth(D.hud);
+    this.timerBar = this.add.graphics().setDepth(D.hud + 2);
     this.accuracyText = this.label(AREA.x + AREA.w / 2, ACC_Y, '', 26, D.hud, MENU_COLOR.secondary);
     this.buildHud();
     this.bindInput();
@@ -156,10 +170,11 @@ export class LatteScene extends Phaser.Scene {
     const controls = createEventHeaderControls(this, {
       event: 'latte', fb: this.fb,
       athleteId: () => this.athleteId, tournament: this.tournament, canPause: () => this.phase === 'playing',
+      badge: false,
     });
     const infoPanel = this.panel(x, 198, 656, 106, D.hud);
-    this.roundText = this.label(57, 198, '', 35, D.hud + 1).setOrigin(0, 0.5);
-    this.scoreText = this.label(661, 198, '', 39, D.hud + 1).setOrigin(1, 0.5);
+    this.roundText = this.label(57, 180, '', 35, D.hud + 1).setOrigin(0, 0.5);
+    this.scoreText = this.label(661, 180, '', 39, D.hud + 1).setOrigin(1, 0.5);
     this.hud = this.add.container(0, 0, [titlePanel, title, ...controls, infoPanel, this.roundText, this.scoreText]).setDepth(D.hud);
     const prompt = this.panel(x, 285, 584, 52, D.hud);
     this.designLabel = this.label(x, 285, '', 28, D.hud + 1, MENU_COLOR.primaryEdge);
@@ -209,6 +224,7 @@ export class LatteScene extends Phaser.Scene {
     this.activeGuide = [];
     this.liveDevSum = 0;
     this.liveDevN = 0;
+    this.offLine = false;
     this.accuracyText.setText('').setColor(MENU_COLOR.secondary);
   }
 
@@ -227,16 +243,17 @@ export class LatteScene extends Phaser.Scene {
     const pct = Math.round(acc * 100);
     const color = acc >= 0.8 ? LATTE_FEEDBACK.good : acc >= 0.5 ? LATTE_FEEDBACK.perfect : LATTE_FEEDBACK.miss;
     this.accuracyText.setText(`${COPY.accuracy} ${pct}%`).setColor(color);
+    this.offLine = acc < 0.5;
   }
 
   private drawTimer(frac: number) {
     const f = Phaser.Math.Clamp(frac, 0, 1);
     const g = this.timerBar.clear();
     const r = TIMER.h / 2;
-    g.fillStyle(toInt(MENU_COLOR.courtTint)).fillRoundedRect(AREA.x, TIMER.y, AREA.w, TIMER.h, r);
+    g.fillStyle(toInt(MENU_COLOR.courtTint)).fillRoundedRect(TIMER.x, TIMER.y, TIMER.w, TIMER.h, r);
     const color = f > 0.5 ? LATTE_FEEDBACK.good : f > 0.25 ? LATTE_FEEDBACK.perfect : LATTE_FEEDBACK.miss;
-    const w = Math.max(TIMER.h, AREA.w * f);
-    g.fillStyle(toInt(color)).fillRoundedRect(AREA.x, TIMER.y, w, TIMER.h, r);
+    const w = Math.max(TIMER.h, TIMER.w * f);
+    g.fillStyle(toInt(color)).fillRoundedRect(TIMER.x, TIMER.y, w, TIMER.h, r);
   }
 
   private drawGuide() {
@@ -338,6 +355,7 @@ export class LatteScene extends Phaser.Scene {
     if (this.phase !== 'playing' || this.waitingForStart) return;
     const remain = this.designDeadline - this.playClock.now;
     this.drawTimer(remain / this.round.timeLimit);
+    this.athlete.setMood(this.offLine || remain < this.round.timeLimit * 0.25 ? 'sad' : 'focus');
     if (remain <= 0) this.timeUp();
   }
 
@@ -363,7 +381,6 @@ export class LatteScene extends Phaser.Scene {
     this.phase = 'grading';
     this.drawing = false;
     this.accuracyText.setText('');
-    this.timerBar.clear();
     const res = resolveDesign(this.content, this.round, this.slot, this.collected, NEUTRAL_LATTE_MODS);
     this.totalScore += res.score;
     if (res.perfect) this.perfectCount += 1;
@@ -375,6 +392,16 @@ export class LatteScene extends Phaser.Scene {
     }
     const grade = res.perfect ? 'perfect' : res.score > 0 ? 'good' : 'miss';
     this.flashGrade(grade, res.score);
+    this.athlete.setMood('focus');
+    this.athlete.react(grade === 'miss' ? 'sad' : 'happy', 620);
+    const kept = this.made[this.roundIndex];
+    if (!kept || res.score > kept.score) {
+      const art = document.createElement('canvas');
+      art.width = AREA.w;
+      art.height = AREA.h;
+      art.getContext('2d')?.drawImage(this.trail.canvas, 0, 0);
+      this.made[this.roundIndex] = { art, score: res.score };
+    }
     this.fb.fire(`latte_${grade}`);
     this.refreshHud();
     const delay = this.reduceMotion ? 340 : 640;
@@ -404,6 +431,7 @@ export class LatteScene extends Phaser.Scene {
     this.phase = 'done';
     this.hud.setVisible(false);
     this.surface.setVisible(false);
+    this.cupShadow.setVisible(false);
     this.guide.setVisible(false);
     this.trailImage.setVisible(false);
     this.timerBar.clear();
@@ -413,60 +441,35 @@ export class LatteScene extends Phaser.Scene {
       this.best = this.totalScore;
       try { localStorage.setItem(BEST_KEY, String(this.best)); } catch { /* 세션 기록 유지 */ }
     }
-    const { width, height } = this.content.world;
-    const x = width / 2;
     const medal = latteMedal(this.content, this.totalScore);
     recordLatteDesigns(this.designGrades); // 메뉴판 수집 반영(대회 플레이 포함)
     if (this.tournament) { reportTournamentResult(this, this.tournament, this.totalScore, medal); return; }
     recordAthleteResults(this.athleteId, [{ event: 'latte', score: this.totalScore, medal }]);
     const menuSummary = latteMenuSummary(this.content.designs.length);
     const next = lattePointsToNext(this.content, this.totalScore);
-    const depth = D.done + 2;
-    const copy = menu.result;
-    document.body.classList.add('game-overlay');
-    this.add.zone(x, height / 2, width, height).setDepth(D.done).setInteractive();
-    this.panel(x, 640, 648, 948, D.done + 1);
-    this.label(x, 242, copy.title, 58, depth);
-    this.label(x, 303, COPY.title, 32, depth, MENU_COLOR.secondary);
-
-    this.add.circle(x, 418, 87, toInt(MENU_COLOR.courtTint)).setDepth(depth);
-    if (medal === 'none') {
-      this.add.image(x, 418, 'hub_thumb_latte').setDisplaySize(144, 144).setDepth(depth + 1);
-    } else {
-      this.add.image(x, 418, `medal_${medal}`).setDisplaySize(157, 157).setDepth(depth + 1);
-    }
-    this.label(x, 529, COPY.medal[medal], 38, depth, MENU_COLOR.primaryEdge);
-    this.label(x, 590, copy.score, 32, depth, MENU_COLOR.secondary);
-    this.label(x, 656, this.totalScore.toLocaleString('ko-KR'), 91, depth);
-
-    const recordLabel = newBest ? COPY.newBest : copy.best;
-    const record = this.best.toLocaleString('ko-KR');
-    if (next) {
-      this.resultStat(x - 148, recordLabel, record, depth);
-      this.resultStat(x + 148, COPY.untilMedal.replace('{medal}', COPY.medal[next.tier]),
-        `${next.remaining.toLocaleString('ko-KR')}점`, depth);
-    } else {
-      this.resultStat(x, recordLabel, record, depth, 568);
-    }
-
-    this.action(x - 150, 916, 272, 104, COPY.retry, depth, true,
-      () => this.scene.restart({ athleteId: this.athleteId }));
-    this.action(x + 150, 916, 272, 104, `${COPY.menuButton} ${menuSummary.collected}/${menuSummary.total}`, depth, false,
-      () => this.scene.start('latteMenu', { route: { target: 'hub' } }));
-    this.action(x - 148, 1032, 272, 104, copy.back, depth, false,
-      () => this.scene.start('game', { event: 'latte' }));
-    this.action(x + 148, 1032, 272, 104, COPY.hub, depth, false, () => this.scene.start('hub'));
-  }
-
-  private resultStat(x: number, label: string, value: string, depth: number, width = 272) {
-    this.add.graphics().setDepth(depth).fillStyle(toInt(MENU_COLOR.courtTint))
-      .fillRoundedRect(x - width / 2, 733, width, 106, 24);
-    this.label(x, 764, label, 29, depth + 1, MENU_COLOR.secondary);
-    const number = this.label(x, 807, value, 43, depth + 1);
-    number.setScale(Math.min(1, (width - 32) / number.width));
+    showCounterResult(this, {
+      event: 'latte', copy: COPY, athleteId: this.athleteId, athlete: this.athlete, kitchen: this.kitchen,
+      score: this.totalScore, best: this.best, newBest, medal, next,
+      thumb: { key: 'hub_thumb_latte', width: 184, height: 184 },
+      depth: D.done, fb: this.fb,
+      extra: {
+        text: `${COPY.menuButton} ${menuSummary.collected}/${menuSummary.total}`,
+        run: () => { this.scene.start('latteMenu', { route: { target: 'hub' } }); },
+      },
+    });
+    this.made.forEach((made, i) => this.shelve(made, i));
   }
 
   /* ── 온보딩 ── */
+  /** 라운드마다 가장 잘 그린 잔을 직접 그린 그림 그대로 올린다. */
+  private shelve({ art }: { art: HTMLCanvasElement }, index: number) {
+    const slot = { event: 'latte', index, count: this.content.rounds.count, depth: D.done + 2, reduceMotion: this.reduceMotion, y: 996, shadow: 96 };
+    shelveItem(this, slot, { width: AREA.w, height: AREA.h, below: 0, scale: 0.208 }, (pen) => {
+      pen.draw('latte_canvas', 0, 0, AREA.w, AREA.h, { up: AREA.h });
+      pen.ctx.drawImage(art, -AREA.w / 2, -AREA.h);
+    });
+  }
+
   private maybeOnboard() {
     let done = false;
     try { done = localStorage.getItem(ONBOARD_KEY) === '1'; } catch { /* 무시 */ }
@@ -529,18 +532,5 @@ export class LatteScene extends Phaser.Scene {
     g.fillStyle(toInt(primary ? MENU_COLOR.primary : MENU_COLOR.paper)).fillRoundedRect(left, top, width, height, radius);
     g.lineStyle(3, toInt(primary ? MENU_COLOR.primaryEdge : MENU_COLOR.paperEdge)).strokeRoundedRect(left, top, width, height, radius);
     return g;
-  }
-
-  private action(x: number, y: number, width: number, height: number, text: string, depth: number, primary: boolean, run: () => void) {
-    const panel = this.panel(x, y, width, height, depth, primary);
-    const label = this.label(x, y, text, 35, depth + 1, primary ? MENU_COLOR.white : MENU_COLOR.primaryEdge);
-    const zone = this.add.zone(x, y, width, height).setDepth(depth + 2).setInteractive({ useHandCursor: true });
-    zone.setData('ui', true);
-    bindMenuPress(zone, () => {
-      burgerFeedback.unlock();
-      burgerFeedback.fire('select');
-      run();
-    });
-    return [panel, label, zone];
   }
 }
