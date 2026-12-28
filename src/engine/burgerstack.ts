@@ -27,6 +27,13 @@ export const BurgerContentSchema = z.object({
   }),
   layerHeight: z.number().positive(),
   perfectEps: z.number().positive(),
+  // 쏠림을 보여주는 연출값(판정에는 쓰지 않는다)
+  tilt: z.object({
+    maxDeg: z.number().nonnegative(), // 쏠림이 1일 때 맨 윗층의 기울기
+    warnAt: z.number().min(0).max(1), // 위태로움이 이 값을 넘으면 흔들린다(1 = 무너지는 한계)
+    wobbleDeg: z.number().nonnegative(),
+    wobbleHz: z.number().nonnegative(),
+  }),
   travelHalf: z.number().positive(),
   scoring: z.object({
     base: z.number().nonnegative(),
@@ -179,18 +186,16 @@ export function sliderX(round: BurgerRound, t: number): number {
 export interface DropResult {
   /** 얹힌 재료(폭 유지, 떨어뜨린 그대로). 이 드롭으로 탑이 무너지면 null. */
   placed: StackLayer | null;
-  offset: number; // dropX - 받침(윗층) 중심
+  offset: number; // dropX - 처음 중심(베이스 중심)
   perfect: boolean; // |offset| 이 퍼펙트 창 이내
   toppled: boolean; // 이 드롭으로 탑이 쓰러졌다(라운드 종료)
-  /** 쌓인 뒤 전체 무게중심이 베이스 중심에서 벗어난 양(px). 연출의 기울기 신호. 쓰러지면 0. */
+  /** 탑 전체 무게중심의 쏠림(-1..1, 부호=방향). 연출의 기울기 신호. 쓰러지면 0. */
   lean: number;
+  /** 가장 위태로운 관절이 한계에 가까운 정도(0..1). 연출의 흔들림 신호. 쓰러지면 0. */
+  danger: number;
+  /** 무너졌다면 어느 관절에서 어느 쪽으로 쓰러지는가. */
+  collapse: Collapse | null;
   score: number;
-}
-
-/** 현재 스택의 맨 위(없으면 베이스)를 받침으로 돌려준다. */
-function topOf(content: BurgerContent, stack: StackLayer[]): StackLayer {
-  if (stack.length > 0) return stack[stack.length - 1];
-  return { cx: content.base.cx, halfW: content.base.halfWidth };
 }
 
 /** 층 목록의 산술 무게중심(모든 층 질량 동일). 빈 목록이면 0. */
@@ -201,39 +206,61 @@ function centerOfMass(layers: StackLayer[]): number {
   return sum / layers.length;
 }
 
+export interface Collapse {
+  joint: number; // 이 층부터 위가 전부 쓰러진다(0 = 베이스 바로 위)
+  dir: 1 | -1; // 쓰러지는 방향
+}
+
+/** 관절 i의 받침. 0번은 베이스, 그 위는 바로 아래 층. */
+function supportAt(content: BurgerContent, layers: StackLayer[], i: number): StackLayer {
+  return i === 0 ? { cx: content.base.cx, halfW: content.base.halfWidth } : layers[i - 1];
+}
+
+/** 관절 i 위쪽 무게중심이 받침 중심에서 벗어난 비율(±1 = 받침 끝). */
+function jointLoad(content: BurgerContent, layers: StackLayer[], i: number, grace: number): number {
+  const support = supportAt(content, layers, i);
+  return (centerOfMass(layers.slice(i)) - support.cx) / (support.halfW + grace);
+}
+
 /**
- * 탑이 무너지는가? (순수 판정)
+ * 탑이 무너지는 관절과 방향(순수 판정). 버티면 null.
  * 아래→위 각 관절에서, 그 위에 얹힌 모든 층(자기 포함)의 합성 무게중심이
  * 받침(아래 층 또는 베이스)의 지지 구간을 벗어나면 그 관절에서 전복한다.
  * 또한 어떤 층이 받침과 전혀 닿지 않으면(접촉 겹침 0) 지탱할 수 없어 무너진다.
  * grace(안정 스탯)는 지지 구간을 좌우로 넓혀 무게중심 전복만 관용한다.
  */
-export function stackCollapsed(
-  content: BurgerContent,
-  layers: StackLayer[],
-  grace = 0,
-): boolean {
-  const base: StackLayer = { cx: content.base.cx, halfW: content.base.halfWidth };
+export function findCollapse(content: BurgerContent, layers: StackLayer[], grace = 0): Collapse | null {
   for (let i = 0; i < layers.length; i++) {
-    const support = i === 0 ? base : layers[i - 1];
-    const here = layers[i];
+    const support = supportAt(content, layers, i);
+    const gap = layers[i].cx - support.cx;
     // 받침과의 접촉(물리적으로 닿아야 얹힌다 — 관용 없음).
-    const contactL = Math.max(support.cx - support.halfW, here.cx - here.halfW);
-    const contactR = Math.min(support.cx + support.halfW, here.cx + here.halfW);
-    if (contactR - contactL <= 0) return true;
-    // 이 관절 위쪽(자기 포함) 전부의 무게중심이 받침 밑면을 벗어나면 전복.
-    const com = centerOfMass(layers.slice(i));
-    if (com < support.cx - support.halfW - grace) return true;
-    if (com > support.cx + support.halfW + grace) return true;
+    if (Math.abs(gap) >= support.halfW + layers[i].halfW) return { joint: i, dir: gap < 0 ? -1 : 1 };
+    const load = jointLoad(content, layers, i, grace);
+    if (Math.abs(load) > 1) return { joint: i, dir: load < 0 ? -1 : 1 };
   }
-  return false;
+  return null;
+}
+
+export function stackCollapsed(content: BurgerContent, layers: StackLayer[], grace = 0): boolean {
+  return findCollapse(content, layers, grace) !== null;
+}
+
+/** 탑 전체 무게중심의 쏠림(-1..1, ±1 = 베이스 끝). 빈 탑은 0. */
+export function stackLean(content: BurgerContent, layers: StackLayer[], grace = 0): number {
+  return layers.length ? jointLoad(content, layers, 0, grace) : 0;
+}
+
+/** 가장 위태로운 관절이 한계에 얼마나 가까운가(0..1). 빈 탑은 0. */
+export function stackDanger(content: BurgerContent, layers: StackLayer[], grace = 0): number {
+  return Math.max(0, ...layers.map((_, i) => Math.abs(jointLoad(content, layers, i, grace))));
 }
 
 /**
  * 재료를 dropX 위치에서 떨어뜨렸을 때의 판정.
  * - 재료는 잘리지 않는다: 폭을 유지한 채 떨어뜨린 위치 그대로 얹힌다.
  * - 얹은 뒤 탑의 무게중심이 받침을 벗어나면 쓰러진다(toppled) → 아무것도 안 쌓이고 종료.
- * - |offset| 이 퍼펙트 창 이내면 퍼펙트(콤보·보너스).
+ * - 퍼펙트 기준은 항상 처음 중심(베이스)이다. 삐뚤어진 윗층에 맞추는 것이 아니라
+ *   중심으로 되돌리는 것이 퍼펙트이자 탑을 살리는 수다.
  */
 export function resolveDrop(
   content: BurgerContent,
@@ -243,15 +270,15 @@ export function resolveDrop(
   combo: number,
   mods: BurgerMods = NEUTRAL_BURGER_MODS,
 ): DropResult {
-  const top = topOf(content, stack);
   const activeHalf = round.halfWidth;
-  const offset = dropX - top.cx;
+  const offset = dropX - content.base.cx;
   const absOffset = Math.abs(offset);
   const newLayer: StackLayer = { cx: dropX, halfW: activeHalf };
   const tentative = [...stack, newLayer];
 
-  if (stackCollapsed(content, tentative, mods.grace)) {
-    return { placed: null, offset, perfect: false, toppled: true, lean: 0, score: 0 };
+  const collapse = findCollapse(content, tentative, mods.grace);
+  if (collapse) {
+    return { placed: null, offset, perfect: false, toppled: true, lean: 0, danger: 0, collapse, score: 0 };
   }
 
   const perfect = absOffset <= content.perfectEps + mods.perfectEps;
@@ -261,9 +288,10 @@ export function resolveDrop(
   const perfectBonus = perfect ? s.perfectBonus : 0;
   const raw = s.base + height * s.heightBonus + perfectBonus + comboBonus;
   const score = Math.round(raw * mods.scoreMult);
-  const lean = centerOfMass(tentative) - content.base.cx;
+  const lean = stackLean(content, tentative, mods.grace);
+  const danger = stackDanger(content, tentative, mods.grace);
 
-  return { placed: newLayer, offset, perfect, toppled: false, lean, score };
+  return { placed: newLayer, offset, perfect, toppled: false, lean, danger, collapse: null, score };
 }
 
 export interface RoundOutcome {

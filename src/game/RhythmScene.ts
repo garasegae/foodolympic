@@ -17,6 +17,7 @@ import { burgerFeedback } from './burgerArt';
 import { applyFestivalPivot, loadFestivalArt, rhythmArt, rhythmFeedback } from './festivalEventArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
 import { bindMenuPress } from './menuPress';
+import { attachPlayClock, type PlayClock } from './playClock';
 import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawRhythm from '../content/rhythm-pound.json';
 import menu from '../content/menu.json';
@@ -43,6 +44,7 @@ export class RhythmScene extends Phaser.Scene {
   private roundIndex = 0;
   private round!: RhythmRound;
   private roundStartMs = 0;
+  private playClock!: PlayClock;
   private resolved: boolean[] = [];
   private notes: Phaser.GameObjects.Image[] = [];
   private nextBeatCue = 0;
@@ -99,6 +101,7 @@ export class RhythmScene extends Phaser.Scene {
   }
 
   create() {
+    this.playClock = attachPlayClock(this);
     mountFestivalBackdrop(this, 'bg_clean');
     this.lane = this.add.image(LANE.cx, LANE.spawnY - 10, 'rhythm_lane').setOrigin(0.5, 0)
       .setDisplaySize(145, LANE.hitY - LANE.spawnY + 43).setDepth(D.lane);
@@ -143,7 +146,7 @@ export class RhythmScene extends Phaser.Scene {
   }
 
   private get elapsed(): number {
-    return (this.time.now - this.roundStartMs) / 1000;
+    return (this.playClock.now - this.roundStartMs) / 1000;
   }
 
   private drawRing(beat: boolean) {
@@ -200,7 +203,7 @@ export class RhythmScene extends Phaser.Scene {
       this.add.image(LANE.cx, LANE.spawnY, 'rhythm_note')
         .setDisplaySize(LANE.noteSize, LANE.noteSize).setDepth(D.note).setVisible(false),
     );
-    this.roundStartMs = this.time.now;
+    this.roundStartMs = this.playClock.now;
     this.phase = 'playing';
     this.drawRing(false);
     this.refreshHud();

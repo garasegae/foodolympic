@@ -10,6 +10,7 @@ import {
   type BurgerContent,
   type BurgerRound,
   type BurgerMods,
+  type Collapse,
   type StackLayer,
 } from '../engine/burgerstack';
 import { MENU_COLOR } from './palette';
@@ -17,6 +18,7 @@ import { FONT, TEX, toInt } from './art';
 import { BURGER_ASSETS, INGREDIENTS, burgerFeedback, burgerTexture } from './burgerArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
 import { bindMenuPress } from './menuPress';
+import { attachPlayClock, type PlayClock } from './playClock';
 import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawBurger from '../content/burger-stack.json';
 import menu from '../content/menu.json';
@@ -48,6 +50,11 @@ export class BurgerScene extends Phaser.Scene {
   private judged = 0;      // 손맛: 판정한 드롭 수
   private flawed = false;  // 손맛: 퍼펙트가 아닌 판정이 하나라도 있었는가
   private roundStartMs = 0;
+  private playClock!: PlayClock;
+  private lean = 0;     // 엔진이 알려준 현재 쏠림(-1..1)
+  private danger = 0;   // 엔진이 알려준 위태로움(0..1)
+  private tiltDeg = 0;  // 화면에 적용 중인 맨 윗층 기울기
+  private falling?: Phaser.GameObjects.Container; // 쓰러지는 윗부분
   private athleteId = 'gimbap';
   private tournament?: TournamentCtx;
   private mods: BurgerMods = NEUTRAL_BURGER_MODS;
@@ -76,6 +83,7 @@ export class BurgerScene extends Phaser.Scene {
     this.athleteId = data.athleteId ?? getActiveAthlete();
     this.active = undefined;
     this.topBun = undefined;
+    this.falling = undefined;
     this.perfectBadge = undefined;
     this.placed = [];
     this.totalScore = 0;
@@ -96,6 +104,7 @@ export class BurgerScene extends Phaser.Scene {
   }
 
   create() {
+    this.playClock = attachPlayClock(this);
     mountFestivalBackdrop(this, 'bg_clean');
     this.guide = this.add.graphics().setDepth(D.guide);
     this.buildBase();
@@ -184,14 +193,19 @@ export class BurgerScene extends Phaser.Scene {
     for (const layer of this.placed) {
       if (layer.active) layer.destroy();
     }
+    this.falling?.destroy();
+    this.falling = undefined;
     this.topBun?.destroy();
     this.topBun = undefined;
     this.placed = [];
     this.stack = [];
+    this.lean = 0;
+    this.danger = 0;
+    this.tiltDeg = 0;
     this.combo = 0;
     this.roundIndex = index;
     this.round = makeBurgerRound(this.content, this.seed, index);
-    this.roundStartMs = this.time.now;
+    this.roundStartMs = this.playClock.now;
     this.phase = 'playing';
     this.refreshHud();
     this.spawnActive();
@@ -204,10 +218,11 @@ export class BurgerScene extends Phaser.Scene {
   }
 
   private sliderPosition(): number {
-    return sliderX(this.round, (this.time.now - this.roundStartMs) / 1000);
+    return sliderX(this.round, (this.playClock.now - this.roundStartMs) / 1000);
   }
 
-  update() {
+  update(_time: number, delta: number) {
+    this.updateTilt(delta);
     if (this.phase !== 'playing' || !this.active) return;
     const x = this.sliderPosition();
     this.active.x = x;
@@ -215,10 +230,28 @@ export class BurgerScene extends Phaser.Scene {
     const y = this.plateY - this.stack.length * this.content.layerHeight;
     // 세로 점선 정렬 가이드만 유지: 떨어지는 재료가 어디에 떨어질지(x) 표시.
     // (이전의 가로 폭 바는 맨 윗장이 이미 보여 중복 + 떠 보여서 제거)
+    // 처음 중심선: 퍼펙트의 기준이라 항상 같은 자리에 보인다.
+    const { cx } = this.content.base;
+    this.guide.lineStyle(6, toInt(MENU_COLOR.paper), 0.9)
+      .lineBetween(cx, SLIDER_Y + this.content.layerHeight, cx, y - 6);
     this.guide.lineStyle(3, toInt(MENU_COLOR.primaryEdge), 0.32);
     for (let lineY = SLIDER_Y + this.content.layerHeight / 2 + 9; lineY < y - 6; lineY += 32) {
       this.guide.lineBetween(x, lineY, x, Math.min(y - 6, lineY + 11));
     }
+  }
+
+  /** 쏠린 만큼 위층일수록 더 기울인다. x는 판정 위치 그대로 둔다(렌더 전용). */
+  private updateTilt(delta: number) {
+    if (this.falling || !this.placed.length) return;
+    const { maxDeg, warnAt, wobbleDeg, wobbleHz } = this.content.tilt;
+    this.tiltDeg += (this.lean * maxDeg - this.tiltDeg) * Math.min(1, delta / 110);
+    const shake = Math.max(0, (this.danger - warnAt) / (1 - warnAt));
+    const wobble = this.reduceMotion ? 0
+      : shake * wobbleDeg * Math.sin(this.playClock.now / 1000 * wobbleHz * Math.PI * 2);
+    const top = this.tiltDeg + wobble;
+    const count = this.placed.length;
+    this.placed.forEach((layer, i) => layer.setAngle(top * (i + 1) / count));
+    this.topBun?.setAngle(top);
   }
 
   private dropNow() {
@@ -236,7 +269,7 @@ export class BurgerScene extends Phaser.Scene {
     const placedLayer = res.placed;
     const impact = () => {
       if (!placedLayer) {
-        this.topple(falling, y);
+        this.topple(falling, y, res.collapse as Collapse);
         return;
       }
       const width = placedLayer.halfW * 2;
@@ -245,6 +278,8 @@ export class BurgerScene extends Phaser.Scene {
       falling.setDisplaySize(width, layerHeight + LAYER_OVERLAP);
       this.placed.push(falling);
       this.stack.push(placedLayer);
+      this.lean = res.lean;
+      this.danger = res.danger;
       this.totalScore += res.score;
       this.judged += 1;
       this.combo = res.perfect ? this.combo + 1 : 0;
@@ -271,32 +306,33 @@ export class BurgerScene extends Phaser.Scene {
     }
   }
 
-  private topple(falling: Phaser.GameObjects.Image, y: number) {
+  /** 받침을 벗어난 관절부터 위쪽이 한 덩어리로, 기운 쪽으로 쓰러진다. */
+  private topple(dropped: Phaser.GameObjects.Image, y: number, { joint, dir }: Collapse) {
     this.combo = 0;
     this.judged += 1;
     this.flawed = true;
     this.hidePerfect();
     burgerFeedback.fire('miss_topple');
-    const { cx } = this.content.base;
+    const { cx, halfWidth } = this.content.base;
     this.showReaction(COPY.miss, cx, Math.min(y - 92, 780));
-    if (!this.reduceMotion) {
-      this.fall(falling, Math.sign(falling.x - cx) || 1, 0, 380);
-      this.placed.slice().reverse().forEach((layer, index) => {
-        this.fall(layer, index % 2 ? -1 : 1, 22 * index, 390);
-      });
-      this.burst(cx, this.plateY - 35, 165, false);
+    if (this.reduceMotion) {
+      dropped.destroy();
     } else {
-      falling.destroy();
+      const support = joint === 0 ? { cx, halfW: halfWidth } : this.stack[joint - 1];
+      const pivotX = support.cx + dir * support.halfW;
+      const pivotY = this.plateY - joint * this.content.layerHeight;
+      dropped.setY(y);
+      const pieces = [...this.placed.splice(joint), dropped];
+      for (const piece of pieces) piece.setPosition(piece.x - pivotX, piece.y - pivotY);
+      this.falling = this.add.container(pivotX, pivotY, pieces).setDepth(D.scrap);
+      this.tweens.add({ targets: this.falling, angle: dir * 96, duration: 620, ease: 'Quad.easeIn' });
+      this.tweens.add({
+        targets: this.falling, x: pivotX + dir * 90, y: this.content.world.height + 260,
+        duration: 460, delay: 380, ease: 'Quad.easeIn',
+      });
+      this.burst(pivotX, pivotY, 90, false);
     }
-    this.time.delayedCall(this.reduceMotion ? 360 : 620, () => this.endRound());
-  }
-
-  private fall(sprite: Phaser.GameObjects.Image, direction: number, delay: number, duration: number) {
-    this.tweens.add({
-      targets: sprite, x: sprite.x + direction * 175,
-      y: this.content.world.height + 80, angle: direction * 70, alpha: 0.5,
-      delay, duration, ease: 'Quad.easeIn', onComplete: () => sprite.destroy(),
-    });
+    this.time.delayedCall(this.reduceMotion ? 360 : 880, () => this.endRound());
   }
 
   private completeBurger(layer: StackLayer, y: number) {
@@ -388,6 +424,7 @@ export class BurgerScene extends Phaser.Scene {
     this.hud.setVisible(false);
     this.base.setVisible(false);
     if (this.topBun) this.topBun.setVisible(false);
+    this.falling?.setVisible(false);
     for (const layer of this.placed) layer.setVisible(false);
     const newBest = this.totalScore > this.best;
     if (newBest) {

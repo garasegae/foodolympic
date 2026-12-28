@@ -19,6 +19,7 @@ import { burgerFeedback } from './burgerArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
 import { applyFestivalPivot, latteFeedback, loadFestivalArt } from './festivalEventArt';
 import { bindMenuPress } from './menuPress';
+import { attachPlayClock, type PlayClock } from './playClock';
 import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawLatte from '../content/latte-art.json';
 import menu from '../content/menu.json';
@@ -81,6 +82,8 @@ export class LatteScene extends Phaser.Scene {
   private timerBar!: Phaser.GameObjects.Graphics;
   private accuracyText!: Phaser.GameObjects.Text;
   private designDeadline = 0;
+  private playClock!: PlayClock;
+  private waitingForStart = false;
   private activeGuide: Vec[] = []; // 현재 그리는 획의 가이드 리샘플(정확도용)
   private liveDevSum = 0;
   private liveDevN = 0;
@@ -104,6 +107,7 @@ export class LatteScene extends Phaser.Scene {
     this.drawing = false;
     this.trailDirty = false;
     this.nextDrawCue = 0;
+    this.waitingForStart = false;
   }
 
   preload() {
@@ -116,6 +120,7 @@ export class LatteScene extends Phaser.Scene {
   }
 
   create() {
+    this.playClock = attachPlayClock(this);
     mountFestivalBackdrop(this, 'bg_clean');
     const cx = AREA.x + AREA.w / 2;
     const cy = AREA.y + AREA.h / 2;
@@ -195,7 +200,7 @@ export class LatteScene extends Phaser.Scene {
     const design = this.content.designs[this.round.designIds[this.slot]];
     this.designLabel.setText(`${COPY.designLabel} ${this.slot + 1}/${this.round.designIds.length} · ${design.name}`);
     this.drawGuide();
-    this.designDeadline = this.time.now + this.round.timeLimit;
+    this.designDeadline = this.playClock.now + this.round.timeLimit;
     this.resetAccuracy();
     this.drawTimer(1);
   }
@@ -330,8 +335,8 @@ export class LatteScene extends Phaser.Scene {
       this.trail.refresh();
       this.trailDirty = false;
     }
-    if (this.phase !== 'playing') return;
-    const remain = this.designDeadline - this.time.now;
+    if (this.phase !== 'playing' || this.waitingForStart) return;
+    const remain = this.designDeadline - this.playClock.now;
     this.drawTimer(remain / this.round.timeLimit);
     if (remain <= 0) this.timeUp();
   }
@@ -466,6 +471,7 @@ export class LatteScene extends Phaser.Scene {
     let done = false;
     try { done = localStorage.getItem(ONBOARD_KEY) === '1'; } catch { /* 무시 */ }
     if (done || this.tournament) return;
+    this.waitingForStart = true;
     const { width, height } = this.content.world;
     const x = width / 2;
     const depth = D.done + 40;
@@ -480,6 +486,8 @@ export class LatteScene extends Phaser.Scene {
       try { localStorage.setItem(ONBOARD_KEY, '1'); } catch { /* 무시 */ }
       document.body.classList.remove('game-overlay');
       zone.destroy(); panel.destroy(); t1.destroy(); t2.destroy(); start.destroy(); startLabel.destroy();
+      this.waitingForStart = false;
+      this.designDeadline = this.playClock.now + this.round.timeLimit;
     };
     zone.once('pointerdown', (_pointer: Phaser.Input.Pointer, _x: number, _y: number, event: Phaser.Types.Input.EventData) => {
       event.stopPropagation();

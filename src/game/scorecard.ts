@@ -4,7 +4,7 @@ import { MENU_COLOR, PAL } from './palette';
 import type { MedalTier } from '../engine/medal';
 
 export interface ScorecardData {
-  title: string;                       // 카드 제목(푸드림픽 성적표)
+  title: string;                       // 카드 제목
   modeLabel: string;                   // 자유/오늘의 대회
   athleteName: string;
   rank: number;
@@ -16,7 +16,7 @@ export interface ScorecardData {
   streak?: number;                     // 오늘의 대회 연속 일수(있으면 표시)
   streakLabel?: string;                // "연속"
   streakUnit?: string;                 // "일"
-  wordmark: string;                    // 하단 브랜드(푸드림픽)
+  wordmark: string;                    // 하단 문구
 }
 
 const W = 720;

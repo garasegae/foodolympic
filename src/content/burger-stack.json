@@ -3,6 +3,7 @@
   "base": { "cx": 360, "topY": 1124, "halfWidth": 150 },
   "layerHeight": 48,
   "perfectEps": 12,
+  "tilt": { "maxDeg": 14, "warnAt": 0.6, "wobbleDeg": 2.2, "wobbleHz": 2.4 },
   "travelHalf": 300,
   "scoring": { "base": 100, "heightBonus": 15, "perfectBonus": 120, "comboStep": 40, "comboMax": 400 },
   "statMods": { "perfectEpsSpan": 24, "graceSpan": 20, "scoreMultSpan": 0.3 },

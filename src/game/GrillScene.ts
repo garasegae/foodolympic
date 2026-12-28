@@ -175,7 +175,8 @@ export class GrillScene extends Phaser.Scene {
       const food = this.add.image(cx, cy - size * 0.075, ITEM.raw).setDisplaySize(size * 0.82, size * 0.82).setDepth(D.slot);
       const zone = this.add.zone(cx, cy, size, size).setDepth(D.slot + 1).setInteractive({ useHandCursor: true });
       const view: SlotView = { i, cx, cy, size, start: def.start, rate: def.rate, flips: 0, t1: 0, done: false, burned: false, food, g, zone };
-      bindMenuPress(zone, () => this.tapSlot(view));
+      // 타이밍 판정이라 손을 뗄 때가 아니라 누르는 순간 뒤집는다.
+      zone.on('pointerdown', () => this.tapSlot(view));
       this.slots.push(view);
       this.paintSlot(view);
     }

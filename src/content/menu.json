@@ -44,9 +44,9 @@
     "rhythmName": "리듬 떡메",
     "rhythmDesc": "박자에 맞춰 내려쳐요",
     "sliceName": "재료 썰기",
-    "sliceDesc": "목표선을 똑바로 썰어요",
+    "sliceDesc": "날아오는 재료를 썰어요",
     "catchName": "재료 받기",
-    "catchDesc": "접시를 움직여 받아요",
+    "catchDesc": "바구니를 움직여 받아요",
     "serveName": "주문 조립",
     "serveDesc": "주문대로 재료를 담아요",
     "latteName": "라테아트",
@@ -61,7 +61,7 @@
     "tourneyDesc": "6종목 연속 · 라이벌과 순위 경쟁"
   },
   "tournament": {
-    "title": "푸드림픽 대회",
+    "title": "음식 선수 대회",
     "intro": "6종목 연속 · 메달 합산 · 라이벌과 순위 경쟁",
     "pick": "선수를 고르고 대회를 시작하세요",
     "eventsLabel": "종목 순서",
@@ -83,7 +83,7 @@
     "streakBest": "최장 {n}일",
     "saveCard": "성적표 저장",
     "cardSaved": "성적표를 저장했어요",
-    "cardTitle": "푸드림픽 성적표",
+    "cardTitle": "음식 선수 대회 성적표",
     "cardMode": {
       "free": "자유 대회",
       "daily": "오늘의 대회"
@@ -100,7 +100,7 @@
     "round": "라운드",
     "score": "점수",
     "best": "최고 기록",
-    "drop": "화면을 탭해서 재료를 쌓아요",
+    "drop": "가운데 선에 맞춰 탭하세요",
     "miss": "무너졌어요!",
     "clear": "완성!",
     "retry": "다시 쌓기",
@@ -190,7 +190,7 @@
     "round": "라운드",
     "score": "점수",
     "best": "최고 기록",
-    "move": "접시를 좌우로 움직여 재료를 받으세요",
+    "move": "바구니를 좌우로 움직여 재료를 받으세요",
     "warnBomb": "폭탄은 받지 말고 피하기",
     "retry": "다시 받기",
     "newBest": "새 최고 기록",
@@ -268,7 +268,7 @@
     "shareFail": "공유에 실패했어요",
     "locked": "미완성",
     "cardTitle": "나의 라테 메뉴판",
-    "cardFooter": "푸드 올림픽 · 라테아트"
+    "cardFooter": "음식 선수 대회 · 라테아트"
   },
   "roll": {
     "title": "김밥 말기",

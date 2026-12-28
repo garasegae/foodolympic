@@ -203,6 +203,53 @@ describe('낙하 판정(resolveDrop) — 폭 유지·쓰러짐', () => {
     expect(toppledAt).toBeLessThan(20);
   });
 
+  it('퍼펙트는 윗층이 아니라 처음 중심 기준이다', () => {
+    const { cx } = content.base;
+    const skewed: StackLayer[] = [{ cx: cx + 60, halfW: round.halfWidth }];
+    expect(resolveDrop(content, round, skewed, cx + 60, 0).perfect).toBe(false); // 삐뚤어진 윗층에 맞춤
+    expect(resolveDrop(content, round, skewed, cx, 0).perfect).toBe(true); // 중심으로 되돌림
+  });
+
+  it('조금씩 한쪽으로 밀리면 퍼펙트가 이어지지 않는다', () => {
+    const stack: StackLayer[] = [];
+    const step = content.perfectEps - 1;
+    const perfects = [1, 2, 3, 4].map((n) => {
+      const r = resolveDrop(content, round, stack, content.base.cx + step * n, 0);
+      stack.push(r.placed as StackLayer);
+      return r.perfect;
+    });
+    expect(perfects).toEqual([true, false, false, false]);
+  });
+
+  it('중심으로 되돌리면 쏠림이 줄어든다', () => {
+    const { cx } = content.base;
+    const first = resolveDrop(content, round, [], cx + 90, 0);
+    const back = resolveDrop(content, round, [first.placed as StackLayer], cx, 0);
+    expect(Math.abs(back.lean)).toBeLessThan(Math.abs(first.lean));
+  });
+
+  it('무너질 때 관절과 방향을 알려준다', () => {
+    const { cx, halfWidth } = content.base;
+    expect(resolveDrop(content, round, [], cx - halfWidth - 6, 0).collapse).toEqual({ joint: 0, dir: -1 });
+    // 1층은 버티고, 그 위 층만 1층의 오른쪽 끝을 벗어난다.
+    const narrow: StackLayer[] = [{ cx, halfW: 60 }];
+    expect(resolveDrop(content, round, narrow, cx + 80, 0).collapse).toEqual({ joint: 1, dir: 1 });
+    expect(resolveDrop(content, round, [], cx, 0).collapse).toBeNull();
+  });
+
+  it('버티는 탑의 쏠림과 위태로움은 한계(1)를 넘지 않는다', () => {
+    const stack: StackLayer[] = [];
+    for (let i = 1; i <= 20; i++) {
+      const r = resolveDrop(content, round, stack, content.base.cx + i * 34, 0);
+      if (r.toppled) break;
+      stack.push(r.placed as StackLayer);
+      expect(Math.abs(r.lean)).toBeLessThanOrEqual(1);
+      expect(r.lean).toBeGreaterThan(0);
+      expect(r.danger).toBeLessThanOrEqual(1);
+      expect(r.danger).toBeGreaterThanOrEqual(r.lean);
+    }
+  });
+
   it('lean은 쌓인 탑의 쏠림 방향·정도를 나타낸다', () => {
     const centered = resolveDrop(content, round, [], content.base.cx, 0);
     expect(centered.lean).toBeCloseTo(0);
