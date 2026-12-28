@@ -255,6 +255,11 @@ export function stackDanger(content: BurgerContent, layers: StackLayer[], grace 
   return Math.max(0, ...layers.map((_, i) => Math.abs(jointLoad(content, layers, i, grace))));
 }
 
+/** 다음 재료를 처음 중심에 놓아도 버티는가. 너무 밀린 탑은 중간을 거쳐 되돌려야 한다. */
+export function canReturnToCenter(content: BurgerContent, round: BurgerRound, stack: StackLayer[], grace = 0): boolean {
+  return !stackCollapsed(content, [...stack, { cx: content.base.cx, halfW: round.halfWidth }], grace);
+}
+
 /**
  * 재료를 dropX 위치에서 떨어뜨렸을 때의 판정.
  * - 재료는 잘리지 않는다: 폭을 유지한 채 떨어뜨린 위치 그대로 얹힌다.

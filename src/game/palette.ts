@@ -125,4 +125,6 @@ export const MENU_COLOR = {
   brass: '#e6b264',
   white: '#fff9e7',
   overlay: '#142e22',
+  sweat: '#bfe9ff',
+  sweatEdge: '#3d86a8',
 } as const;

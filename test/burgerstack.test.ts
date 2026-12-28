@@ -6,6 +6,7 @@ import {
   sliderX,
   resolveDrop,
   stackCollapsed,
+  canReturnToCenter,
   simulateRound,
   burgerMedal,
   burgerPointsToNext,
@@ -344,5 +345,27 @@ describe('메달', () => {
     const m = content.medals!;
     expect(burgerPointsToNext(content, 0)).toEqual({ tier: 'bronze', remaining: m.bronze });
     expect(burgerPointsToNext(content, m.gold)).toBeNull();
+  });
+});
+
+describe('가운데로 되돌릴 수 있는지(안내 문구의 근거)', () => {
+  const round = makeBurgerRound(content, 1, 3);
+  const at = (xs: number[]): StackLayer[] => xs.map((cx) => ({ cx, halfW: round.halfWidth }));
+
+  it('조금 밀린 탑은 가운데가 안전하다', () => {
+    expect(canReturnToCenter(content, round, at([380, 400, 420]))).toBe(true);
+  });
+
+  it('너무 밀린 탑은 가운데에 놓으면 미끄러지므로 안전하지 않다', () => {
+    const tower = at([372, 404, 438, 470, 500, 528]);
+    expect(stackCollapsed(content, tower)).toBe(false);
+    expect(canReturnToCenter(content, round, tower)).toBe(false);
+    expect(resolveDrop(content, round, tower, content.base.cx, 0).toppled).toBe(true);
+  });
+
+  it('빈 탑은 항상 안전하고 입력을 바꾸지 않는다', () => {
+    const empty: StackLayer[] = [];
+    expect(canReturnToCenter(content, round, empty)).toBe(true);
+    expect(empty).toHaveLength(0);
   });
 });

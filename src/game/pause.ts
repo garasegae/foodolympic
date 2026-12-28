@@ -138,6 +138,7 @@ interface EventHeaderOpts {
   athleteId: () => string;
   canPause: () => boolean;
   tournament?: TournamentCtx;
+  badge?: boolean; // 선수가 화면에 직접 나오는 종목은 끈다(기본 켜짐)
 }
 
 /** Keep the visible plate inset while preserving a larger touch target. */
@@ -167,8 +168,8 @@ export function createPauseButton(scene: Phaser.Scene, y: number, depth: number,
 
 /** The title row shares its mascot badge and pause control across the six events. */
 export function createEventHeaderControls(scene: Phaser.Scene, opts: EventHeaderOpts) {
-  const badge = createAthleteBadge(scene, opts.athleteId(),
-    scene.scale.width - ATHLETE_BADGE_RIGHT_INSET, EVENT_HEADER.y);
+  const badge = opts.badge === false ? [] : [createAthleteBadge(scene, opts.athleteId(),
+    scene.scale.width - ATHLETE_BADGE_RIGHT_INSET, EVENT_HEADER.y)];
   const title = equippedTitle(getAthleteProgress(opts.athleteId()));
   const ribbon = title && scene.textures.exists('meta_title_ribbon') ? [
     collectionFrame(scene, 'meta_title_ribbon', 391, EVENT_HEADER.y, 138, 35, 99),
@@ -202,5 +203,5 @@ export function createEventHeaderControls(scene: Phaser.Scene, opts: EventHeader
       },
     } satisfies PauseOverlayData);
   });
-  return [...ribbon, badge, ...pause];
+  return [...ribbon, ...badge, ...pause];
 }
