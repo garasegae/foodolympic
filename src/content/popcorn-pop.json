@@ -1,0 +1,21 @@
+{
+  "world": { "width": 720, "height": 1280 },
+  "slots": 10,
+  "crescendo": 0.62,
+  "jitter": 0.35,
+  "slotRestSec": 0.3,
+  "leadSec": 0.7,
+  "tailSec": 0.5,
+  "scoring": { "base": 40, "perfectBonus": 60, "goldMult": 3, "comboStep": 4, "comboMax": 60, "burntPenalty": 150 },
+  "medals": { "gold": 14500, "silver": 10500, "bronze": 6500 },
+  "rounds": {
+    "count": 5,
+    "tiers": [
+      { "pops": 14, "sec": 10, "warnSec": 0.6, "windowSec": 1.1, "perfectSec": 0.45, "burntChance": 0, "goldChance": 0.07, "maxActive": 3 },
+      { "pops": 18, "sec": 10.5, "warnSec": 0.55, "windowSec": 1.0, "perfectSec": 0.42, "burntChance": 0.14, "goldChance": 0.08, "maxActive": 4 },
+      { "pops": 23, "sec": 11, "warnSec": 0.5, "windowSec": 0.92, "perfectSec": 0.4, "burntChance": 0.18, "goldChance": 0.08, "maxActive": 5 },
+      { "pops": 28, "sec": 11.5, "warnSec": 0.45, "windowSec": 0.86, "perfectSec": 0.38, "burntChance": 0.21, "goldChance": 0.08, "maxActive": 6 },
+      { "pops": 34, "sec": 12, "warnSec": 0.4, "windowSec": 0.8, "perfectSec": 0.36, "burntChance": 0.24, "goldChance": 0.09, "maxActive": 7 }
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "world": { "width": 720, "height": 1280 },
+  "tickHz": 120,
+  "plate": { "minX": 116, "maxX": 604, "startX": 360, "dragGain": 1.15, "stiffness": 260, "damping": 30, "maxAccel": 9000 },
+  "wobble": { "zeta": 0.13, "softening": 0.78, "limit": 1, "kick": 0.5 },
+  "delivery": { "minDistance": 240, "settleLean": 0.3, "settleSpeed": 2.4, "holdSec": 0.22, "gapSec": 0.55, "fallGapSec": 1.0 },
+  "scoring": { "base": 60, "speedBonus": 340, "perfectBonus": 100, "comboStep": 15, "comboMax": 90 },
+  "medals": { "gold": 10000, "silver": 7600, "bronze": 4800 },
+  "rounds": {
+    "count": 5,
+    "tiers": [
+      { "puddings": 4, "layers": 1, "omega": 8.4, "gain": 0.0064, "spotHalf": 62, "parSec": 1.4, "slowSec": 3.4, "limitSec": 7 },
+      { "puddings": 5, "layers": 1, "omega": 7.6, "gain": 0.0066, "spotHalf": 52, "parSec": 1.4, "slowSec": 3.4, "limitSec": 7 },
+      { "puddings": 5, "layers": 2, "omega": 6.6, "gain": 0.0064, "spotHalf": 48, "parSec": 1.6, "slowSec": 3.4, "limitSec": 7 },
+      { "puddings": 5, "layers": 2, "omega": 6.0, "gain": 0.0059, "spotHalf": 42, "parSec": 1.7, "slowSec": 3.4, "limitSec": 7 },
+      { "puddings": 6, "layers": 3, "omega": 5.2, "gain": 0.0055, "spotHalf": 38, "parSec": 1.9, "slowSec": 3.4, "limitSec": 7 }
+    ]
+  }
+}

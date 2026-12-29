@@ -81,6 +81,18 @@ export const noodleFeedback = new FeedbackBus(feedback.noodle, Object.fromEntrie
   Object.keys(feedback.noodle.cues).map((cue) => [cue, samples('M001', cue)]),
 ), MIX);
 
+// 시험 종목(푸딩·팝콘)은 전용 녹음이 없어 다른 종목의 소리를 빌려 쓰고, 나머지는 합성음으로 낸다.
+const borrow = (map: Record<string, [batch: string, cue: string]>) =>
+  Object.fromEntries(Object.entries(map).map(([cue, [batch, source]]) => [cue, samples(batch, source)]));
+export const puddingFeedback = new FeedbackBus(feedback.pudding, borrow({
+  pudding_place: ['G001', 'serve_tap'], pudding_good: ['G001', 'serve_complete'], pudding_perfect: ['G001', 'serve_perfect'],
+  pudding_fell: ['G001', 'serve_mistake'], pudding_late: ['G001', 'serve_timeout'], pudding_round: ['F001', 'catch_round_clear'],
+}), MIX);
+export const popcornFeedback = new FeedbackBus(feedback.popcorn, borrow({
+  popcorn_good: ['F001', 'catch_good'], popcorn_perfect: ['F001', 'catch_perfect'], popcorn_gold: ['L001', 'grill_perfect'],
+  popcorn_early: ['F001', 'catch_miss'], popcorn_burnt: ['L001', 'grill_burn'], popcorn_round: ['F001', 'catch_round_clear'],
+}), MIX);
+
 export function applyFestivalPivot(image: Phaser.GameObjects.Image, key: keyof typeof items) {
   const { framePx, pivotPx } = items[key];
   return image.setOrigin(pivotPx[0] / framePx[0], pivotPx[1] / framePx[1]);

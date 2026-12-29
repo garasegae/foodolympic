@@ -205,5 +205,29 @@
       "noodle_break": 11,
       "noodle_round_clear": 11
     }
+  },
+  "pudding": {
+    "cues": {
+      "pudding_place": {"freq": 300, "freqTo": 190, "dur": 0.1, "gain": 0.07, "sampleGain": 0.4},
+      "pudding_wobble": {"freq": 210, "freqTo": 300, "dur": 0.16, "gain": 0.05},
+      "pudding_good": {"freq": 520, "freqTo": 780, "dur": 0.18, "gain": 0.09, "sampleGain": 0.5},
+      "pudding_perfect": {"freq": 740, "freqTo": 1175, "dur": 0.22, "gain": 0.1, "sampleGain": 0.56},
+      "pudding_fell": {"freq": 260, "freqTo": 70, "dur": 0.32, "gain": 0.12, "sampleGain": 0.5},
+      "pudding_late": {"freq": 330, "freqTo": 200, "dur": 0.26, "gain": 0.08, "sampleGain": 0.45},
+      "pudding_round": {"freq": 520, "freqTo": 1046, "dur": 0.31, "gain": 0.1, "sampleGain": 0.52}
+    },
+    "haptics": {"pudding_good": 12, "pudding_perfect": [12, 24, 16], "pudding_fell": [27, 20, 17], "pudding_late": 15, "pudding_round": [12, 28, 20]}
+  },
+  "popcorn": {
+    "cues": {
+      "popcorn_burst": {"freq": 620, "freqTo": 170, "dur": 0.06, "gain": 0.09},
+      "popcorn_good": {"freq": 390, "freqTo": 520, "dur": 0.1, "gain": 0.08, "sampleGain": 0.42},
+      "popcorn_perfect": {"freq": 740, "freqTo": 1175, "dur": 0.18, "gain": 0.09, "sampleGain": 0.5},
+      "popcorn_gold": {"freq": 880, "freqTo": 1760, "dur": 0.28, "gain": 0.1, "sampleGain": 0.6},
+      "popcorn_early": {"freq": 240, "freqTo": 160, "dur": 0.1, "gain": 0.07, "sampleGain": 0.4},
+      "popcorn_burnt": {"freq": 175, "freqTo": 78, "dur": 0.25, "gain": 0.12, "sampleGain": 0.5},
+      "popcorn_round": {"freq": 520, "freqTo": 1046, "dur": 0.31, "gain": 0.1, "sampleGain": 0.52}
+    },
+    "haptics": {"popcorn_good": 8, "popcorn_perfect": 12, "popcorn_gold": [12, 24, 16], "popcorn_early": 14, "popcorn_burnt": [27, 20, 17], "popcorn_round": [12, 28, 20]}
   }
 }

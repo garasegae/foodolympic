@@ -24,6 +24,7 @@
 | 수익모델·윤리선 | `product/bm.md` |
 | 게임센터/Play 리더보드·업적 | `product/game-services.md` |
 | 종목2 햄버거 쌓기 기획 | `product/event2-burger-stack.md` |
+| 시험 종목(푸딩·팝콘) 화면·결정 | [실제 화면](qa/2026-12-29-trial-events.jpg) — D-044 |
 | 종목7~10 기획(라테아트·롤말기·그릴뒤집기·면뽑기) | [product/events-7-10.md](product/events-7-10.md) — D-035(기획) |
 | 재미 4기둥(대회·정체성·손맛·오늘의 대회/스트릭/성적표) 설계 | [product/fun-pillars.md](product/fun-pillars.md) — D-019 |
 | 수집·성장(코인·결정론 상점·도감·데일리 미션) 설계 | [product/collection-progression.md](product/collection-progression.md) — D-034(설계) / 최소 루프 구현 D-034a |
