@@ -19,6 +19,9 @@ import { CounterAthlete, preloadCounterAthlete } from './counterAthlete';
 import { preloadShelfPlate, shelveItem, showCounterResult } from './counterResult';
 import { attachPlayClock, type PlayClock } from './playClock';
 import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
+import urlCakeWhite from '../../art/rice-cake/white.webp?url';
+import urlCakePink from '../../art/rice-cake/pink.webp?url';
+import urlCakeGreen from '../../art/rice-cake/green.webp?url';
 import rawRhythm from '../content/rhythm-pound.json';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
@@ -31,7 +34,14 @@ const ATHLETE_HEIGHT = 350;  // 원화 한 변의 표시 크기
 const LANE = rhythmArt.laneWorld;
 const [malletX] = rhythmArt.malletGripWorld;
 const MALLET_REST = { x: 218, y: LANE.hitY - 10, angle: -3 }; // 선수가 손에 쥐고 세운 자세
-const CAKE_ROWS = [4, 3, 1] as const; // 결과 접시에 떡을 쌓는 모양(아래부터)
+// 결과 접시에 쌓는 삼색 찹쌀떡. 아래 줄부터, 맞닿은 떡끼리 색이 겹치지 않게 둔다.
+const CAKES = { cake_white: urlCakeWhite, cake_pink: urlCakePink, cake_green: urlCakeGreen } as const;
+const CAKE_ROWS: readonly (readonly (keyof typeof CAKES)[])[] = [
+  ['cake_white', 'cake_pink', 'cake_green', 'cake_white'],
+  ['cake_green', 'cake_white', 'cake_pink'],
+  ['cake_pink'],
+];
+const CAKE = { w: 126, h: 98, gapX: 86, rise: 58, baseY: -14 };
 const [ringW, ringH] = rhythmArt.hitringWorld;
 const D = { athlete: 2, lane: 8, ring: 12, note: 16, mallet: 20, fx: 60, hud: 100, done: 200 };
 const COPY = menu.rhythm;
@@ -108,6 +118,7 @@ export class RhythmScene extends Phaser.Scene {
     preloadEventHeader(this, this.athleteId);
     preloadCounterAthlete(this, this.athleteId);
     preloadShelfPlate(this);
+    for (const [key, url] of Object.entries(CAKES)) if (!this.textures.exists(key)) this.load.image(key, url);
     loadFestivalArt(this, ['rhythm_lane', 'rhythm_hitring', 'rhythm_mallet', 'rhythm_note', 'rhythm_fx_pound', 'hub_thumb_rhythm']);
   }
 
@@ -420,15 +431,14 @@ export class RhythmScene extends Phaser.Scene {
   /** 라운드마다 친 떡을 접시에 쌓는다. */
   private shelve(count: number, index: number) {
     const slot = { event: 'rhythm', index, count: this.content.rounds.count, depth: D.done + 2, reduceMotion: this.reduceMotion };
-    const cake = 112;
     shelveItem(this, slot, { width: 432, height: 420, below: 94 }, (pen) => {
       pen.plate();
       let left = count;
       CAKE_ROWS.forEach((cells, row) => {
-        const n = Math.min(cells, left);
+        const n = Math.min(cells.length, left);
         left -= n;
         for (let i = 0; i < n; i++) {
-          pen.draw('rhythm_note', (i - (n - 1) / 2) * 84, -12 - row * 78, cake, cake);
+          pen.draw(cells[i], (i - (n - 1) / 2) * CAKE.gapX, CAKE.baseY - row * CAKE.rise, CAKE.w, CAKE.h);
         }
       });
     });
