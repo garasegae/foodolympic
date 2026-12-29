@@ -64,7 +64,9 @@
     "puddingName": "푸딩 나르기",
     "puddingDesc": "살살 끌어 배달해요",
     "popcornName": "팝콘 잡기",
-    "popcornDesc": "터지는 순간 탭해요"
+    "popcornDesc": "터지는 순간 탭해요",
+    "sortName": "재료 나누기",
+    "sortDesc": "맞는 상자로 보내요"
   },
   "tournament": {
     "title": "음식 선수 대회",
@@ -436,5 +438,34 @@
       "early": "아직이에요",
       "burnt": "앗, 탔어요!"
     }
+  },
+  "sort": {
+    "title": "재료 나누기",
+    "round": "라운드",
+    "score": "점수",
+    "best": "최고 기록",
+    "newBest": "새 최고 기록",
+    "untilMedal": "{medal}까지",
+    "hub": "종목 선택",
+    "combo": "콤보",
+    "medal": {
+      "gold": "금메달",
+      "silver": "은메달",
+      "bronze": "동메달",
+      "none": "메달 없음"
+    },
+    "retry": "다시 나누기",
+    "hints": [
+      "왼쪽·오른쪽을 탭해 맞는 상자로 보내세요",
+      "빠를수록 점수가 커져요",
+      "상자가 자리를 바꿔요"
+    ],
+    "outcome": {
+      "perfect": "퍼펙트!",
+      "good": "나이스!",
+      "gold": "황금 재료!",
+      "wrong": "앗, 반대쪽!"
+    },
+    "swap": "자리 바꾸기!"
   }
 }

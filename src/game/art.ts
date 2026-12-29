@@ -58,8 +58,9 @@ import rawRetry from '../../art/_inbox/FOOD-A001-20261212/assets/icon_retry.svg?
 import rawSliceBomb from '../../art/_inbox/FOOD-E001/assets/slice_bomb.svg?raw';
 import urlJua from '../../art/_inbox/FOOD-A001-20261212/fonts/Jua-Regular.ttf?url';
 
+// base64 data 주소는 Phaser가 네트워크 요청 없이 풀어 읽어, blob 주소와 달리 연결이 제한된 웹 환경에서도 나온다.
 const svgUrl = (raw: string): string =>
-  URL.createObjectURL(new Blob([raw], { type: 'image/svg+xml' }));
+  `data:image/svg+xml;base64,${btoa(String.fromCharCode(...new TextEncoder().encode(raw)))}`;
 
 export interface ArtItem {
   framePx: [number, number];

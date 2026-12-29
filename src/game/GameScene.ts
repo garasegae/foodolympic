@@ -46,7 +46,7 @@ export class GameScene extends Phaser.Scene {
   private content!: Content;
   private chars!: CharactersConfig;
   private selected?: Character;
-  private selectionEvent: 'sushi' | 'burger' | 'pour' | 'rhythm' | 'slice' | 'catch' | 'serve' | 'latte' | 'roll' | 'grill' | 'noodle' | 'pudding' | 'popcorn' = 'sushi';
+  private selectionEvent: 'sushi' | 'burger' | 'pour' | 'rhythm' | 'slice' | 'catch' | 'serve' | 'latte' | 'roll' | 'grill' | 'noodle' | 'pudding' | 'popcorn' | 'sort' = 'sushi';
   private tournament?: TournamentCtx;
   private featuredId?: string;
   private mods: CharacterMods = NEUTRAL_MODS;
@@ -133,7 +133,7 @@ export class GameScene extends Phaser.Scene {
 
   constructor() { super('game'); }
 
-  init(data: { event?: 'sushi' | 'burger' | 'pour' | 'rhythm' | 'slice' | 'catch' | 'serve' | 'latte' | 'roll' | 'grill' | 'noodle' | 'pudding' | 'popcorn'; seed?: number; tournament?: TournamentCtx } = {}) {
+  init(data: { event?: 'sushi' | 'burger' | 'pour' | 'rhythm' | 'slice' | 'catch' | 'serve' | 'latte' | 'roll' | 'grill' | 'noodle' | 'pudding' | 'popcorn' | 'sort'; seed?: number; tournament?: TournamentCtx } = {}) {
     this.selectionEvent = data.event ?? 'sushi';
     this.featuredId = getActiveAthlete();
     this.tournament = data.tournament;
@@ -526,7 +526,7 @@ export class GameScene extends Phaser.Scene {
       this.scene.start('noodle', { athleteId: c.id });
       return;
     }
-    if (this.selectionEvent === 'pudding' || this.selectionEvent === 'popcorn') {
+    if (this.selectionEvent === 'pudding' || this.selectionEvent === 'popcorn' || this.selectionEvent === 'sort') {
       this.scene.start(this.selectionEvent, { athleteId: c.id });
       return;
     }

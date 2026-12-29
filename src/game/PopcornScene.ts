@@ -13,6 +13,7 @@ import { preloadEventHeader } from './pause';
 import { preloadTrialArt } from './trialArt';
 import { StageHud, preloadStageShared, readBestScore, writeBestScore } from './eventStage';
 import { JUICE } from './juice';
+import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
 import rawPopcorn from '../content/popcorn-pop.json';
 import menu from '../content/menu.json';
 import { getActiveAthlete, recordAthleteResults } from '../meta/economy';
@@ -36,7 +37,7 @@ const TUB_ART = { w: 200, h: 210 } as const;
 
 interface Cell { x: number; y: number; kernel: Phaser.GameObjects.Image; pop: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.Ellipse; live?: Pop; burst: boolean }
 
-/** 팬에서 여기저기 터지는 팝콘을 바로바로 탭해 통에 담는다(시험 종목, D-044). */
+/** 팬에서 여기저기 터지는 팝콘을 바로바로 탭해 통에 담는다(D-045). */
 export class PopcornScene extends Phaser.Scene {
   private content!: PopcornContent;
   private round!: PopcornRound;
@@ -55,6 +56,8 @@ export class PopcornScene extends Phaser.Scene {
   private hud!: StageHud;
   private readonly fb = popcornFeedback;
 
+  private tournament?: TournamentCtx;
+
   private clock = 0;
   private cursor = 0;
   private settled = 0;
@@ -64,7 +67,8 @@ export class PopcornScene extends Phaser.Scene {
 
   constructor() { super('popcorn'); }
 
-  init(data: { athleteId?: string; seed?: number } = {}) {
+  init(data: { athleteId?: string; seed?: number; tournament?: TournamentCtx } = {}) {
+    this.tournament = data.tournament;
     this.content = validatePopcornContent(rawPopcorn);
     this.best = readBestScore(BEST_KEY);
     this.seed = data.seed ?? (Date.now() >>> 0);
@@ -102,7 +106,7 @@ export class PopcornScene extends Phaser.Scene {
     this.buildCells();
     this.hud = new StageHud(this, {
       event: 'popcorn', copy: COPY, rounds: this.content.rounds.count, fb: this.fb, athleteId: this.athleteId,
-      canPause: () => this.phase === 'playing',
+      canPause: () => this.phase === 'playing', tournament: this.tournament,
     });
     this.startRound(0);
   }
@@ -303,6 +307,7 @@ export class PopcornScene extends Phaser.Scene {
     const newBest = this.totalScore > this.best;
     if (newBest) { this.best = this.totalScore; writeBestScore(BEST_KEY, this.best); }
     const medal = popcornMedal(this.content, this.totalScore);
+    if (this.tournament) { reportTournamentResult(this, this.tournament, this.totalScore, medal); return; }
     recordAthleteResults(this.athleteId, [{ event: 'popcorn', score: this.totalScore, medal }]);
     showCounterResult(this, {
       event: 'popcorn', copy: COPY, athleteId: this.athleteId, athlete: this.athlete, kitchen: this.kitchen,

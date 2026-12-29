@@ -14,6 +14,7 @@ import { GrillScene } from './game/GrillScene';
 import { NoodleScene } from './game/NoodleScene';
 import { PuddingScene } from './game/PuddingScene';
 import { PopcornScene } from './game/PopcornScene';
+import { SortScene } from './game/SortScene';
 import { TournamentScene } from './game/TournamentScene';
 import { TournamentResultScene } from './game/TournamentResultScene';
 import { PauseOverlayScene } from './game/pause';
@@ -39,5 +40,5 @@ new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [EventHubScene, CollectionScene, AthleteDetailScene, LatteGalleryScene, GameScene, BurgerScene, PourScene, RhythmScene, SliceScene, CatchScene, ServeScene, LatteScene, RollScene, GrillScene, NoodleScene, PuddingScene, PopcornScene, TournamentScene, TournamentResultScene, PauseOverlayScene],
+  scene: [EventHubScene, CollectionScene, AthleteDetailScene, LatteGalleryScene, GameScene, BurgerScene, PourScene, RhythmScene, SliceScene, CatchScene, ServeScene, LatteScene, RollScene, GrillScene, NoodleScene, PuddingScene, PopcornScene, SortScene, TournamentScene, TournamentResultScene, PauseOverlayScene],
 });

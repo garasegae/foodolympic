@@ -1,0 +1,21 @@
+{
+  "world": { "width": 720, "height": 1280 },
+  "queue": 160,
+  "sameSideMax": 3,
+  "leadSec": 0.6,
+  "stunSec": 0.6,
+  "swapSec": 0.7,
+  "swapWarnSec": 0.9,
+  "scoring": { "base": 40, "perfectBonus": 40, "goldMult": 3, "comboStep": 2, "comboMax": 60, "wrongPenalty": 150 },
+  "medals": { "gold": 10000, "silver": 5500, "bronze": 1800 },
+  "rounds": {
+    "count": 5,
+    "tiers": [
+      { "sec": 10, "left": ["apple"], "right": ["blueberry"], "swapAt": [], "perfectSec": 0.55, "goldChance": 0 },
+      { "sec": 11, "left": ["apple", "egg"], "right": ["blueberry", "corn"], "swapAt": [], "perfectSec": 0.6, "goldChance": 0.05 },
+      { "sec": 12, "left": ["apple", "egg"], "right": ["blueberry", "corn"], "swapAt": [6], "perfectSec": 0.6, "goldChance": 0.05 },
+      { "sec": 12, "left": ["corn", "apple"], "right": ["bun", "egg", "blueberry"], "swapAt": [6], "perfectSec": 0.65, "goldChance": 0.06 },
+      { "sec": 14, "left": ["bun", "blueberry"], "right": ["corn", "egg", "apple"], "swapAt": [5, 9.5], "perfectSec": 0.65, "goldChance": 0.08 }
+    ]
+  }
+}

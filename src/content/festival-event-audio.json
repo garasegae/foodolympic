@@ -229,5 +229,17 @@
       "popcorn_round": {"freq": 520, "freqTo": 1046, "dur": 0.31, "gain": 0.1, "sampleGain": 0.52}
     },
     "haptics": {"popcorn_good": 8, "popcorn_perfect": 12, "popcorn_gold": [12, 24, 16], "popcorn_early": 14, "popcorn_burnt": [27, 20, 17], "popcorn_round": [12, 28, 20]}
+  },
+  "sort": {
+    "cues": {
+      "sort_good": {"freq": 390, "freqTo": 520, "dur": 0.1, "gain": 0.08, "sampleGain": 0.42},
+      "sort_perfect": {"freq": 740, "freqTo": 1175, "dur": 0.16, "gain": 0.09, "sampleGain": 0.46},
+      "sort_gold": {"freq": 880, "freqTo": 1760, "dur": 0.28, "gain": 0.1, "sampleGain": 0.6},
+      "sort_wrong": {"freq": 200, "freqTo": 90, "dur": 0.24, "gain": 0.12, "sampleGain": 0.5},
+      "sort_warn": {"freq": 660, "freqTo": 520, "dur": 0.14, "gain": 0.08},
+      "sort_swap": {"freq": 260, "freqTo": 620, "dur": 0.3, "gain": 0.08},
+      "sort_round": {"freq": 520, "freqTo": 1046, "dur": 0.31, "gain": 0.1, "sampleGain": 0.52}
+    },
+    "haptics": {"sort_good": 8, "sort_perfect": 10, "sort_gold": [12, 24, 16], "sort_wrong": [27, 20, 17], "sort_swap": 15, "sort_round": [12, 28, 20]}
   }
 }

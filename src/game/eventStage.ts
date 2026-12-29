@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { MENU_COLOR } from './palette';
 import { FONT, TEX, toInt } from './art';
 import type { FeedbackBus } from './audio';
+import type { TournamentCtx } from './tournamentFlow';
 import { createEventHeaderControls, EVENT_HEADER } from './pause';
 
 /** 종목 화면 위쪽의 점수판과 안내, 판정 글자(렌더 전용). */
@@ -39,12 +40,13 @@ export function stagePanel(scene: Phaser.Scene, x: number, y: number, width: num
 }
 
 export interface StageHudOpts {
-  event: 'pudding' | 'popcorn';
+  event: 'pudding' | 'popcorn' | 'sort';
   copy: { title: string; round: string; score: string; combo: string };
   rounds: number;
   fb: FeedbackBus;
   athleteId: string;
   canPause: () => boolean;
+  tournament?: TournamentCtx;
 }
 
 export class StageHud {
@@ -63,7 +65,7 @@ export class StageHud {
     const title = stagePanel(scene, x, EVENT_HEADER.y, EVENT_HEADER.width, EVENT_HEADER.height, d);
     const name = stageLabel(scene, 56, EVENT_HEADER.y, opts.copy.title, 44, d + 1).setOrigin(0, 0.5);
     const controls = createEventHeaderControls(scene, {
-      event: opts.event, fb: opts.fb, athleteId: () => opts.athleteId, canPause: opts.canPause, badge: false,
+      event: opts.event, fb: opts.fb, athleteId: () => opts.athleteId, canPause: opts.canPause, badge: false, tournament: opts.tournament,
     });
     const panel = stagePanel(scene, x, HUD.y, 656, HUD.height, d);
     this.round = stageLabel(scene, 57, 174, '', 35, d + 1).setOrigin(0, 0.5);

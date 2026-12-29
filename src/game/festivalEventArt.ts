@@ -93,6 +93,11 @@ export const popcornFeedback = new FeedbackBus(feedback.popcorn, borrow({
   popcorn_early: ['F001', 'catch_miss'], popcorn_burnt: ['L001', 'grill_burn'], popcorn_round: ['F001', 'catch_round_clear'],
 }), MIX);
 
+export const sortFeedback = new FeedbackBus(feedback.sort, borrow({
+  sort_good: ['F001', 'catch_good'], sort_perfect: ['F001', 'catch_perfect'], sort_gold: ['L001', 'grill_perfect'],
+  sort_wrong: ['G001', 'serve_mistake'], sort_round: ['F001', 'catch_round_clear'],
+}), MIX);
+
 export function applyFestivalPivot(image: Phaser.GameObjects.Image, key: keyof typeof items) {
   const { framePx, pivotPx } = items[key];
   return image.setOrigin(pivotPx[0] / framePx[0], pivotPx[1] / framePx[1]);

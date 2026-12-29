@@ -24,12 +24,13 @@ const EVENTS = [
   { texture: 'hub_thumb_catch', name: HUB.catchName, desc: HUB.catchDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'catch' } },
   { texture: 'hub_thumb_serve', name: HUB.serveName, desc: HUB.serveDesc, color: MENU_COLOR.courtTint, target: 'game', data: { event: 'serve' } },
   { texture: 'hub_thumb_latte', name: HUB.latteName, desc: HUB.latteDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'latte' } },
-  { texture: 'hub_thumb_grill', name: HUB.grillName, desc: HUB.grillDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'grill' } },
+  { texture: 'hub_thumb_grill', name: HUB.grillName, desc: HUB.grillDesc, color: MENU_COLOR.courtTint, target: 'game', data: { event: 'grill' } },
+  { texture: 'hub_popcorn', name: HUB.popcornName, desc: HUB.popcornDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'popcorn' } },
 ] as const;
+// 푸딩 나르기(pudding)는 시험판에서 채택하지 않음(D-045) — 코드/엔진/그림 보관.
 // 시험 종목(D-044): 재미를 확인하는 동안 종목 선택에만 두고 대회에는 넣지 않는다.
 const TRIALS = [
-  { texture: 'hub_pudding', name: HUB.puddingName, desc: HUB.puddingDesc, color: MENU_COLOR.courtTint, target: 'game', data: { event: 'pudding' } },
-  { texture: 'hub_popcorn', name: HUB.popcornName, desc: HUB.popcornDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'popcorn' } },
+  { texture: 'hub_sort', name: HUB.sortName, desc: HUB.sortDesc, color: MENU_COLOR.courtTint, target: 'game', data: { event: 'sort' } },
 ] as const;
 type Card = (typeof EVENTS)[number] | (typeof TRIALS)[number];
 
@@ -91,7 +92,7 @@ export class EventHubScene extends Phaser.Scene {
     });
     const trialW = (fullW - colGap) / 2;
     TRIALS.forEach((card, i) => {
-      this.buildTrialCard(x + (i - 0.5) * (trialW + colGap), bottom + 20 + trialH / 2, card, trialW, trialH);
+      this.buildTrialCard(x + (i - (TRIALS.length - 1) / 2) * (trialW + colGap), bottom + 20 + trialH / 2, card, trialW, trialH);
     });
   }
 

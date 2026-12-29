@@ -1,4 +1,4 @@
-// node render.cjs → 시험 종목(푸딩 나르기·팝콘 잡기) 그림을 SVG로 쓰고 투명 PNG로 굽는다. 화풍은 art/result-shelf와 같다.
+// node render.cjs → 팝콘 잡기·재료 나누기(+보관 중인 푸딩 나르기) 그림을 SVG로 쓰고 투명 PNG로 굽는다. 화풍은 art/result-shelf와 같다.
 // webp 변환: python3 -c "import glob; from PIL import Image; [Image.open(f).save(f[:-3]+'webp',quality=90,method=6) for f in glob.glob('*.png')]" && rm *.png
 const { createRequire } = require('module');
 const fs = require('fs');
@@ -51,11 +51,25 @@ const tubBack = svg(200, 210, '<ellipse cx="100" cy="30" rx="88" ry="22" fill="#
 const FRONT = 'M12 30 C20 58 180 58 188 30 L166 190 C160 206 40 206 34 190Z';
 const tubFront = svg(200, 210, `<defs><clipPath id="tk"><path d="${FRONT}"/></clipPath>${grad('ts', ['#fff', '#173a28'], 'x1="0" y1="0" x2="1" y2="0"')}</defs><path d="${FRONT}" fill="#fff6e2"/><g clip-path="url(#tk)"><g fill="#dc4436"><path d="M4 20 L36 20 L54 210 L30 210Z"/><path d="M66 20 L92 20 L94 210 L74 210Z"/><path d="M116 20 L142 20 L130 210 L110 210Z"/><path d="M168 20 L200 20 L176 210 L150 210Z"/></g><path d="M130 20 H200 V210 H120Z" fill="#5a1b12" opacity=".14"/><path d="M34 60 L46 184" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity=".5"/></g><path d="${FRONT}" fill="none" stroke="#6d1c14" stroke-width="5" stroke-linejoin="round"/>`);
 
+// 재료 나누기: 나무 상자(뒤판·앞판 사이에 재료를 담는다)와 재료가 내려오는 벨트
+const crateBack = svg(240, 200, '<path d="M20 12 H220 L228 96 H12Z" fill="#6b4122" stroke="#4a2a12" stroke-width="5" stroke-linejoin="round"/><path d="M30 22 H210 L214 90 H26Z" fill="#8a5a31"/><path d="M28 52 H212" stroke="#6b4122" stroke-width="5"/>');
+const crateFront = (edge, tint) => svg(240, 200, `<defs>${grad('cf', ['#e2ac68', '#c88a47'])}</defs><path d="M6 66 H234 L222 190 Q221 196 214 196 H26 Q19 196 18 190Z" fill="url(#cf)" stroke="#5b3416" stroke-width="5" stroke-linejoin="round"/><path d="M12 108 H228 M15 152 H225" stroke="#9c6430" stroke-width="4"/><path d="M6 66 H234 L232 88 H8Z" fill="${edge}" stroke="#5b3416" stroke-width="5" stroke-linejoin="round"/><path d="M20 73 H150" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".45"/><rect x="28" y="100" width="184" height="80" rx="16" fill="${tint}" stroke="#5b3416" stroke-width="4"/>`);
+const crateA = crateFront('#d8503f', '#fff1e4');
+const crateB = crateFront('#3f7fc4', '#eef5ff');
+const belt = svg(190, 440, `<defs>${grad('bl', ['#3d464d', '#566169', '#3d464d'], 'x1="0" y1="0" x2="1" y2="0"')}</defs><rect x="10" y="12" width="176" height="426" rx="26" fill="#5b3416" opacity=".25"/><rect x="4" y="4" width="182" height="428" rx="26" fill="#2c8159" stroke="#174f36" stroke-width="5"/><rect x="20" y="16" width="150" height="404" rx="14" fill="url(#bl)"/><path d="M12 30 V400" stroke="#c9f0d8" stroke-width="4" stroke-linecap="round" opacity=".55"/>`);
+const slat = svg(150, 44, '<path d="M8 22 H142" stroke="#2b3238" stroke-width="5" stroke-linecap="round"/><path d="M8 27 H142" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".16"/>');
+const shine = svg(200, 200, `<defs>${glow('sg', ['#fff6c0', '#ffd23f', '#ffd23f00'], 'cx=".5" cy=".5" r=".5"')}</defs><circle cx="100" cy="100" r="98" fill="url(#sg)"/>${STAR(162, 42, 24)}${STAR(36, 150, 18)}${STAR(44, 44, 13)}`);
+const food = (name, x, y, s) => `<image x="${x}" y="${y}" width="${s}" height="${s}" href="data:image/png;base64,${fs.readFileSync(`${__dirname}/../_inbox/FOOD-F001/assets/catch_item_${name}.png`).toString('base64')}"/>`;
+const arrow = (d) => `<path d="${d}" fill="#fffaf0" stroke="#174f36" stroke-width="7" stroke-linejoin="round"/>`;
+
 const plate = '<ellipse cx="150" cy="238" rx="116" ry="22" fill="#fffaf0" stroke="#2c8159" stroke-width="8"/>';
 const art = {
   pudding_body: pudding, pudding_cherry: cherry, pudding_splat: splat, pudding_mat: mat,
   pop_plain_a: plain, pop_plain_b: plainB, pop_gold: gold, pop_burnt: burnt, pop_kernel: kernel,
   pop_pan: pan, pop_tub_back: tubBack, pop_tub_front: tubFront,
+  sort_crate_back: crateBack, sort_crate_a: crateA, sort_crate_b: crateB, sort_belt: belt, sort_slat: slat, sort_shine: shine,
+  hub_sort: svg(300, 280, at(78, 186, 0.6, crateBack) + food('apple', 38, 92, 84) + at(78, 186, 0.6, crateA) + food('apple', 53, 183, 50) + at(222, 186, 0.6, crateBack) + food('blueberry', 180, 92, 84) + at(222, 186, 0.6, crateB) + food('blueberry', 197, 183, 50)
+    + arrow('M104 28 L104 44 L142 44 L142 64 L104 64 L104 80 L74 54Z') + arrow('M196 28 L196 44 L158 44 L158 64 L196 64 L196 80 L226 54Z')),
   hub_pudding: svg(300, 280, plate + at(150, 158, 0.95, pudding) + at(150, 52, 0.8, cherry)),
   hub_popcorn: svg(300, 280, at(150, 168, 1, tubBack) + at(96, 84, 0.72, plain) + at(204, 82, 0.72, plainB, 20) + at(150, 58, 0.78, plainB) + at(122, 112, 0.66, gold) + at(182, 114, 0.66, plain, 40) + at(150, 168, 1, tubFront)),
 };
