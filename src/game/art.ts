@@ -45,8 +45,8 @@ import urlP2 from '../../art/_inbox/FOOD-A001-20261212/assets/plate_x2.png?url';
 import urlP3 from '../../art/_inbox/FOOD-A001-20261212/assets/plate_x3.png?url';
 import urlSushi from '../../art/_inbox/FOOD-A001-20261212/assets/sushi_projectile.png?url';
 import urlPanel from '../../art/_inbox/FOOD-A001-20261212/assets/ui_panel_cream.png?url';
-// SVG는 ?raw로 받아 런타임 Blob URL로 만든다 — Vite의 data-URI 인라인 시
-// Phaser load.svg가 atob에서 깨지는 문제를 회피(인라인 정책과 무관하게 동작).
+// SVG는 ?raw로 받아 직접 base64 주소로 만든다(아래 svgUrl) — Vite가 인라인하는 data 주소는
+// base64가 아니라서 Phaser load.svg가 atob에서 깨진다.
 import rawMaskP1 from '../../art/_inbox/FOOD-A001-20261212/assets/plate_x1_front_mask.svg?raw';
 import rawMaskP2 from '../../art/_inbox/FOOD-A001-20261212/assets/plate_x2_front_mask.svg?raw';
 import rawMaskP3 from '../../art/_inbox/FOOD-A001-20261212/assets/plate_x3_front_mask.svg?raw';
