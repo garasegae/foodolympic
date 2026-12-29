@@ -22,6 +22,7 @@ import { CounterAthlete, preloadCounterAthlete } from './counterAthlete';
 import { LIT_BOMB_GROW, paintLitBomb, preloadShelfPlate, shelveItem, showCounterResult } from './counterResult';
 import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawSlice from '../content/slice-cut.json';
+import { preloadShelfArt } from './shelfArt';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
 import { getActiveAthlete, recordAthleteResults } from '../meta/economy';
@@ -36,7 +37,7 @@ const TRAIL_MAX = 10; // 칼자국 잔상 점 개수
 const D = { athlete: 2, board: 6, item: 16, half: 22, trail: 40, fx: 60, hud: 100, done: 200 };
 const COPY = menu.slice;
 const HINT_Y = 1238;
-const BOARD = { y: 1094, width: 480, height: 164, span: 360, grow: 2.7 } as const; // 썬 조각이 쌓이는 도마
+const BOARD = { y: 1094, width: 480, height: 164, span: 300, coin: { width: 116, height: 80 } } as const; // 썬 조각이 쌓이는 도마
 
 type Phase = 'playing' | 'rounddone' | 'done';
 
@@ -137,6 +138,7 @@ export class SliceScene extends Phaser.Scene {
     preloadEventHeader(this, this.athleteId);
     preloadCounterAthlete(this, this.athleteId);
     preloadShelfPlate(this);
+    preloadShelfArt(this, 'coin_');
     if (!this.textures.exists('slice_bomb')) this.load.svg('slice_bomb', TEX.slice_bomb, { width: 220, height: 220 });
     const produceArt = sliceArt.produce.flatMap((name) => [`slice_item_${name}`, `slice_item_face_${name}`]);
     loadFestivalArt(this, ['hub_thumb_slice', 'slice_board', ...produceArt]);
@@ -464,13 +466,15 @@ export class SliceScene extends Phaser.Scene {
     const made = this.made[this.roundIndex];
     const step = Math.min(62, BOARD.span / Math.max(1, this.totalProduce - 1));
     const x = this.content.world.width / 2 + (made.length - (this.totalProduce - 1) / 2) * step;
-    const y = BOARD.y - 14;
+    const y = BOARD.y - 6;
     const depth = D.board + 1 + made.length / 100;
     made.push(produce);
     this.pieces.push(face);
-    const scale = { scaleX: face.scaleX * BOARD.grow, scaleY: face.scaleY * BOARD.grow * 0.8 };
-    if (this.reduceMotion) { face.setPosition(x, y).setAngle(14).setScale(scale.scaleX, scale.scaleY).setDepth(depth); return; }
-    this.tweens.add({ targets: face, x, y, angle: 14, ...scale, delay: 110, duration: 330, ease: 'Quad.easeIn', onComplete: () => face.setDepth(depth) });
+    // 떨어질 때는 단면이 보이고, 닿으면 도마에 눕는다.
+    const land = () => face.setTexture(`shelf_coin_${produce}`).setPosition(x, y).setAngle(0)
+      .setDisplaySize(BOARD.coin.width, BOARD.coin.height).setDepth(depth);
+    if (this.reduceMotion) { land(); return; }
+    this.tweens.add({ targets: face, x, y, angle: 14, delay: 110, duration: 330, ease: 'Quad.easeIn', onComplete: land });
   }
 
   private sliceFlash(x: number, y: number, angle: number) {
@@ -566,12 +570,13 @@ export class SliceScene extends Phaser.Scene {
   /** 라운드마다 썬 조각을 도마째 올린다. */
   private shelve(produce: string[], index: number) {
     const slot = { event: 'slice', index, count: this.content.rounds.count, depth: D.done + 2, reduceMotion: this.reduceMotion };
-    const { width, height } = sliceArt.faceWorld;
-    shelveItem(this, slot, { width: 432, height: 290, below: 104 }, (pen) => {
+    shelveItem(this, slot, { width: 432, height: 250, below: 104 }, (pen) => {
       pen.draw('slice_board', 0, 34, 420, 144);
-      const step = Math.min(74, 300 / Math.max(1, produce.length - 1));
-      produce.forEach((name, i) => pen.draw(`slice_item_face_${name}`, (i - (produce.length - 1) / 2) * step, -52,
-        width * 1.8, height * 1.6, { deg: 14 }));
+      const back = produce.length > 4 ? Math.ceil(produce.length / 2) : 0; // 다섯 개부터 두 줄
+      const row = (names: string[], y: number) => names.forEach((name, i) => pen.draw(`shelf_coin_${name}`,
+        (i - (names.length - 1) / 2) * 84, y, 112, 77));
+      row(produce.slice(0, back), -6);
+      row(produce.slice(back), back ? 40 : 16);
     });
   }
 

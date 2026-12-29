@@ -24,6 +24,8 @@ export interface ShelfPen {
   /** 그림의 (가운데, 위에서 up만큼)을 (x, y)에 놓는다. 원점은 접시 바닥 가운데, 위쪽이 음수. */
   draw(texture: string, x: number, y: number, width: number, height: number, opts?: { up?: number; deg?: number; alpha?: number }): void;
   plate(): void;
+  /** 접시 없이 놓는 물건의 바닥 그림자. */
+  shadow(x: number, y: number, width: number, height: number): void;
 }
 
 type ItemSize = { width: number; height: number; below: number };
@@ -50,7 +52,15 @@ export function paintTexture(scene: Phaser.Scene, key: string, size: ItemSize, c
     ctx.drawImage(source, -width / 2, -up, width, height);
     ctx.restore();
   };
-  paint({ ctx, draw, plate: () => draw('burger_plate', 0, 49, PLATE_W, PLATE_H) });
+  paint({ ctx, draw, plate: () => draw('burger_plate', 0, 49, PLATE_W, PLATE_H), shadow: (x, y, width, height) => {
+    ctx.save();
+    ctx.globalAlpha = 0.24;
+    ctx.fillStyle = MENU_COLOR.shadow;
+    ctx.beginPath();
+    ctx.ellipse(x, y, width / 2, height / 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  } });
   canvas.refresh();
 }
 

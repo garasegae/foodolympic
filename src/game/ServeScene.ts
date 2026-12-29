@@ -16,10 +16,11 @@ import { mountKitchenBackdrop, type KitchenBackdrop } from './kitchenBackdrop';
 import { CounterAthlete, preloadCounterAthlete } from './counterAthlete';
 import { paintTexture, preloadShelfPlate, shelveItem, showCounterResult } from './counterResult';
 import { loadFestivalArt, serveFeedback } from './festivalEventArt';
-import { DISH_SIZE, drawDish } from './serveDish';
+import { DISH_SIZE, dishTop, drawDish } from './serveDish';
 import { bindMenuPress } from './menuPress';
 import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawServe from '../content/serve-order.json';
+import { preloadShelfArt } from './shelfArt';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
 import { getActiveAthlete, recordAthleteResults } from '../meta/economy';
@@ -33,7 +34,7 @@ const COPY = menu.serve;
 const TICKET = { width: 648, top: 286, height: 214, inset: 28, chipY: 429, chipGap: 9 };
 const PALETTE_BUTTON = { height: 128, gap: 22, bottom: 1248 };
 const ROW_WIDTH = 632; // 재료 버튼 한 줄의 폭
-const DISH = { x: 430, y: 960, scale: 0.6 } as const; // 조립 중인 접시(그림 아랫변)
+const DISH = { x: 430, y: 960, scale: 0.6, step: 480, lanes: 3, slide: 240, fade: 140 } as const; // 조립 중인 접시(그림 아랫변). step: 앞뒤 접시 간격
 
 type Phase = 'playing' | 'rounddone' | 'done';
 interface IngredientButton {
@@ -63,6 +64,8 @@ export class ServeScene extends Phaser.Scene {
   private made: number[][] = []; // 라운드마다 마지막으로 완성한 주문(결과 진열용)
   private dish?: Phaser.GameObjects.Image;
   private dishSerial = 0;
+  private dishBounce?: Phaser.Tweens.Tween;
+  private dishEntry: number = DISH.x - DISH.step; // 다음 접시가 출발할 자리
   private kitchen!: KitchenBackdrop;
   private athlete!: CounterAthlete;
   private mods: ServeMods = NEUTRAL_SERVE_MODS;
@@ -99,6 +102,8 @@ export class ServeScene extends Phaser.Scene {
     this.fb.refreshPreferences();
     this.made = [];
     this.dish = undefined;
+    this.dishBounce = undefined;
+    this.dishEntry = DISH.x - DISH.step;
     this.dishSerial = 0;
     this.totalScore = 0;
     this.combo = 0;
@@ -119,6 +124,7 @@ export class ServeScene extends Phaser.Scene {
     preloadEventHeader(this, this.athleteId);
     preloadCounterAthlete(this, this.athleteId);
     preloadShelfPlate(this);
+    preloadShelfArt(this, 'serve_');
     loadFestivalArt(this, [
       ...this.content.ingredients.map((_, index) => this.ingredientTexture(index)),
       'serve_check', 'serve_fx_perfect', 'serve_fx_mistake', 'hub_thumb_serve',
@@ -242,7 +248,7 @@ export class ServeScene extends Phaser.Scene {
       .strokeRoundedRect(left, top, w, h, 22);
   }
 
-  private beginOrder() {
+  private beginOrder(dishDelay = 0) {
     this.taps = [];
     this.matched = 0;
     const order = this.round.orders[this.orderIndex];
@@ -250,7 +256,7 @@ export class ServeScene extends Phaser.Scene {
     this.timeLeft = this.orderTime;
     this.orderLabel.setText(`${COPY.orderLabel} ${this.orderIndex + 1}/${this.round.orders.length} · ${COPY.tap}`);
     this.drawOrder();
-    this.freshDish();
+    this.freshDish(dishDelay);
   }
 
   // 현재 주문의 레시피를 재료 칩 행으로 그린다(맞춘 칸은 체크 표시).
@@ -344,10 +350,10 @@ export class ServeScene extends Phaser.Scene {
     this.athlete.react('sad', 640);
     this.fb.fire('serve_timeout');
     this.orderFx('serve_fx_mistake');
-    this.advanceOrder();
+    this.advanceOrder(DISH.fade); // 치우는 접시가 사라진 뒤 들어온다
   }
 
-  private advanceOrder() {
+  private advanceOrder(dishDelay = 0) {
     this.orderIndex += 1;
     this.refreshHud();
     if (this.orderIndex >= this.round.orders.length) {
@@ -355,7 +361,7 @@ export class ServeScene extends Phaser.Scene {
       this.timerBar.clear();
       this.endRound();
     } else {
-      this.beginOrder();
+      this.beginOrder(dishDelay);
     }
   }
 
@@ -446,14 +452,18 @@ export class ServeScene extends Phaser.Scene {
     this.made.forEach((made, i) => this.shelve(made, i));
   }
 
-  private dishKey() { return `serve_dish_${this.dishSerial % 2}`; } // 나가는 접시와 새 접시가 겹치는 동안 그림을 나눠 쓴다
+  private dishKey() { return `serve_dish_${this.dishSerial % DISH.lanes}`; } // 화면에 함께 있는 접시끼리 그림을 나눠 쓴다
 
-  /** 빈 접시를 새로 놓는다. */
-  private freshDish() {
+  /** 빈 접시를 왼쪽에서 들여온다. 나가는 접시와 같은 속도로 움직여 간격이 유지된다. */
+  private freshDish(delay = 0) {
     this.dishSerial += 1;
     this.paintDish([]);
     this.dish = this.add.image(DISH.x, DISH.y, this.dishKey()).setOrigin(0.5, 1)
       .setDisplaySize(DISH_SIZE.width * DISH.scale, DISH_SIZE.height * DISH.scale).setDepth(D.dish);
+    if (this.reduceMotion) return;
+    this.dish.x = this.dishEntry;
+    this.dishEntry = DISH.x - DISH.step;
+    this.tweens.add({ targets: this.dish, x: DISH.x, delay, duration: DISH.slide, ease: 'Sine.easeInOut' });
   }
 
   private paintDish(layers: readonly number[]) {
@@ -461,9 +471,9 @@ export class ServeScene extends Phaser.Scene {
     if (!layers.length || !this.dish || this.reduceMotion) return;
     const { dish } = this;
     const height = DISH_SIZE.height * DISH.scale / dish.height;
-    this.tweens.killTweensOf(dish);
+    this.dishBounce?.remove(); // 들어오는 움직임은 멈추지 않는다
     dish.scaleY = height;
-    this.tweens.add({ targets: dish, scaleY: height * 0.94, duration: 60, yoyo: true });
+    this.dishBounce = this.tweens.add({ targets: dish, scaleY: height * 0.94, duration: 60, yoyo: true });
   }
 
   /** 완성한 접시는 손님 쪽으로 나가고, 시간이 지난 접시는 치운다. */
@@ -473,14 +483,18 @@ export class ServeScene extends Phaser.Scene {
     if (!dish) return;
     this.tweens.killTweensOf(dish);
     if (this.reduceMotion) { dish.destroy(); return; }
-    this.tweens.add({ targets: dish, ...(served ? { x: this.content.world.width + 180 } : { alpha: 0 }),
-      duration: served ? 260 : 160, ease: 'Quad.easeIn', onComplete: () => dish.destroy() });
+    if (served) this.dishEntry = dish.x - DISH.step; // 아직 들어오는 중에 완성해도 간격을 지킨다
+    this.tweens.add({ targets: dish, ...(served ? { x: DISH.x + DISH.step } : { alpha: 0 }),
+      duration: served ? DISH.slide : DISH.fade, ease: 'Sine.easeInOut', onComplete: () => dish.destroy() });
   }
 
   /** 라운드마다 마지막으로 완성한 주문을 올린다. */
   private shelve(recipe: number[], index: number) {
     const slot = { event: 'serve', index, count: this.content.rounds.count, depth: D.done + 2, reduceMotion: this.reduceMotion };
-    shelveItem(this, slot, DISH_SIZE, (pen) => drawDish(pen, recipe.map((i) => this.ingredientTexture(i))));
+    shelveItem(this, slot, DISH_SIZE, (pen) => {
+      drawDish(pen, recipe.map((i) => this.ingredientTexture(i)));
+      if (recipe.length) pen.draw('shelf_serve_flag', 28, dishTop(recipe.length), 104, 156, { up: 150 }); // 완성 표시
+    });
   }
 
   private label(x: number, y: number, text: string, size: number, depth: number, color: string = MENU_COLOR.ink) {

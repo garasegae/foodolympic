@@ -20,6 +20,7 @@ import { loadFestivalArt, grillFeedback } from './festivalEventArt';
 import { showKitchenStamp } from './kitchenStamp';
 import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawGrill from '../content/grill-flip.json';
+import { preloadShelfArt } from './shelfArt';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
 import { getActiveAthlete, recordAthleteResults } from '../meta/economy';
@@ -111,6 +112,7 @@ export class GrillScene extends Phaser.Scene {
     preloadEventHeader(this, this.athleteId);
     preloadCounterAthlete(this, this.athleteId);
     preloadShelfPlate(this);
+    preloadShelfArt(this, 'patty_');
     loadFestivalArt(this, GRILL_ART);
   }
 
@@ -365,14 +367,12 @@ export class GrillScene extends Phaser.Scene {
   /** 라운드마다 구운 패티를 접시에 포개 올린다. 탄 것과 덜 익은 것도 그대로 보인다. */
   private shelve(outcomes: SlotOutcome[], index: number) {
     const slot = { event: 'grill', index, count: this.content.rounds.count, depth: D.done + 2, reduceMotion: this.reduceMotion };
-    const size = 262;
-    const flat = 0.5; // 옆에서 본 접시에 맞춰 납작하게
-    shelveItem(this, slot, { width: 432, height: 420, below: 94 }, (pen) => {
+    shelveItem(this, slot, { width: 432, height: 320, below: 94 }, (pen) => {
       pen.plate();
       outcomes.forEach((outcome, i) => {
-        const texture = outcome === 'burned' ? ITEM.burned : outcome === 'perfect' || outcome === 'cooked' ? ITEM.done : ITEM.raw;
-        const [x, y] = [(i % 2 ? 1 : -1) * (outcomes.length > 1 ? 13 : 0), 14 - i * 44];
-        for (let edge = 24; edge >= 0; edge -= 4) pen.draw(texture, x, y + edge, size, size * flat); // 두께
+        const alone = i === outcomes.length - 1 && i % 2 === 0; // 짝이 없는 마지막 한 장은 가운데
+        const look = outcome === 'burned' || outcome === 'perfect' || outcome === 'cooked' ? outcome : 'raw';
+        pen.draw(`shelf_patty_${look}`, alone ? 0 : i % 2 ? 90 : -90, -14 - Math.floor(i / 2) * 58, 192, 127);
       });
     });
   }

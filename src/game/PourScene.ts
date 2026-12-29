@@ -19,6 +19,7 @@ import { CounterAthlete, preloadCounterAthlete } from './counterAthlete';
 import { preloadShelfPlate, shelveItem, showCounterResult } from './counterResult';
 import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawPour from '../content/pour-fill.json';
+import { preloadShelfArt } from './shelfArt';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
 import { getActiveAthlete, recordAthleteResults } from '../meta/economy';
@@ -116,6 +117,7 @@ export class PourScene extends Phaser.Scene {
     preloadEventHeader(this, this.athleteId);
     preloadCounterAthlete(this, this.athleteId);
     preloadShelfPlate(this);
+    preloadShelfArt(this, 'pour_', 'juice_', 'garnish_');
     loadFestivalArt(this, ['pour_glass_back', 'pour_glass_front', 'pour_tap', 'hub_thumb_pour',
       ...pourArt.flavors.flatMap((flavor) => ['body', 'surface', 'stream', 'spill'].map((part) => `pour_${part}_${flavor}`))]);
     preloadPourLoop(this);
@@ -510,32 +512,30 @@ export class PourScene extends Phaser.Scene {
 
   /** 라운드마다 가장 잘 따른 잔을 목표선과 함께 올린다. */
   private shelve(made: MadeGlass, index: number) {
-    const slot = { event: 'pour', index, count: this.content.rounds.count, depth: D.done + 2, reduceMotion: this.reduceMotion, shadow: 92 };
-    shelveItem(this, slot, { width: GLASS.width + 110, height: GLASS.height + 40, below: 6 }, (pen) => {
+    const slot = { event: 'pour', index, count: this.content.rounds.count, depth: D.done + 2, reduceMotion: this.reduceMotion, shadow: 0 };
+    const { width: w, height: h } = GLASS;
+    shelveItem(this, slot, { width: w + 150, height: h + 170, below: 40, scale: 0.25 }, (pen) => {
       const { ctx } = pen;
-      const floor = fillBottom - (GLASS.y + GLASS.height);
+      const floor = fillBottom - (GLASS.y + h);
       const level = (made.overflow ? 1 : made.fill) * fillHeight;
-      const whole = { up: GLASS.height };
-      pen.draw('pour_glass_back', 0, 0, GLASS.width, GLASS.height, whole);
+      const whole = { up: h };
+      if (made.overflow) pen.draw(`shelf_juice_puddle_${made.flavor}`, 0, -8, w + 146, 92);
+      else pen.shadow(0, -10, w + 40, 60);
+      pen.draw('pour_glass_back', 0, 0, w, h, whole);
+      if (!made.overflow) pen.draw('shelf_pour_straw', w * 0.16, 0, 122, 448, { up: h + 96, deg: 7 });
       ctx.save();
       ctx.beginPath();
       ctx.roundRect(-fillWidth / 2, floor - fillHeight - 3, fillWidth, fillHeight + 3, 20);
       ctx.clip();
       if (level > 1) pen.draw(`pour_body_${made.flavor}`, 0, floor, fillWidth, level, { up: level });
       ctx.restore();
-      if (level > 3) pen.draw(`pour_surface_${made.flavor}`, 0, floor - level + pourArt.surfaceCenterOffsetWorld, fillWidth - 4, 30);
-      const y = floor - made.target * fillHeight;
-      for (const [w, color] of [[16, MENU_COLOR.paper], [8, MENU_COLOR.primaryEdge]] as const) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = w;
-        ctx.setLineDash([30, 22]);
-        ctx.beginPath();
-        ctx.moveTo(-fillWidth / 2, y);
-        ctx.lineTo(fillWidth / 2, y);
-        ctx.stroke();
+      if (level > 3) {
+        pen.draw(`shelf_juice_top_${made.flavor}`, 0, floor - level, fillWidth, 46);
+        if (!made.overflow) for (const [x, y, deg] of [[-58, 20, -12], [22, 34, 10]]) pen.draw('shelf_pour_ice', x, floor - level + y, 96, 90, { deg });
       }
-      pen.draw('pour_glass_front', 0, 0, GLASS.width, GLASS.height, whole);
-      if (made.overflow) pen.draw(`pour_spill_${made.flavor}`, 0, -GLASS.height, GLASS.width + 82, GLASS.height + 21, { up: -20 });
+      pen.draw('pour_glass_front', 0, 0, w, h, whole);
+      if (made.overflow) pen.draw(`shelf_juice_drip_${made.flavor}`, 0, -h, w + 6, h * 0.42, { up: -8 });
+      else pen.draw(`shelf_garnish_${made.flavor}`, -w * 0.42, 16 - h, 156, 156);
     });
   }
 

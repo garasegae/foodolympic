@@ -22,6 +22,7 @@ import { applyFestivalPivot, latteFeedback, loadFestivalArt } from './festivalEv
 import { attachPlayClock, type PlayClock } from './playClock';
 import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawLatte from '../content/latte-art.json';
+import { preloadShelfArt } from './shelfArt';
 import menu from '../content/menu.json';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
 import { getActiveAthlete, recordAthleteResults } from '../meta/economy';
@@ -34,6 +35,8 @@ const ONBOARD_KEY = 'foodolympic.latte.onboarded.v1';
 const D = { athlete: 2, surface: 12, guide: 16, trail: 24, fx: 60, hud: 100, done: 200 };
 const COPY = menu.latte;
 const AREA = { x: 48, y: 592, w: 624, h: 624 }; // 그리는 정사각 영역
+// 진열용 잔 그림의 크기와 커피 윗면(타원). coffee: 그리는 영역에서 커피가 차지하는 비율
+const CUP = { width: 270, height: 206, x: 126, y: 61, rx: 88, ry: 42, coffee: 0.88 } as const;
 const MIN_POINT_GAP = 0.01; // 정규화 좌표 최소 간격(샘플 과밀 방지)
 const GUIDE_STEP = 22;
 const CREAM_SIZE = 23;
@@ -126,6 +129,7 @@ export class LatteScene extends Phaser.Scene {
     preloadEventHeader(this, this.athleteId);
     preloadCounterAthlete(this, this.athleteId);
     preloadShelfPlate(this);
+    preloadShelfArt(this, 'latte_');
     loadFestivalArt(this, ['latte_canvas', 'latte_guide', 'latte_start', 'latte_cream', ...Object.values(FX), 'hub_thumb_latte']);
   }
 
@@ -463,10 +467,20 @@ export class LatteScene extends Phaser.Scene {
   /* ── 온보딩 ── */
   /** 라운드마다 가장 잘 그린 잔을 직접 그린 그림 그대로 올린다. */
   private shelve({ art }: { art: HTMLCanvasElement }, index: number) {
-    const slot = { event: 'latte', index, count: this.content.rounds.count, depth: D.done + 2, reduceMotion: this.reduceMotion, y: 996, shadow: 96 };
-    shelveItem(this, slot, { width: AREA.w, height: AREA.h, below: 0, scale: 0.208 }, (pen) => {
-      pen.draw('latte_canvas', 0, 0, AREA.w, AREA.h, { up: AREA.h });
-      pen.ctx.drawImage(art, -AREA.w / 2, -AREA.h);
+    const slot = { event: 'latte', index, count: this.content.rounds.count, depth: D.done + 2, reduceMotion: this.reduceMotion, y: 984, shadow: 0 };
+    shelveItem(this, slot, { width: CUP.width, height: CUP.height + 12, below: 12, scale: 0.49 }, (pen) => {
+      const { ctx } = pen;
+      pen.shadow(CUP.x - CUP.width / 2, -12, 240, 40);
+      pen.draw('shelf_latte_cup', 0, 0, CUP.width, CUP.height, { up: CUP.height });
+      // 위에서 그린 그림을 커피 윗면 타원에 눕힌다. 작아져도 보이게 조금씩 밀어 겹쳐 그린다.
+      ctx.save();
+      ctx.translate(CUP.x - CUP.width / 2, CUP.y - CUP.height);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, CUP.rx, CUP.ry, 0, 0, Math.PI * 2);
+      ctx.clip();
+      const [w, h] = [CUP.rx * 2 / CUP.coffee, CUP.ry * 2 / CUP.coffee];
+      for (const [dx, dy] of [[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5], [0, 0]]) ctx.drawImage(art, dx - w / 2, dy - h / 2, w, h);
+      ctx.restore();
     });
   }
 

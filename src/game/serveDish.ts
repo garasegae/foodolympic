@@ -5,6 +5,9 @@ import type { ShelfPen } from './counterResult';
 export const DISH_SIZE = { width: 432, height: 520, below: 94 } as const;
 const LAYER = { width: 270, step: 38, flat: 0.62 } as const;
 
+/** 맨 위 재료의 가운데 높이. */
+export const dishTop = (count: number) => 6 - (count - 1) * LAYER.step;
+
 /** 접시 위에 재료를 누른 순서대로 쌓는다(조리대와 결과 화면이 함께 쓴다). */
 export function drawDish(pen: ShelfPen, layers: readonly string[]) {
   pen.plate();

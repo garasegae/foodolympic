@@ -432,13 +432,18 @@ export class CatchScene extends Phaser.Scene {
 
   /** 라운드마다 받은 재료를 바구니에 담아 올린다. */
   private shelve(items: string[], index: number) {
-    const slot = { event: 'catch', index, count: this.content.rounds.count, depth: D.done + 2, reduceMotion: this.reduceMotion };
+    const slot = { event: 'catch', index, count: this.content.rounds.count, depth: D.done + 2, reduceMotion: this.reduceMotion, shadow: 100 };
     const { width, height } = this.basket.texture.getSourceImage();
     const top = 8 - height;
     shelveItem(this, slot, { width: width + 20, height: 470, below: 8, scale: 0.37 }, (pen) => {
       const basket = () => pen.draw('catch_basket', 0, 8, width, height, { up: height });
       basket();
-      const cells = HEAP_ROWS.flatMap((n, row) => Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * 54, row })));
+      let left = items.length;
+      const cells = HEAP_ROWS.flatMap((max, row) => {
+        const n = Math.min(max, left); // 덜 찬 줄도 가운데로 모은다
+        left -= n;
+        return Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * 54, row }));
+      });
       const shown = items.slice(0, cells.length);
       // 뒤(위)에서 앞(아래)으로 그려 아랫줄이 앞에 보이게 한다.
       for (let i = shown.length - 1; i >= 0; i--) pen.draw(shown[i], cells[i].x, top + 50 - cells[i].row * 44, 84, 84);
