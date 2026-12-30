@@ -11,7 +11,7 @@ import {
   type GrillTap,
   type SlotOutcome,
 } from '../engine/grill';
-import { MENU_COLOR, GRILL_FEEDBACK } from './palette';
+import { MENU_COLOR, GRILL_FEEDBACK, TRIAL_FEEDBACK } from './palette';
 import { FONT, TEX, toInt } from './art';
 import { mountKitchenBackdrop, type KitchenBackdrop } from './kitchenBackdrop';
 import { CounterAthlete, preloadCounterAthlete } from './counterAthlete';
@@ -37,6 +37,11 @@ const TIMER = { x: 58, y: 218, w: 604, h: 14 } as const; // 남은 시간(점수
 const ITEM = { raw: 'grill_item_raw', cooking: 'grill_item_cooking', done: 'grill_item_done', burned: 'grill_item_burned' } as const;
 const GRILL_ART = ['grill_plate', ...Object.values(ITEM), 'grill_fx_flip', 'grill_fx_perfect', 'grill_fx_burn', 'hub_thumb_grill'];
 
+const SOON_MS = 550;          // 뒤집을 때가 이만큼 남으면 테두리가 밝아지기 시작한다
+const DONE_ALPHA = 0.5;
+const GAUGE_H = 20;            // 익힘 막대 높이
+const DROP = { rise: 90, ms: 170 } as const; // 차례가 된 재료가 그릴에 놓이는 움직임
+
 type Phase = 'playing' | 'grading' | 'done';
 
 interface SlotView {
@@ -50,6 +55,7 @@ interface SlotView {
   t1: number;
   done: boolean;
   burned: boolean;
+  placed: boolean;           // 차례가 되어 그릴에 놓였는지
   outcome?: SlotOutcome;
   food: Phaser.GameObjects.Image;
   g: Phaser.GameObjects.Graphics;
@@ -204,16 +210,17 @@ export class GrillScene extends Phaser.Scene {
       const g = this.add.graphics().setDepth(D.gauge);
       const food = this.add.image(cx, cy - size * 0.075, ITEM.raw).setDisplaySize(size * 0.82, size * 0.82).setDepth(D.slot);
       const zone = this.add.zone(cx, cy, size, size).setDepth(D.slot + 1).setInteractive({ useHandCursor: true });
-      const view: SlotView = { i, cx, cy, size, start: def.start, rate: def.rate, flips: 0, t1: 0, done: false, burned: false, food, g, zone };
+      const view: SlotView = { i, cx, cy, size, start: def.start, rate: def.rate, flips: 0, t1: 0, done: false, burned: false, placed: def.start <= 0, food, g, zone };
       // 타이밍 판정이라 손을 뗄 때가 아니라 누르는 순간 뒤집는다.
       zone.on('pointerdown', () => this.tapSlot(view));
+      food.setVisible(view.placed);
       this.slots.push(view);
       this.paintSlot(view);
     }
   }
 
   private tapSlot(s: SlotView) {
-    if (this.phase !== 'playing' || s.done) return;
+    if (this.phase !== 'playing' || s.done || !s.placed) return;
     if (this.fb.isSoundOn()) this.fb.unlock();
     this.taps.push({ slot: s.i, tick: this.tick });
     s.flips += 1;
@@ -236,7 +243,20 @@ export class GrillScene extends Phaser.Scene {
       this.tweens.add({ targets: s.food, scaleX: width * 0.6, duration: 90, yoyo: true,
         onComplete: () => s.food.setScale(width) });
     }
+    this.paintSlot(s);
     if (this.slots.every((v) => v.done)) this.time.delayedCall(220, () => this.endRound());
+  }
+
+  /** 차례가 된 재료를 그릴에 올린다. 그 전에는 빈자리라 볼 것이 적다. */
+  private place(s: SlotView) {
+    s.placed = true;
+    s.food.setVisible(true);
+    this.fb.fire('grill_sizzle');
+    this.nextSizzle = this.tick + 920;
+    if (this.reduceMotion) return;
+    const y = s.food.y;
+    s.food.setY(y - DROP.rise).setAlpha(0.3);
+    this.tweens.add({ targets: s.food, y, alpha: 1, duration: DROP.ms, ease: 'Quad.easeIn' });
   }
 
   private doneness(s: SlotView): number {
@@ -253,20 +273,26 @@ export class GrillScene extends Phaser.Scene {
   }
 
   private paintSlot(s: SlotView) {
+    if (!s.placed) { s.g.clear(); return; }
     const d = this.doneness(s);
     const key = this.itemTexture(s, d);
     if (s.food.texture.key !== key) {
       const { scaleX, scaleY } = s.food;
       s.food.setTexture(key).setScale(scaleX, scaleY);
     }
-    s.food.setAlpha(this.tick < s.start && s.flips === 0 ? 0.62 : 1);
     const g = s.g.clear();
     const left = s.cx - s.size / 2;
     const top = s.cy - s.size / 2;
     const inPerfect = !s.done && d >= this.round.perfectLo && d <= this.round.perfectHi;
+    const soon = s.done ? 0 : 1 - (this.round.perfectLo - d) / s.rate / SOON_MS; // 0→1로 차오르면 뒤집을 때
     if (inPerfect) {
-      g.lineStyle(4, toInt(MENU_COLOR.white), 0.95).strokeRoundedRect(left, top, s.size, s.size, 26);
+      g.lineStyle(22, toInt(TRIAL_FEEDBACK.gold), 0.35).strokeRoundedRect(left, top, s.size, s.size, 26);
+      g.lineStyle(12, toInt(TRIAL_FEEDBACK.gold)).strokeRoundedRect(left, top, s.size, s.size, 26);
+      g.lineStyle(4, toInt(MENU_COLOR.white)).strokeRoundedRect(left, top, s.size, s.size, 26);
+    } else if (soon > 0 && soon < 1) {
+      g.lineStyle(4, toInt(MENU_COLOR.white), 0.15 + soon * 0.55).strokeRoundedRect(left, top, s.size, s.size, 26);
     }
+    if (s.done) { s.food.setAlpha(DONE_ALPHA); if (key !== ITEM.burned) return; } // 다 구운 칸은 물러나 남은 칸만 보이게
     for (let k = 0; k < 2; k++) {
       g.fillStyle(toInt(s.flips > k ? MENU_COLOR.white : MENU_COLOR.overlay), 0.95)
         .fillCircle(left + 16 + k * 21, top + 16, 7);
@@ -274,15 +300,15 @@ export class GrillScene extends Phaser.Scene {
     }
     const gw = s.size - 30;
     const gx = left + 15;
-    const gy = top + s.size - 25;
+    const gy = top + s.size - GAUGE_H - 13;
     const frac = Math.min(1, d / this.round.burnAt);
     const windowStart = gw * this.round.perfectLo / this.round.burnAt;
     const windowWidth = gw * (this.round.perfectHi - this.round.perfectLo) / this.round.burnAt;
-    g.fillStyle(toInt(MENU_COLOR.overlay), 0.95).fillRoundedRect(gx, gy, gw, 12, 6);
+    g.fillStyle(toInt(MENU_COLOR.overlay), 0.95).fillRoundedRect(gx, gy, gw, GAUGE_H, GAUGE_H / 2);
     if (frac > 0) g.fillStyle(toInt(key === ITEM.burned ? GRILL_FEEDBACK.burn : MENU_COLOR.brass))
-      .fillRoundedRect(gx, gy, gw * frac, 12, 5);
-    if (!s.done) g.lineStyle(2, toInt(MENU_COLOR.white), 0.95)
-      .strokeRoundedRect(gx + windowStart, gy - 3, windowWidth, 18, 4);
+      .fillRoundedRect(gx, gy, Math.max(GAUGE_H, gw * frac), GAUGE_H, GAUGE_H / 2);
+    g.lineStyle(4, toInt(MENU_COLOR.white))
+      .strokeRoundedRect(gx + windowStart, gy - 4, windowWidth, GAUGE_H + 8, 6);
     if (key === ITEM.burned && !s.burned) {
       s.burned = true;
       this.athlete.react('sad', 640);
@@ -297,7 +323,10 @@ export class GrillScene extends Phaser.Scene {
   update(_t: number, delta: number) {
     if (this.phase !== 'playing' || this.waitingForStart) return;
     this.tick += delta;
-    for (const s of this.slots) this.paintSlot(s);
+    for (const s of this.slots) {
+      if (!s.placed && this.tick >= s.start) this.place(s);
+      this.paintSlot(s);
+    }
     // 뒤집을 때를 놓쳐 타기 직전인 칸이 있으면 진땀을 흘린다.
     const late = this.slots.some((s) => !s.done && !s.burned && this.doneness(s) > this.round.perfectHi);
     this.athlete.setMood(late ? 'sad' : 'focus');

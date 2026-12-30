@@ -51,6 +51,19 @@ describe('makeGrillRound 결정론', () => {
     const w4 = r4.perfectHi - r4.perfectLo;
     expect(w4).toBeLessThan(w0);
   });
+  it('뒤집을 순간이 서로 떨어져 있고 칸마다 빠르기가 다르다(D-047)', () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      content.rounds.tiers.forEach((tier, index) => {
+        const round = makeGrillRound(content, seed, index);
+        const ticks = perfectTaps(round).map((t) => t.tick).sort((a, b) => a - b);
+        for (let i = 1; i < ticks.length; i++) expect(ticks[i] - ticks[i - 1]).toBeGreaterThanOrEqual(tier.gapMin - 1e-6);
+        expect(ticks[ticks.length - 1]).toBeLessThan(tier.maxTick - 1000); // 늦게 눌러도 시간이 남는다
+        expect(Math.min(...round.slots.map((s) => s.start))).toBe(0);
+        const rates = round.slots.map((s) => s.rate);
+        if (rates.length > 1) expect(Math.max(...rates) / Math.min(...rates)).toBeGreaterThan(1.5);
+      });
+    }
+  });
   it('다른 시드 → 칸 start/rate 달라짐', () => {
     const a = makeGrillRound(content, 1, 0);
     const b = makeGrillRound(content, 2, 0);

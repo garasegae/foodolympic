@@ -13,17 +13,17 @@
     "perfectHi": 0.95,
     "burnAt": 1.20
   },
-  "_medals_note": "봇시뮬 재확정(D-037 A안, 최대 4칸·창 좁힘 반영, 600시드 σ캐주얼70·숙련28ms): 동=캐주얼p10·은=캐주얼p65·금은 천장(7540) 아래 도달가능선. 캐주얼 0/35/55/10·숙련 68/32. 천장 하락(칸 25→14, 콤보 축소)으로 컷 전반 하향.",
-  "medals": { "gold": 7450, "silver": 6200, "bronze": 5450 },
-  "_rounds_note": "난이도 곡선 재설계(D-037 A안=완화, 7칸 사람-불가 판정 후): 1→2→3→4→4칸 상한. 7칸 저글링은 면당 창 77~111ms·300ms당 4~5탭이 몰려 봇 전용이었음 → 최대 4칸으로 제한하고 퍼펙트 창을 150~200ms(후반)로 넓혀 사람 손에 들어오게. 창폭(ms)=0.25×windowScale/rate. startSpread 확대로 같은 300ms에 몰리는 탭을 2~3개로 억제.",
+  "_medals_note": "D-047 봇시뮬(한 번에 한 칸만 보는 사람 모형, 800시드): 능숙 중앙 7280·보통 6640·초보 5200, 만점 7540. 금=14면 중 실수 1칸까지.",
+  "medals": { "gold": 7200, "silver": 6300, "bronze": 4600 },
+  "_rounds_note": "D-047: 뒤집을 순간이 서로 gapMin~gapMax(ms)씩 떨어지게 먼저 놓고, 그에 맞춰 칸마다 익는 시간(cookMin~cookMax, 한 면 ms)을 정한다. 이전의 완전 무작위는 간격 중앙값이 40ms까지 붙어 한눈에 볼 수 없었다.",
   "rounds": {
     "count": 5,
     "tiers": [
-      { "slots": 1, "rateMin": 0.00050, "rateMax": 0.00056, "startSpread": 300, "maxTick": 6000, "windowScale": 0.95 },
-      { "slots": 2, "rateMin": 0.00060, "rateMax": 0.00074, "startSpread": 900, "maxTick": 5600, "windowScale": 0.72 },
-      { "slots": 3, "rateMin": 0.00075, "rateMax": 0.00096, "startSpread": 1500, "maxTick": 5400, "windowScale": 0.66 },
-      { "slots": 4, "rateMin": 0.00092, "rateMax": 0.00120, "startSpread": 2000, "maxTick": 5200, "windowScale": 0.64 },
-      { "slots": 4, "rateMin": 0.00110, "rateMax": 0.00150, "startSpread": 2400, "maxTick": 5000, "windowScale": 0.62 }
+      { "slots": 1, "gapMin": 1500, "gapMax": 1700, "cookMin": 1500, "cookMax": 1700, "maxTick": 6000, "windowScale": 1.0 },
+      { "slots": 2, "gapMin": 900, "gapMax": 1100, "cookMin": 900, "cookMax": 3300, "maxTick": 9000, "windowScale": 0.92 },
+      { "slots": 3, "gapMin": 780, "gapMax": 950, "cookMin": 1300, "cookMax": 3800, "maxTick": 10000, "windowScale": 0.74 },
+      { "slots": 4, "gapMin": 680, "gapMax": 820, "cookMin": 1250, "cookMax": 4200, "maxTick": 11000, "windowScale": 0.66 },
+      { "slots": 4, "gapMin": 580, "gapMax": 700, "cookMin": 1150, "cookMax": 3600, "maxTick": 9500, "windowScale": 0.6 }
     ]
   }
 }

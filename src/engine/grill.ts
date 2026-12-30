@@ -40,9 +40,10 @@ export const GrillContentSchema = z.object({
       .array(
         z.object({
           slots: z.number().int().min(1), // 그릴 칸 수
-          rateMin: z.number().positive(), // 익힘 속도(틱당 익힘도) 범위
-          rateMax: z.number().positive(),
-          startSpread: z.number().min(0), // 칸 시작 틱 분산(0..startSpread)
+          gapMin: z.number().positive(), // 뒤집을 순간과 다음 뒤집을 순간의 간격(ms) 범위. 칸이 달라도 이만큼은 떨어진다
+          gapMax: z.number().positive(),
+          cookMin: z.number().positive(), // 한 면이 알맞게 익는 데 걸리는 시간(ms) 범위
+          cookMax: z.number().positive(),
           maxTick: z.number().positive(), // 라운드 길이(틱) — 이후 미완성 면은 익힘 종료 판정
           windowScale: z.number().positive(), // 퍼펙트 창 폭 배수(라운드마다 축소)
         }),
@@ -80,20 +81,52 @@ function roundSeed(seed: number, roundIndex: number): number {
   return (seed ^ Math.imul(roundIndex + 1, GOLDEN)) >>> 0;
 }
 
+/** 0..2n-1번째 순간을 둘씩 짝짓는 모든 방법. 짝 하나가 한 칸의 (첫 뒤집기, 둘째 뒤집기)다. */
+function pairings(points: number[]): [number, number][][] {
+  if (points.length === 0) return [[]];
+  const [first, ...rest] = points;
+  return rest.flatMap((second) =>
+    pairings(rest.filter((p) => p !== second)).map((pairs): [number, number][] => [[first, second], ...pairs]));
+}
+
+/**
+ * 뒤집을 순간들을 먼저 띄워 놓고 칸에 나눠 준다(D-047).
+ * 칸마다 빠르기가 뚜렷이 다르도록, 익는 시간의 종류가 가장 많은 짝짓기 중 하나를 시드로 고른다.
+ */
+function scheduleSlots(rng: ReturnType<typeof makeRng>, tier: GrillContent['rounds']['tiers'][number], center: number): GrillSlot[] {
+  const times = [0];
+  while (times.length < tier.slots * 2) times.push(times[times.length - 1] + rng.range(tier.gapMin, tier.gapMax));
+  const all = pairings(times.map((_, i) => i));
+  const fits = all.filter((pairs) => pairs.every(([a, b]) => {
+    const cook = times[b] - times[a];
+    return cook >= tier.cookMin && cook <= tier.cookMax;
+  }));
+  const pool = fits.length ? fits : all;
+  const variety = (pairs: [number, number][]) => new Set(pairs.map(([a, b]) => b - a)).size;
+  const best = Math.max(...pool.map(variety));
+  const picks = pool.filter((pairs) => variety(pairs) === best);
+  const slots = picks[rng.int(picks.length)].map(([a, b]) => {
+    const cook = times[b] - times[a];
+    return { start: times[a] - cook, rate: center / cook };
+  });
+  for (let i = slots.length - 1; i > 0; i--) {
+    const j = rng.int(i + 1);
+    [slots[i], slots[j]] = [slots[j], slots[i]];
+  }
+  const first = Math.min(...slots.map((s) => s.start));
+  return slots.map((s) => ({ start: s.start - first, rate: s.rate }));
+}
+
 export function makeGrillRound(content: GrillContent, seed: number, roundIndex: number): GrillRound {
   const tiers = content.rounds.tiers;
   const tier = tiers[Math.min(roundIndex, tiers.length - 1)];
   const rng = makeRng(roundSeed(seed, roundIndex));
-  const slots: GrillSlot[] = [];
-  for (let i = 0; i < tier.slots; i++) {
-    slots.push({ start: rng.range(0, tier.startSpread), rate: rng.range(tier.rateMin, tier.rateMax) });
-  }
   const w = content.windows;
   const center = (w.perfectLo + w.perfectHi) / 2;
   const half = ((w.perfectHi - w.perfectLo) / 2) * tier.windowScale;
   return {
     index: roundIndex,
-    slots,
+    slots: scheduleSlots(rng, tier, center),
     okLo: w.okLo,
     perfectLo: center - half,
     perfectHi: center + half,
@@ -294,7 +327,7 @@ export function hashGrill(round: GrillRound): number {
   push(round.slots.length);
   for (const sl of round.slots) {
     push(Math.round(sl.start * 1000));
-    push(Math.round(sl.rate * 100000));
+    push(Math.round(sl.rate * 1e9));
   }
   push(Math.round(round.perfectLo * 1000));
   push(Math.round(round.perfectHi * 1000));
