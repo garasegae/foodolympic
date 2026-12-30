@@ -13,6 +13,7 @@ import { preloadEventHeader } from './pause';
 import { preloadTrialArt } from './trialArt';
 import { StageHud, preloadStageShared, readBestScore, stageLabel, writeBestScore } from './eventStage';
 import { JUICE } from './juice';
+import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
 import rawSort from '../content/sort-rush.json';
 import menu from '../content/menu.json';
 import { getActiveAthlete, recordAthleteResults } from '../meta/economy';
@@ -41,7 +42,7 @@ const itemKey = (kind: string) => `catch_item_${kind}`;
 
 interface Crate { root: Phaser.GameObjects.Container; heap: Phaser.GameObjects.Image[]; front: Phaser.GameObjects.Image; count: number }
 
-/** 줄지어 오는 재료를 왼쪽·오른쪽 상자로 바로바로 나눠 담는다(시험 종목, D-045). */
+/** 줄지어 오는 재료를 왼쪽·오른쪽 상자로 바로바로 나눠 담는다(D-046). */
 export class SortScene extends Phaser.Scene {
   private content!: SortContent;
   private round!: SortRound;
@@ -59,6 +60,8 @@ export class SortScene extends Phaser.Scene {
   private hud!: StageHud;
   private readonly fb = sortFeedback;
 
+  private tournament?: TournamentCtx;
+
   private clock = 0;
   private swaps = 0;
   private warned = 0;
@@ -72,7 +75,8 @@ export class SortScene extends Phaser.Scene {
 
   constructor() { super('sort'); }
 
-  init(data: { athleteId?: string; seed?: number } = {}) {
+  init(data: { athleteId?: string; seed?: number; tournament?: TournamentCtx } = {}) {
+    this.tournament = data.tournament;
     this.content = validateSortContent(rawSort);
     this.best = readBestScore(BEST_KEY);
     this.seed = data.seed ?? (Date.now() >>> 0);
@@ -117,7 +121,7 @@ export class SortScene extends Phaser.Scene {
     }
     this.hud = new StageHud(this, {
       event: 'sort', copy: COPY, rounds: this.content.rounds.count, fb: this.fb, athleteId: this.athleteId,
-      canPause: () => this.phase === 'playing',
+      canPause: () => this.phase === 'playing', tournament: this.tournament,
     });
     this.startRound(0);
   }
@@ -346,6 +350,7 @@ export class SortScene extends Phaser.Scene {
     const newBest = score > this.best;
     if (newBest) { this.best = score; writeBestScore(BEST_KEY, score); }
     const medal = sortMedal(this.content, score);
+    if (this.tournament) { reportTournamentResult(this, this.tournament, score, medal); return; }
     recordAthleteResults(this.athleteId, [{ event: 'sort', score, medal }]);
     showCounterResult(this, {
       event: 'sort', copy: COPY, athleteId: this.athleteId, athlete: this.athlete, kitchen: this.kitchen,

@@ -10,26 +10,14 @@ import { validateCharacters } from '../engine/characters';
 import rawChars from '../content/characters.json';
 import menu from '../content/menu.json';
 import { startTournamentEvent, tournamentEvents, type TournamentCtx } from './tournamentFlow';
+import { EVENT_THUMB } from './eventThumbs';
+import { preloadTrialArt } from './trialArt';
 import { todayKey, readStreak } from './daily';
 import { equippedCostume, equippedTitle, getActiveAthlete, getAthleteProgress, getCoins } from '../meta/economy';
 
 const T = menu.tournament;
 const COL = menu.collection;
 
-// 종목 키 → 허브 썸네일 텍스처.
-const EVENT_THUMB: Record<string, string> = {
-  sushi: 'sushi',
-  burger: 'hub_thumb_burger',
-  pour: 'hub_thumb_pour',
-  rhythm: 'hub_thumb_rhythm',
-  slice: 'hub_thumb_slice',
-  catch: 'hub_thumb_catch',
-  serve: 'hub_thumb_serve',
-  latte: 'hub_thumb_latte',
-  roll: 'hub_thumb_roll',
-  grill: 'hub_thumb_grill',
-  noodle: 'hub_thumb_noodle',
-};
 // 썸네일 로드 실패 시 컬러 도트 폴백(현재 전 종목 원화 보유).
 const EVENT_DOT: Record<string, number> = {
   catch: 0x6fcf97,
@@ -62,6 +50,7 @@ export class TournamentScene extends Phaser.Scene {
     if (!this.textures.exists('sushi')) this.load.image('sushi', TEX.sushi);
     loadFestivalArt(this, ['hub_thumb_pour', 'hub_thumb_rhythm', 'hub_thumb_slice', 'hub_thumb_catch', 'hub_thumb_serve',
       'hub_thumb_latte', 'hub_thumb_roll', 'hub_thumb_grill', 'hub_thumb_noodle']);
+    preloadTrialArt(this, 'hub_');
     if (!this.textures.exists('hub_thumb_burger')) this.load.image('hub_thumb_burger', burgerTexture('hub_thumb_burger'));
     if (!this.textures.exists(`char_${this.selectedId}`)) this.load.image(`char_${this.selectedId}`, TEX[`char_${this.selectedId}`]);
     const costume = equippedCostume(this.selectedId);

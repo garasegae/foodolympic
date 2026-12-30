@@ -26,13 +26,10 @@ const EVENTS = [
   { texture: 'hub_thumb_latte', name: HUB.latteName, desc: HUB.latteDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'latte' } },
   { texture: 'hub_thumb_grill', name: HUB.grillName, desc: HUB.grillDesc, color: MENU_COLOR.courtTint, target: 'game', data: { event: 'grill' } },
   { texture: 'hub_popcorn', name: HUB.popcornName, desc: HUB.popcornDesc, color: MENU_COLOR.brass, target: 'game', data: { event: 'popcorn' } },
-] as const;
-// 푸딩 나르기(pudding)는 시험판에서 채택하지 않음(D-045) — 코드/엔진/그림 보관.
-// 시험 종목(D-044): 재미를 확인하는 동안 종목 선택에만 두고 대회에는 넣지 않는다.
-const TRIALS = [
   { texture: 'hub_sort', name: HUB.sortName, desc: HUB.sortDesc, color: MENU_COLOR.courtTint, target: 'game', data: { event: 'sort' } },
 ] as const;
-type Card = (typeof EVENTS)[number] | (typeof TRIALS)[number];
+// 푸딩 나르기(pudding)는 시험판에서 채택하지 않음(D-045) — 코드/엔진/그림 보관.
+type Card = (typeof EVENTS)[number];
 
 export class EventHubScene extends Phaser.Scene {
   constructor() {
@@ -68,52 +65,46 @@ export class EventHubScene extends Phaser.Scene {
     // 대회 카드는 별도로 두고 단일 종목은 아래 같은 폭 안에서 정렬한다.
     const fullW = 648;
     const top = 338;
-    const trialH = 132;
-    const bottom = 1252 - trialH - 20; // 아래 한 줄은 시험 종목 자리
-    const rowGap = 20;
-    const colGap = 20;
+    const bottom = 1252;
+    const gap = 18;
 
     const tourH = 160;
     this.buildWideCard(x, top + tourH / 2, EVENTS[0], fullW, tourH);
 
     const games = EVENTS.slice(1);
-    const columns = games.length >= 7 ? 3 : 2;
-    const colW = (fullW - colGap * (columns - 1)) / columns;
+    const columns = 2;
+    const colW = (fullW - gap * (columns - 1)) / columns;
     const rows = Math.ceil(games.length / columns);
-    const gridTop = top + tourH + rowGap + 8;
-    const tileH = Math.min(214, (bottom - gridTop - rowGap * (rows - 1)) / rows);
+    const gridTop = top + tourH + gap + 10;
+    const cardH = Math.min(150, (bottom - gridTop - gap * (rows - 1)) / rows);
     games.forEach((card, i) => {
       const row = Math.floor(i / columns);
-      const col = i % columns;
       const countInRow = Math.min(columns, games.length - row * columns);
-      const cx = x + (col - (countInRow - 1) / 2) * (colW + colGap);
-      const cy = gridTop + tileH / 2 + row * (tileH + rowGap);
-      this.buildTileCard(cx, cy, card, colW, tileH);
-    });
-    const trialW = (fullW - colGap) / 2;
-    TRIALS.forEach((card, i) => {
-      this.buildTrialCard(x + (i - (TRIALS.length - 1) / 2) * (trialW + colGap), bottom + 20 + trialH / 2, card, trialW, trialH);
+      const cx = x + (i % columns - (countInRow - 1) / 2) * (colW + gap);
+      this.buildGameCard(cx, gridTop + cardH / 2 + row * (cardH + gap), card, colW, cardH);
     });
   }
 
-  // 시험 종목 카드: 썸네일 왼쪽, 오른쪽에 시험판 표시와 이름·설명.
-  private buildTrialCard(x: number, y: number, card: Card, w: number, h: number) {
+  // 종목 카드: 썸네일 왼쪽, 오른쪽에 이름과 설명.
+  private buildGameCard(x: number, y: number, card: Card, w: number, h: number) {
     const [left, top] = [x - w / 2, y - h / 2];
     const g = this.add.graphics().setDepth(5);
     g.fillStyle(toInt(MENU_COLOR.shadow), 0.33).fillRoundedRect(left, top + 9, w, h, 28);
     g.fillStyle(toInt(MENU_COLOR.paper)).fillRoundedRect(left, top, w, h, 28);
     g.lineStyle(3, toInt(MENU_COLOR.paperEdge)).strokeRoundedRect(left, top, w, h, 28);
     const r = 46;
-    const thumbX = left + r + 16;
+    const thumbX = left + r + 13;
     g.fillStyle(toInt(card.color)).fillCircle(thumbX, y, r);
     g.lineStyle(3, toInt(MENU_COLOR.white)).strokeCircle(thumbX, y, r);
     const thumb = this.add.image(thumbX, y, card.texture).setDepth(6);
     thumb.setScale(Math.min(r * 1.86 / thumb.width, r * 1.73 / thumb.height));
-    const textX = thumbX + r + 14;
-    g.fillStyle(toInt(MENU_COLOR.primary)).fillRoundedRect(textX, top + 14, 74, 28, 14);
-    this.add.text(textX + 37, top + 28, HUB.trial, { fontFamily: FONT, fontSize: '19px', color: MENU_COLOR.white }).setOrigin(0.5).setDepth(6);
-    this.add.text(textX, top + 65, card.name, { fontFamily: FONT, fontSize: '29px', color: MENU_COLOR.ink }).setOrigin(0, 0.5).setDepth(6);
-    this.add.text(textX, top + 99, card.desc, { fontFamily: FONT, fontSize: '20px', color: MENU_COLOR.secondary }).setOrigin(0, 0.5).setDepth(6);
+    const textX = thumbX + r + 13;
+    const name = this.add.text(textX, 0, card.name, { fontFamily: FONT, fontSize: '31px', color: MENU_COLOR.ink }).setOrigin(0, 0).setDepth(6);
+    const desc = this.add.text(textX, 0, card.desc, {
+      fontFamily: FONT, fontSize: '21px', color: MENU_COLOR.secondary, wordWrap: { width: left + w - 12 - textX },
+    }).setOrigin(0, 0).setDepth(6);
+    name.setY(y - (name.height + 4 + desc.height) / 2);
+    desc.setY(name.y + name.height + 4);
     this.bindCard(x, y, w, h, card);
   }
 
@@ -161,36 +152,4 @@ export class EventHubScene extends Phaser.Scene {
     this.add.image(arrowX, y, 'icon_back').setDisplaySize(32, 32).setFlipX(true).setDepth(6);
     this.bindCard(x, y, w, h, card);
   }
-
-  // 썸네일, 이름, 설명을 세로로 읽는 카드.
-  private buildTileCard(x: number, y: number, card: (typeof EVENTS)[number], w: number, h: number) {
-    const left = x - w / 2;
-    const top = y - h / 2;
-    const radius = Math.min(34, h * 0.16);
-    const g = this.add.graphics().setDepth(5);
-    g.fillStyle(toInt(MENU_COLOR.shadow), 0.33).fillRoundedRect(left, top + 9, w, h, radius);
-    g.fillStyle(toInt(MENU_COLOR.paper)).fillRoundedRect(left, top, w, h, radius);
-    g.lineStyle(3, toInt(MENU_COLOR.paperEdge)).strokeRoundedRect(left, top, w, h, radius);
-
-    const r = Math.min(h * 0.24, w * 0.22);
-    const thumbY = top + h * 0.30;
-    g.fillStyle(toInt(card.color)).fillCircle(x, thumbY, r);
-    g.lineStyle(3, toInt(MENU_COLOR.white)).strokeCircle(x, thumbY, r);
-    if (this.textures.exists(card.texture)) {
-      const thumb = this.add.image(x, thumbY, card.texture).setDepth(6);
-      thumb.setScale(Math.min(r * 1.86 / thumb.width, r * 1.73 / thumb.height));
-    }
-
-    const nameSize = Math.round(Math.min(h * 0.135, w * 0.13));
-    const descSize = Math.round(Math.min(h * 0.088, w * 0.088));
-    this.add.text(x, top + h * 0.62, card.name, { fontFamily: FONT, fontSize: `${nameSize}px`, color: MENU_COLOR.ink })
-      .setOrigin(0.5).setDepth(6);
-    this.add.text(x, top + h * 0.80, card.desc, {
-      fontFamily: FONT, fontSize: `${descSize}px`, color: MENU_COLOR.secondary,
-      align: 'center', wordWrap: { width: w * 0.84 },
-    }).setOrigin(0.5).setDepth(6);
-
-    this.bindCard(x, y, w, h, card);
-  }
-
 }

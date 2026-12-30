@@ -1,5 +1,5 @@
 {
-  "pool": ["burger", "pour", "rhythm", "slice", "catch", "serve", "latte", "grill", "popcorn"],
+  "pool": ["burger", "pour", "rhythm", "slice", "catch", "serve", "latte", "grill", "popcorn", "sort"],
   "count": 6,
   "medalPoints": { "gold": 3, "silver": 2, "bronze": 1, "none": 0 },
   "rivalSim": {

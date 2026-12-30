@@ -1,3 +1,4 @@
+import { EVENT_THUMB } from '../src/game/eventThumbs';
 import { describe, it, expect } from 'vitest';
 import rawTournament from '../src/content/tournament.json';
 import rawRivals from '../src/content/rivals.json';
@@ -23,7 +24,7 @@ const rivals: RivalsConfig = validateRivals(rawRivals);
 describe('content 검증', () => {
   it('tournament.json/rivals.json 스키마 통과', () => {
     expect(cfg.count).toBe(6);
-    expect(cfg.pool.length).toBe(9);
+    expect(cfg.pool.length).toBe(10);
     expect(cfg.count).toBeLessThanOrEqual(cfg.pool.length);
     expect(rivals.roster.length).toBeGreaterThanOrEqual(2);
   });
@@ -137,5 +138,11 @@ describe('순위표', () => {
     expect(top.find((e) => e.isPlayer)!.rank).toBe(1);
     const bot = buildStandings(cfg, rivals, 42, { id: 'me', name: '나', points: 0 });
     expect(bot.find((e) => e.isPlayer)!.rank).toBeGreaterThanOrEqual(rivals.roster.length);
+  });
+});
+
+describe('대회 종목 그림', () => {
+  it('대회에 나오는 모든 종목은 준비 화면 그림이 있다', () => {
+    expect(cfg.pool.filter((event) => !EVENT_THUMB[event])).toEqual([]);
   });
 });
