@@ -24,7 +24,7 @@
 | FOOD-K001 | 김밥 말기(김발·롤 단계 단면·회전 가이드·완성/터짐 FX·썸네일·SFX 5큐) | `asset-brief-klm-roll-grill-noodle.md` (K절) | ✅ **게임 적용** | [적용 결과](food-klm-application.md) |
 | FOOD-L001 | 그릴 뒤집기(그릴판·재료 4단계 raw/cooking/done/burned·뒤집기/완성/탐 FX·썸네일·SFX 5큐) | `asset-brief-klm-roll-grill-noodle.md` (L절) | ✅ **게임 적용** | [적용 결과](food-klm-application.md) |
 | FOOD-M001 | 면 뽑기(반죽 덩이·면 가닥 세로 스케일·목표/한계 가이드·완성/끊김 FX·썸네일·SFX 5큐) | `asset-brief-klm-roll-grill-noodle.md` (M절) | ✅ **게임 적용** | [적용 결과](food-klm-application.md) |
-| FOOD-N001 | 팝콘 잡기·재료 나누기 **효과음만**(14큐, 이름 16개, OGG+MP3) | `asset-brief-n001-popcorn-sort-sfx.md` | 📝 **발주서 작성** | 납품 대기. 현재 다른 종목 소리와 합성음 사용 중 |
+| FOOD-N001 | 팝콘 잡기·재료 나누기 **효과음만**(14큐, 이름 16개, OGG+MP3) | `asset-brief-n001-popcorn-sort-sfx.md` | 📤 **발주중** | 납품 대기. 현재 다른 종목 소리와 합성음 사용 중 |
 
 ## 다음에 발주할 것 (예정 — 아직 미발주)
 
