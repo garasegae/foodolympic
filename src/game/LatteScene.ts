@@ -73,6 +73,7 @@ export class LatteScene extends Phaser.Scene {
   private collected: Vec[][] = []; // 이번 디자인에서 끝낸 스트로크들
   private current: Vec[] = []; // 그리는 중 스트로크
   private drawing = false;
+  private drawPointer?: Phaser.Input.Pointer; // 그리고 있는 손가락
 
   private readonly fb = latteFeedback;
   private roundText!: Phaser.GameObjects.Text;
@@ -287,7 +288,9 @@ export class LatteScene extends Phaser.Scene {
   private bindInput() {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (this.phase !== 'playing') return;
+      if (this.drawing && this.drawPointer !== p && this.drawPointer?.isDown) return; // 다른 손가락은 무시
       if (!this.inArea(p.x, p.y)) return;
+      this.drawPointer = p;
       if (this.fb.isSoundOn()) this.fb.unlock();
       this.drawing = true;
       const start = this.toNorm(p.x, p.y);
@@ -302,7 +305,7 @@ export class LatteScene extends Phaser.Scene {
       this.updateAccuracy(start);
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (!this.drawing || this.phase !== 'playing') return;
+      if (!this.drawing || p !== this.drawPointer || this.phase !== 'playing') return;
       const n = this.toNorm(p.x, p.y);
       const last = this.current[this.current.length - 1];
       if (last && Math.hypot(n[0] - last[0], n[1] - last[1]) >= MIN_POINT_GAP) {
@@ -315,8 +318,8 @@ export class LatteScene extends Phaser.Scene {
         }
       }
     });
-    this.input.on('pointerup', () => {
-      if (!this.drawing) return;
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (!this.drawing || p !== this.drawPointer) return;
       this.drawing = false;
       if (this.current.length >= 2) this.collected.push(this.current);
       this.current = [];

@@ -26,6 +26,7 @@
 | 종목2 햄버거 쌓기 기획 | `product/event2-burger-stack.md` |
 | 팝콘·푸딩 시험 화면 | [실제 화면](qa/2026-12-29-trial-events.jpg) — D-044 |
 | 재료 나누기 화면·결정 | [실제 화면](qa/2026-12-29-sort-trial.jpg) — D-045·D-046 |
+| 주문 조립 속도 규칙 | [실제 화면](qa/2026-12-30-serve-speed.jpg) — D-048 |
 | 그릴 뒤집기 난이도 완화 | [실제 화면](qa/2026-12-30-grill-spacing.jpg) — D-047 |
 | 10종 종목 선택·대회 준비 화면 | [실제 화면](qa/2026-12-30-ten-events.jpg) — D-046 |
 | 종목7~10 기획(라테아트·롤말기·그릴뒤집기·면뽑기) | [product/events-7-10.md](product/events-7-10.md) — D-035(기획) |

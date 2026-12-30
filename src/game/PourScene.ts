@@ -58,6 +58,7 @@ export class PourScene extends Phaser.Scene {
   private totalScore = 0;
   private judged = 0;      // 손맛: 판정한 잔 수
   private flawed = false;  // 손맛: 퍼펙트가 아닌 판정이 하나라도 있었는가
+  private pourPointer = -1; // 따르기 시작한 손가락
   private pourStartMs = 0;
   private liveFill = 0;
   private athleteId = 'gimbap';
@@ -163,11 +164,13 @@ export class PourScene extends Phaser.Scene {
     this.startRound(0);
   }
 
-  private onDown(_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) {
-    if (!over.length) this.beginPour();
+  private onDown(p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) {
+    if (over.length || this.phase !== 'ready') return;
+    this.pourPointer = p.id;
+    this.beginPour();
   }
-  private onUp() {
-    this.stopPour();
+  private onUp(p: Phaser.Input.Pointer) {
+    if (p.id === this.pourPointer) this.stopPour(); // 다른 손가락을 떼도 계속 따른다
   }
 
   private beginPour() {

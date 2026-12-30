@@ -25,7 +25,8 @@ function perfectCeiling(seed: number): number {
   let total = 0;
   for (let r = 0; r < content.rounds.count; r++) {
     const round = makeServeRound(content, seed, r);
-    total += simulateRound(content, seed, r, perfectTaps(round)).score;
+    // 실수 없이, 모든 주문을 번개 기준보다 조금 일찍 끝낸 점수(D-048: 속도가 점수에 들어간다)
+    total += simulateRound(content, seed, r, perfectTaps(round), { timeLeft: round.orders.map(() => content.fastAt + 0.1) }).score;
   }
   return total;
 }
@@ -154,6 +155,35 @@ describe('판정(resolveOrder) — 순수', () => {
     const c0 = resolveOrder(content, round, 0, [...recipe], 0).score;
     const c5 = resolveOrder(content, round, 0, [...recipe], 5).score;
     expect(c5).toBeGreaterThan(c0);
+  });
+});
+
+describe('속도 점수(D-048)', () => {
+  const round = makeServeRound(content, 1, 2);
+  const recipe = round.orders[0].recipe;
+  const at = (left: number, taps = [...recipe]) => resolveOrder(content, round, 0, taps, 0, NEUTRAL_SERVE_MODS, left);
+
+  it('빨리 완성할수록 점수가 크다', () => {
+    expect(at(0.3).score).toBeGreaterThan(at(0.1).score);
+    expect(at(0.9).score).toBeGreaterThan(at(0.6).score);
+    expect(at(5)).toEqual(at(1)); // 비율은 0..1로 자른다
+  });
+  it('번개 서빙은 실수 없이 기준보다 일찍 끝냈을 때만', () => {
+    expect(at(content.fastAt).fast).toBe(true);
+    expect(at(content.fastAt - 0.01).fast).toBe(false);
+    expect(at(1, [(recipe[0] + 1) % round.palette, ...recipe]).fast).toBe(false);
+    expect(at(1, recipe.slice(1)).score).toBe(0);
+  });
+  it('버튼을 차례로 난타하면 아무리 빨라도 동메달을 못 딴다', () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      let total = 0;
+      for (let r = 0; r < content.rounds.count; r++) {
+        const target = makeServeRound(content, seed, r);
+        const taps = target.orders.map((o) => Array.from({ length: o.recipe.length * target.palette }, (_, i) => target.buttonOrder[i % target.palette]));
+        total += simulateRound(content, seed, r, taps, { timeLeft: taps.map(() => 0.9) }).score;
+      }
+      expect(serveMedal(content, total)).toBe('none');
+    }
   });
 });
 

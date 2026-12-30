@@ -13,7 +13,7 @@ import type { MedalTier } from './medal';
  *
  * 설계 원칙(CLAUDE.md 절대 금지선 준수):
  *  - Date.now() 금지. 모든 무작위성은 시드 RNG(xorshift32)에서. 입력(탭열)은 주입값.
- *  - 제한시간은 '렌더 레이어의 긴장 장치'일 뿐 — 엔진 점수는 탭 정확도/깔끔함만으로 매긴다(순수).
+ *  - 빠를수록 점수가 크다(D-048). 완성했을 때 남은 시간의 비율(0..1)을 씬이 주입하고, 엔진은 그 값만 쓴다(순수).
  *    시간 초과는 씬이 "미완성(빈/부분 탭열) 제출"로 모델링해 엔진에 넘긴다.
  *  - 렌더는 상태를 바꾸지 않음(sim/render 분리). 이 파일은 상태만 다룬다.
  *  - 텍스트/밸런스/수치는 전부 content JSON(SSOT). 여기엔 하드코딩 상수 없음.
@@ -30,6 +30,8 @@ export const ServeContentSchema = z.object({
     comboStep: z.number().nonnegative(),
     comboMax: z.number().nonnegative(),
     mistakePenalty: z.number().nonnegative(), // 잘못 탭 1회당 감점
+    speedPerRecipe: z.number().nonnegative(), // 남은 시간 비율 1일 때 레시피 1칸당 속도 점수
+    fastBonus: z.number().nonnegative(), // 번개 서빙(실수 0 + fastAt 이상 남기고 완성) 보너스
   }),
   statMods: z
     .object({
@@ -39,7 +41,10 @@ export const ServeContentSchema = z.object({
     })
     .optional(),
   medals: z.object({ gold: z.number(), silver: z.number(), bronze: z.number() }).optional(),
-  /** 제한시간 표시용(렌더 전용, 엔진 점수 불참여). 초 단위. */
+  fastAt: z.number().min(0).max(1), // 시간이 이 비율 이상 남았을 때 완성하면 번개 서빙
+  readSec: z.number().nonnegative(), // 주문표를 읽는 시간(주문마다 제한시간에 더한다)
+  graceSec: z.number().nonnegative(), // 새 주문이 뜬 직후 앞 주문의 남은 탭을 무시하는 시간
+  /** 레시피 1칸당 제한시간 기본값(초). */
   timePerRecipe: z.number().positive().optional(),
   /** 이 라운드(0-base) 이상부터 재료 버튼 위치를 셔플한다(근육기억 봉인 → 기억+탐색 난이도). */
   shuffleFromRound: z.number().int().nonnegative().optional(),
@@ -77,7 +82,7 @@ export interface ServeRound {
   orders: ServeOrder[];
   /** 화면 버튼 배치 → 재료 id 매핑. 표시 위치 p 의 버튼은 재료 buttonOrder[p]. 셔플 난이도 축. */
   buttonOrder: number[];
-  /** 이 라운드 레시피 1칸당 제한시간(초, 렌더 전용 압박). */
+  /** 이 라운드 레시피 1칸당 제한시간(초). */
   timePerRecipe: number;
 }
 
@@ -139,12 +144,18 @@ export function makeServeRound(content: ServeContent, seed: number, roundIndex: 
   return { index: roundIndex, palette, orders, buttonOrder, timePerRecipe };
 }
 
+/** 주문 하나의 제한시간(초). */
+export function orderSeconds(content: ServeContent, round: ServeRound, orderIndex: number): number {
+  return content.readSec + round.orders[orderIndex].recipe.length * round.timePerRecipe;
+}
+
 export interface ServeResult {
   index: number;
   recipeLen: number;
   mistakes: number; // 잘못 탭한 횟수
   completed: boolean; // 레시피를 끝까지 맞췄는가(시간 초과/중단이면 false)
   perfect: boolean; // 완성 + 실수 0
+  fast: boolean; // 번개 서빙(퍼펙트 + 시간을 fastAt 이상 남김)
   score: number;
 }
 
@@ -152,7 +163,7 @@ export interface ServeResult {
  * 한 주문을 탭열로 판정(순수).
  *  - taps 를 앞에서부터 보며, 현재 기대 재료와 같으면 전진, 다르면 mistake(+1, 전진 안 함).
  *  - 레시피 끝까지 전진하면 완성(completed). 완성 못 하면 0점·콤보 리셋.
- *  - 완성 점수 = (base + perRecipe·len + perfect?bonus + comboBonus) × scoreMult − mistake 감점(경감 반영). 하한 0.
+ *  - 완성 점수 = (base + perRecipe·len + 속도 점수 + perfect?bonus + fast?bonus + comboBonus) × scoreMult − mistake 감점(경감 반영). 하한 0.
  */
 export function resolveOrder(
   content: ServeContent,
@@ -161,6 +172,7 @@ export function resolveOrder(
   taps: number[],
   combo: number,
   mods: ServeMods = NEUTRAL_SERVE_MODS,
+  timeLeft = 0, // 완성 순간 남은 시간 비율(0..1)
 ): ServeResult {
   const recipe = round.orders[orderIndex].recipe;
   const s = content.scoring;
@@ -173,14 +185,17 @@ export function resolveOrder(
   }
   const completed = ptr >= recipe.length;
   if (!completed) {
-    return { index: orderIndex, recipeLen: recipe.length, mistakes, completed: false, perfect: false, score: 0 };
+    return { index: orderIndex, recipeLen: recipe.length, mistakes, completed: false, perfect: false, fast: false, score: 0 };
   }
   const perfect = mistakes === 0;
   const comboBonus = Math.min(s.comboMax, combo * s.comboStep);
-  const gross = s.base + s.perRecipe * recipe.length + (perfect ? s.perfectBonus + mods.perfectBonus : 0) + comboBonus;
+  const left = Math.min(1, Math.max(0, timeLeft));
+  const fast = perfect && left >= content.fastAt;
+  const gross = s.base + (s.perRecipe + s.speedPerRecipe * left) * recipe.length
+    + (perfect ? s.perfectBonus + mods.perfectBonus : 0) + (fast ? s.fastBonus : 0) + comboBonus;
   const penalty = mistakes * s.mistakePenalty * (1 - mods.forgive);
   const score = Math.max(0, Math.round(gross * mods.scoreMult - penalty));
-  return { index: orderIndex, recipeLen: recipe.length, mistakes, completed: true, perfect, score };
+  return { index: orderIndex, recipeLen: recipe.length, mistakes, completed: true, perfect, fast, score };
 }
 
 export interface RoundOutcome {
@@ -195,6 +210,7 @@ export interface RoundOutcome {
 
 export interface SimOptions {
   mods?: ServeMods;
+  timeLeft?: number[]; // 주문별 완성 순간의 남은 시간 비율(생략 시 0)
 }
 
 /**
@@ -222,7 +238,7 @@ export function simulateRound(
   const n = round.orders.length;
   for (let i = 0; i < n; i++) {
     const taps = tapsPerOrder[i] ?? [];
-    const r = resolveOrder(content, round, i, taps, combo, mods);
+    const r = resolveOrder(content, round, i, taps, combo, mods, opts.timeLeft?.[i] ?? 0);
     results.push(r);
     score += r.score;
     if (!r.completed) {

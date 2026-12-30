@@ -222,7 +222,8 @@
     "round": "라운드",
     "score": "점수",
     "best": "최고 기록",
-    "tap": "주문 순서대로 재료를 탭하세요",
+    "tap": "순서대로 빠르게 담아요",
+    "fastHint": "금색일 때 끝내면 보너스",
     "orderLabel": "주문",
     "timeout": "시간 초과!",
     "retry": "다시 서빙",
@@ -233,6 +234,7 @@
     "served": "완성!",
     "perfect": "퍼펙트!",
     "mistake": "앗! 틀렸다",
+    "fast": "번개 서빙!",
     "medal": {
       "gold": "금메달",
       "silver": "은메달",

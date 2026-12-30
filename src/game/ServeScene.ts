@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import {
   validateServeContent,
   makeServeRound,
+  orderSeconds,
   resolveOrder,
   serveMedal,
   servePointsToNext,
@@ -10,14 +11,13 @@ import {
   type ServeRound,
   type ServeMods,
 } from '../engine/serve';
-import { MENU_COLOR, SERVE_FEEDBACK } from './palette';
+import { MENU_COLOR, SERVE_FEEDBACK, TRIAL_FEEDBACK } from './palette';
 import { FONT, TEX, toInt } from './art';
 import { mountKitchenBackdrop, type KitchenBackdrop } from './kitchenBackdrop';
 import { CounterAthlete, preloadCounterAthlete } from './counterAthlete';
 import { paintTexture, preloadShelfPlate, shelveItem, showCounterResult } from './counterResult';
 import { loadFestivalArt, serveFeedback } from './festivalEventArt';
 import { DISH_SIZE, dishTop, drawDish } from './serveDish';
-import { bindMenuPress } from './menuPress';
 import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
 import rawServe from '../content/serve-order.json';
 import { preloadShelfArt } from './shelfArt';
@@ -35,6 +35,8 @@ const TICKET = { width: 648, top: 286, height: 214, inset: 28, chipY: 429, chipG
 const PALETTE_BUTTON = { height: 128, gap: 22, bottom: 1248 };
 const ROW_WIDTH = 632; // 재료 버튼 한 줄의 폭
 const DISH = { x: 430, y: 960, scale: 0.6, step: 480, lanes: 3, slide: 240, fade: 140 } as const; // 조립 중인 접시(그림 아랫변). step: 앞뒤 접시 간격
+
+const LATE_AT = 0.25; // 시간이 이 비율 밑으로 남으면 빨갛게 알린다
 
 type Phase = 'playing' | 'rounddone' | 'done';
 interface IngredientButton {
@@ -132,6 +134,7 @@ export class ServeScene extends Phaser.Scene {
   }
 
   create() {
+    if (this.input.manager.pointersTotal < 3) this.input.addPointer(3 - this.input.manager.pointersTotal); // 양손 엄지로 번갈아 탭
     this.kitchen = mountKitchenBackdrop(this, 'bg_clean', COUNTER_Y);
     this.athlete = new CounterAthlete(this, this.athleteId, {
       edgeY: COUNTER_Y, height: ATHLETE_HEIGHT, depth: D.athlete, reduceMotion: this.reduceMotion,
@@ -227,7 +230,7 @@ export class ServeScene extends Phaser.Scene {
       const icon = this.add.image(cx, cy, this.ingredientTexture(id)).setDisplaySize(96, 96);
       const zone = this.add.zone(cx, cy, bw, bh).setInteractive({ useHandCursor: true });
       zone.setData('ui', true);
-      bindMenuPress(zone, () => this.onTap(id));
+      zone.on('pointerdown', () => this.onTap(id)); // 속도 종목이라 손을 뗄 때가 아니라 누르는 순간 담는다
       this.buttonLayer.add([button.frame, icon, zone]);
       this.buttons.push(button);
     }
@@ -251,10 +254,9 @@ export class ServeScene extends Phaser.Scene {
   private beginOrder(dishDelay = 0) {
     this.taps = [];
     this.matched = 0;
-    const order = this.round.orders[this.orderIndex];
-    this.orderTime = order.recipe.length * this.round.timePerRecipe;
+    this.orderTime = orderSeconds(this.content, this.round, this.orderIndex);
     this.timeLeft = this.orderTime;
-    this.orderLabel.setText(`${COPY.orderLabel} ${this.orderIndex + 1}/${this.round.orders.length} · ${COPY.tap}`);
+    this.orderLabel.setText(`${COPY.orderLabel} ${this.orderIndex + 1}/${this.round.orders.length} · ${this.roundIndex + this.orderIndex === 0 ? COPY.tap : COPY.fastHint}`);
     this.drawOrder();
     this.freshDish(dishDelay);
   }
@@ -289,8 +291,8 @@ export class ServeScene extends Phaser.Scene {
   }
 
   private onTap(idx: number) {
-    if (this.phase !== 'playing') return;
     if (this.fb.isSoundOn()) this.fb.unlock();
+    if (this.phase !== 'playing' || this.orderTime - this.timeLeft < this.content.graceSec) return;
     const recipe = this.round.orders[this.orderIndex].recipe;
     this.taps.push(idx);
     const btn = this.buttons.find((b) => b.idx === idx);
@@ -319,7 +321,7 @@ export class ServeScene extends Phaser.Scene {
   }
 
   private completeOrder() {
-    const res = resolveOrder(this.content, this.round, this.orderIndex, this.taps, this.combo, this.mods);
+    const res = resolveOrder(this.content, this.round, this.orderIndex, this.taps, this.combo, this.mods, this.timeLeft / this.orderTime);
     this.totalScore += res.score;
     this.made[this.roundIndex] = [...this.round.orders[this.orderIndex].recipe];
     this.clearDish(true);
@@ -327,7 +329,7 @@ export class ServeScene extends Phaser.Scene {
     if (res.perfect) {
       this.combo += 1;
       this.judged += 1;
-      this.flashGrade(COPY.perfect, SERVE_FEEDBACK.perfect, 52, this.content.world.width / 2, 540);
+      this.flashGrade(res.fast ? COPY.fast : COPY.perfect, res.fast ? TRIAL_FEEDBACK.gold : SERVE_FEEDBACK.perfect, res.fast ? 60 : 50, this.content.world.width / 2, 540);
       this.fb.firePitched('serve_perfect', this.combo);
       this.orderFx('serve_fx_perfect');
     } else {
@@ -369,7 +371,7 @@ export class ServeScene extends Phaser.Scene {
     if (this.phase !== 'playing') return;
     this.timeLeft = Math.max(0, this.timeLeft - delta / 1000);
     this.drawTimer();
-    this.athlete.setMood(this.timeLeft < this.orderTime * 0.3 ? 'sad' : 'focus');
+    this.athlete.setMood(this.timeLeft < this.orderTime * LATE_AT ? 'sad' : 'focus');
     if (this.timeLeft <= 0) this.failOrder();
   }
 
@@ -380,8 +382,11 @@ export class ServeScene extends Phaser.Scene {
     const frac = this.orderTime > 0 ? this.timeLeft / this.orderTime : 0;
     const g = this.timerBar.clear();
     g.fillStyle(toInt(MENU_COLOR.inactive)).fillRoundedRect(x - w / 2, y, w, 18, 9);
-    const col = frac < 0.3 ? SERVE_FEEDBACK.mistake : MENU_COLOR.primary;
+    const { fastAt } = this.content;
+    const col = frac < LATE_AT ? SERVE_FEEDBACK.mistake : frac >= fastAt ? MENU_COLOR.brass : MENU_COLOR.primary;
     g.fillStyle(toInt(col)).fillRoundedRect(x - w / 2, y, Math.max(0, w * frac), 18, 9);
+    // 번개 서빙 경계: 막대가 이 눈금까지 줄기 전에 완성하면 보너스
+    g.fillStyle(toInt(MENU_COLOR.ink)).fillRoundedRect(x - w / 2 + w * fastAt - 3, y - 6, 6, 30, 3);
   }
 
   private orderFx(key: 'serve_fx_perfect' | 'serve_fx_mistake') {
