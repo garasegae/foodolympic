@@ -46,9 +46,10 @@
       "serve_complete": {"freq": 554, "freqTo": 831, "dur": 0.25, "gain": 0.10, "sampleGain": 0.51},
       "serve_perfect": {"freq": 698, "freqTo": 1245, "dur": 0.28, "gain": 0.11, "sampleGain": 0.55},
       "serve_mistake": {"freq": 245, "freqTo": 168, "dur": 0.16, "gain": 0.08, "sampleGain": 0.44},
-      "serve_timeout": {"freq": 440, "freqTo": 260, "dur": 0.23, "gain": 0.085, "sampleGain": 0.43}
+      "serve_timeout": {"freq": 440, "freqTo": 260, "dur": 0.23, "gain": 0.085, "sampleGain": 0.43},
+      "serve_swap": {"freq": 260, "freqTo": 620, "dur": 0.3, "gain": 0.08}
     },
-    "haptics": {"serve_tap": 8, "serve_complete": 17, "serve_perfect": [12, 24, 16], "serve_mistake": 15, "serve_timeout": [16, 26, 16]}
+    "haptics": {"serve_tap": 8, "serve_complete": 17, "serve_perfect": [12, 24, 16], "serve_mistake": 15, "serve_timeout": [16, 26, 16], "serve_swap": 15}
   },
   "latte": {
     "cues": {

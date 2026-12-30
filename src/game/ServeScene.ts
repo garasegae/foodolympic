@@ -36,6 +36,7 @@ const PALETTE_BUTTON = { height: 128, gap: 22, bottom: 1248 };
 const ROW_WIDTH = 632; // 재료 버튼 한 줄의 폭
 const DISH = { x: 430, y: 960, scale: 0.6, step: 480, lanes: 3, slide: 240, fade: 140 } as const; // 조립 중인 접시(그림 아랫변). step: 앞뒤 접시 간격
 
+const SWAP_NOTICE_Y = 716; // 등급·점수(540~603)와 접시 사이
 const LATE_AT = 0.25; // 시간이 이 비율 밑으로 남으면 빨갛게 알린다
 
 type Phase = 'playing' | 'rounddone' | 'done';
@@ -44,6 +45,7 @@ interface IngredientButton {
   cx: number;
   cy: number;
   width: number;
+  box: Phaser.GameObjects.Container;
   frame: Phaser.GameObjects.Graphics;
   release?: Phaser.Time.TimerEvent;
 }
@@ -77,6 +79,8 @@ export class ServeScene extends Phaser.Scene {
   private matched = 0; // 레시피에서 맞춘 칸 수(= pointer)
   private timeLeft = 0;
   private orderTime = 0;
+  private grace = 0; // 새 주문 직후 앞 주문의 남은 탭을 무시하는 시간(초)
+  private swapLeft = 0; // 버튼이 자리를 바꾸는 중이면 남은 시간(초)
 
   private readonly fb = serveFeedback;
   private roundText!: Phaser.GameObjects.Text;
@@ -196,6 +200,7 @@ export class ServeScene extends Phaser.Scene {
     this.roundIndex = index;
     this.combo = 0;
     this.orderIndex = 0;
+    this.swapLeft = 0;
     this.round = makeServeRound(this.content, this.seed, index);
     this.made[index] = [];
     this.phase = 'playing';
@@ -209,6 +214,23 @@ export class ServeScene extends Phaser.Scene {
     this.buttons.forEach((button) => button.release?.remove());
     this.buttonLayer.removeAll(true);
     this.buttons = [];
+    this.round.buttonOrder.forEach((id, p) => {
+      const { x: cx, y: cy, width: bw } = this.buttonSlot(p);
+      const button = { idx: id, cx, cy, width: bw, box: this.add.container(cx, cy), frame: this.add.graphics() };
+      this.drawButton(button, false);
+      // 표시 위치가 바뀌어도 주문표와 버튼은 같은 재료 id의 그림을 쓴다.
+      const icon = this.add.image(0, 0, this.ingredientTexture(id)).setDisplaySize(96, 96);
+      const zone = this.add.zone(0, 0, bw, PALETTE_BUTTON.height).setInteractive({ useHandCursor: true });
+      zone.setData('ui', true);
+      zone.on('pointerdown', () => this.onTap(id)); // 속도 종목이라 손을 뗄 때가 아니라 누르는 순간 담는다
+      button.box.add([button.frame, icon, zone]);
+      this.buttonLayer.add(button.box);
+      this.buttons.push(button);
+    });
+  }
+
+  /** 버튼 자리 p의 중심과 폭. */
+  private buttonSlot(p: number) {
     const palette = this.round.palette;
     const x = this.content.world.width / 2;
     const perRow = palette > 6 ? 4 : Math.min(3, palette); // 접시를 가리지 않게 두 줄까지만
@@ -216,34 +238,41 @@ export class ServeScene extends Phaser.Scene {
     const { height: bh, gap, bottom } = PALETTE_BUTTON;
     const bw = perRow > 3 ? (ROW_WIDTH - gap * 3) / 4 : (ROW_WIDTH - gap * 2) / 3;
     const topY = bottom - rows * bh - (rows - 1) * gap;
-    for (let p = 0; p < palette; p++) {
-      const row = Math.floor(p / perRow);
-      const inRow = Math.min(perRow, palette - row * perRow);
-      const col = p % perRow;
-      const rowW = inRow * bw + (inRow - 1) * gap;
-      const cx = x - rowW / 2 + bw / 2 + col * (bw + gap);
-      const cy = topY + bh / 2 + row * (bh + gap);
-      // 표시 위치가 바뀌어도 주문표와 버튼은 같은 재료 id의 그림을 쓴다.
-      const id = this.round.buttonOrder[p];
-      const button = { idx: id, cx, cy, width: bw, frame: this.add.graphics() };
-      this.drawButton(button, false);
-      const icon = this.add.image(cx, cy, this.ingredientTexture(id)).setDisplaySize(96, 96);
-      const zone = this.add.zone(cx, cy, bw, bh).setInteractive({ useHandCursor: true });
-      zone.setData('ui', true);
-      zone.on('pointerdown', () => this.onTap(id)); // 속도 종목이라 손을 뗄 때가 아니라 누르는 순간 담는다
-      this.buttonLayer.add([button.frame, icon, zone]);
-      this.buttons.push(button);
-    }
+    const row = Math.floor(p / perRow);
+    const inRow = Math.min(perRow, palette - row * perRow);
+    const rowW = inRow * bw + (inRow - 1) * gap;
+    return { x: x - rowW / 2 + bw / 2 + (p % perRow) * (bw + gap), y: topY + bh / 2 + row * (bh + gap), width: bw };
+  }
+
+  /** 라운드 중 버튼 자리를 바꾼다. 움직이는 동안 시간은 멈추고 탭은 받지 않는다. */
+  private swapButtons() {
+    const layout = this.round.layouts[this.orderIndex];
+    if (layout === this.round.layouts[this.orderIndex - 1]) return;
+    this.swapLeft = this.content.swapSec;
+    this.grace = 0; // 자리를 바꾸는 동안 이미 걸러졌다. 멈추면 바로 누를 수 있다
+    const duration = this.reduceMotion ? 0 : this.swapLeft * 1000 - 80;
+    this.fb.fire('serve_swap');
+    layout.forEach((id, p) => {
+      const button = this.buttons.find((b) => b.idx === id)!;
+      const { x, y } = this.buttonSlot(p);
+      button.cx = x;
+      button.cy = y;
+      if (duration) this.tweens.add({ targets: button.box, x, y, duration, ease: 'Sine.easeInOut' });
+      else button.box.setPosition(x, y);
+    });
+    const label = this.label(this.content.world.width / 2, SWAP_NOTICE_Y, COPY.swap, 50, D.fx + 3, TRIAL_FEEDBACK.gold)
+      .setStroke(MENU_COLOR.paper, 12);
+    this.time.delayedCall(this.swapLeft * 1000 + 150, () => label.destroy());
   }
 
   private ingredientTexture(index: number): string {
     return `serve_ingredient_${this.content.ingredients[index]}`;
   }
 
-  private drawButton({ frame, cx, cy, width: w }: IngredientButton, pressed: boolean) {
+  private drawButton({ frame, width: w }: Pick<IngredientButton, 'frame' | 'width'>, pressed: boolean) {
     const { height: h } = PALETTE_BUTTON;
-    const left = cx - w / 2;
-    const top = cy - h / 2;
+    const left = -w / 2;
+    const top = -h / 2;
     frame.clear();
     frame.fillStyle(toInt(MENU_COLOR.shadow), 0.28).fillRoundedRect(left, top + 6, w, h, 22);
     frame.fillStyle(toInt(pressed ? MENU_COLOR.courtTint : MENU_COLOR.paper)).fillRoundedRect(left, top, w, h, 22);
@@ -254,11 +283,13 @@ export class ServeScene extends Phaser.Scene {
   private beginOrder(dishDelay = 0) {
     this.taps = [];
     this.matched = 0;
+    this.grace = this.content.graceSec;
     this.orderTime = orderSeconds(this.content, this.round, this.orderIndex);
     this.timeLeft = this.orderTime;
     this.orderLabel.setText(`${COPY.orderLabel} ${this.orderIndex + 1}/${this.round.orders.length} · ${this.roundIndex + this.orderIndex === 0 ? COPY.tap : COPY.fastHint}`);
     this.drawOrder();
     this.freshDish(dishDelay);
+    if (this.orderIndex > 0) this.swapButtons();
   }
 
   // 현재 주문의 레시피를 재료 칩 행으로 그린다(맞춘 칸은 체크 표시).
@@ -292,7 +323,7 @@ export class ServeScene extends Phaser.Scene {
 
   private onTap(idx: number) {
     if (this.fb.isSoundOn()) this.fb.unlock();
-    if (this.phase !== 'playing' || this.orderTime - this.timeLeft < this.content.graceSec) return;
+    if (this.phase !== 'playing' || this.swapLeft > 0 || this.orderTime - this.timeLeft < this.grace) return;
     const recipe = this.round.orders[this.orderIndex].recipe;
     this.taps.push(idx);
     const btn = this.buttons.find((b) => b.idx === idx);
@@ -369,7 +400,8 @@ export class ServeScene extends Phaser.Scene {
 
   update(_t: number, delta: number) {
     if (this.phase !== 'playing') return;
-    this.timeLeft = Math.max(0, this.timeLeft - delta / 1000);
+    if (this.swapLeft > 0) this.swapLeft = Math.max(0, this.swapLeft - delta / 1000);
+    else this.timeLeft = Math.max(0, this.timeLeft - delta / 1000);
     this.drawTimer();
     this.athlete.setMood(this.timeLeft < this.orderTime * LATE_AT ? 'sad' : 'focus');
     if (this.timeLeft <= 0) this.failOrder();

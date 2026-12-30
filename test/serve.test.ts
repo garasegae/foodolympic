@@ -109,6 +109,24 @@ describe('난이도 축 — 버튼 셔플 + 제한시간 단축', () => {
       expect(round.buttonOrder.length).toBe(round.palette);
     }
   });
+  it('라운드 중 자리 바꾸기: 정한 주문마다 모든 버튼이 옮겨지고, 그 사이에는 그대로다', () => {
+    expect(content.rounds.tiers.some((t) => t.swapEvery > 0)).toBe(true);
+    for (let seed = 1; seed <= 50; seed++) {
+      for (let r = 0; r < content.rounds.count; r++) {
+        const { swapEvery } = content.rounds.tiers[r];
+        const round = makeServeRound(content, seed, r);
+        expect(round.layouts.length).toBe(round.orders.length);
+        expect(round.layouts[0]).toEqual(round.buttonOrder);
+        for (let o = 1; o < round.layouts.length; o++) {
+          const [before, after] = [round.layouts[o - 1], round.layouts[o]];
+          if (swapEvery > 0 && o % swapEvery === 0) {
+            expect([...after].sort((a, b) => a - b)).toEqual([...Array(round.palette).keys()]);
+            after.forEach((id, p) => expect(id).not.toBe(before[p]));
+          } else expect(after).toEqual(before);
+        }
+      }
+    }
+  });
   it('buttonOrder는 시드의 순수 함수(같은 시드 → 같은 셔플)', () => {
     const r = content.rounds.count - 1;
     expect(makeServeRound(content, 321, r).buttonOrder).toEqual(makeServeRound(content, 321, r).buttonOrder);

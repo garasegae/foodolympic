@@ -44,6 +44,7 @@ export const ServeContentSchema = z.object({
   fastAt: z.number().min(0).max(1), // 시간이 이 비율 이상 남았을 때 완성하면 번개 서빙
   readSec: z.number().nonnegative(), // 주문표를 읽는 시간(주문마다 제한시간에 더한다)
   graceSec: z.number().nonnegative(), // 새 주문이 뜬 직후 앞 주문의 남은 탭을 무시하는 시간
+  swapSec: z.number().nonnegative(), // 버튼 자리 바꾸기에 걸리는 시간(이 동안 시간은 멈추고 탭은 무시)
   /** 레시피 1칸당 제한시간 기본값(초). */
   timePerRecipe: z.number().positive().optional(),
   /** 이 라운드(0-base) 이상부터 재료 버튼 위치를 셔플한다(근육기억 봉인 → 기억+탐색 난이도). */
@@ -57,6 +58,7 @@ export const ServeContentSchema = z.object({
           lenMin: z.number().int().positive(), // 레시피 길이 하한
           lenMax: z.number().int().positive(), // 레시피 길이 상한
           palette: z.number().int().min(2), // 쓰는 재료 버튼 수(ingredients 앞에서부터)
+          swapEvery: z.number().int().nonnegative(), // 주문 이만큼마다 버튼 자리를 바꾼다(0=라운드 내내 고정)
           /** 이 라운드의 레시피 1칸당 제한시간(초). 생략 시 content.timePerRecipe. 후반일수록 짧혀 압박↑. */
           timePerRecipe: z.number().positive().optional(),
         }),
@@ -82,6 +84,8 @@ export interface ServeRound {
   orders: ServeOrder[];
   /** 화면 버튼 배치 → 재료 id 매핑. 표시 위치 p 의 버튼은 재료 buttonOrder[p]. 셔플 난이도 축. */
   buttonOrder: number[];
+  /** 주문별 버튼 배치. layouts[0]은 buttonOrder이고, 자리를 바꾸는 주문부터 달라진다. */
+  layouts: number[][];
   /** 이 라운드 레시피 1칸당 제한시간(초). */
   timePerRecipe: number;
 }
@@ -140,8 +144,21 @@ export function makeServeRound(content: ServeContent, seed: number, roundIndex: 
       buttonOrder[j] = tmp;
     }
   }
+  // 라운드 중 자리 바꾸기: 한 바퀴 도는 순열(Sattolo)이라 모든 버튼이 반드시 자리를 옮긴다.
+  const layouts = [buttonOrder];
+  for (let o = 1; o < tier.orders; o++) {
+    let layout = layouts[o - 1];
+    if (tier.swapEvery > 0 && o % tier.swapEvery === 0) {
+      layout = [...layout];
+      for (let i = palette - 1; i > 0; i--) {
+        const j = rng.int(i);
+        [layout[i], layout[j]] = [layout[j], layout[i]];
+      }
+    }
+    layouts.push(layout);
+  }
   const timePerRecipe = tier.timePerRecipe ?? content.timePerRecipe ?? 1.6;
-  return { index: roundIndex, palette, orders, buttonOrder, timePerRecipe };
+  return { index: roundIndex, palette, orders, buttonOrder, layouts, timePerRecipe };
 }
 
 /** 주문 하나의 제한시간(초). */
@@ -295,6 +312,6 @@ export function hashServe(round: ServeRound): number {
     push(o.recipe.length);
     for (const step of o.recipe) push(step + 1);
   }
-  for (const b of round.buttonOrder) push(b + 1); // 버튼 셔플도 결정론 상태의 일부
+  for (const layout of round.layouts) for (const b of layout) push(b + 1); // 버튼 배치도 결정론 상태의 일부
   return h >>> 0;
 }
