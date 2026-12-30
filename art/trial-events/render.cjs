@@ -1,4 +1,4 @@
-// node render.cjs → 팝콘 잡기·재료 나누기(+보관 중인 푸딩 나르기) 그림을 SVG로 쓰고 투명 PNG로 굽는다. 화풍은 art/result-shelf와 같다.
+// node render.cjs → 팝콘 잡기·재료 나누기·리듬 떡메(+보관 중인 푸딩 나르기) 그림을 SVG로 쓰고 투명 PNG로 굽는다. 화풍은 art/result-shelf와 같다.
 // webp 변환: python3 -c "import glob; from PIL import Image; [Image.open(f).save(f[:-3]+'webp',quality=90,method=6) for f in glob.glob('*.png')]" && rm *.png
 const { createRequire } = require('module');
 const fs = require('fs');
@@ -58,6 +58,11 @@ const crateA = crateFront('#d8503f', '#fff1e4');
 const crateB = crateFront('#3f7fc4', '#eef5ff');
 const belt = svg(190, 440, `<defs>${grad('bl', ['#3d464d', '#566169', '#3d464d'], 'x1="0" y1="0" x2="1" y2="0"')}</defs><rect x="10" y="12" width="176" height="426" rx="26" fill="#5b3416" opacity=".25"/><rect x="4" y="4" width="182" height="428" rx="26" fill="#2c8159" stroke="#174f36" stroke-width="5"/><rect x="20" y="16" width="150" height="404" rx="14" fill="url(#bl)"/><path d="M12 30 V400" stroke="#c9f0d8" stroke-width="4" stroke-linecap="round" opacity=".55"/>`);
 const slat = svg(150, 44, '<path d="M8 22 H142" stroke="#2b3238" stroke-width="5" stroke-linecap="round"/><path d="M8 27 H142" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".16"/>');
+// 리듬 떡메: 두 줄 홈이 파인 떡판과 '덕' 떡(쿵 떡은 FOOD-D001 rhythm_note를 쓴다)
+const groove = (x, edge, tint) => `<rect x="${x - 47}" y="24" width="94" height="664" rx="40" fill="${tint}" stroke="${edge}" stroke-width="5"/><path d="M${x - 34} 70 V640" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".16"/>`;
+const board = svg(250, 712, `<defs>${grad('rb', ['#2f8f63', '#1f6b4a'])}</defs><rect x="8" y="10" width="238" height="700" rx="44" fill="#173a28" opacity=".28"/><rect x="4" y="4" width="238" height="700" rx="44" fill="url(#rb)" stroke="#123c29" stroke-width="6"/><path d="M22 50 V640" stroke="#c9f0d8" stroke-width="4" stroke-linecap="round" opacity=".4"/>${groove(71, '#7d2417', '#5a3a30')}${groove(175, '#19446f', '#2f4358')}`);
+const LEAF = Array.from({ length: 8 }, (_, i) => { const a = (i * 45 - 90) * Math.PI / 180, b = a + Math.PI / 8; const p = (r, t) => `${(120 + r * Math.cos(t)).toFixed(1)} ${(120 + r * Math.sin(t)).toFixed(1)}`; return `${i ? 'L' : 'M'}${p(112, a)} L${p(92, b)}`; }).join(' ') + 'Z';
+const deok = svg(240, 240, `<defs>${glow('dl', ['#7db9ee', '#2f74b8'])}${glow('dd', ['#fffdf4', '#f1e4cb', '#dcc6a0'])}</defs><path d="${LEAF}" fill="url(#dl)" stroke="#19446f" stroke-width="7" stroke-linejoin="round"/><circle cx="120" cy="120" r="76" fill="url(#dd)" stroke="#8f6f49" stroke-width="5"/><path d="M72 108 Q82 74 114 66" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".9"/>`);
 const shine = svg(200, 200, `<defs>${glow('sg', ['#fff6c0', '#ffd23f', '#ffd23f00'], 'cx=".5" cy=".5" r=".5"')}</defs><circle cx="100" cy="100" r="98" fill="url(#sg)"/>${STAR(162, 42, 24)}${STAR(36, 150, 18)}${STAR(44, 44, 13)}`);
 const food = (name, x, y, s) => `<image x="${x}" y="${y}" width="${s}" height="${s}" href="data:image/png;base64,${fs.readFileSync(`${__dirname}/../_inbox/FOOD-F001/assets/catch_item_${name}.png`).toString('base64')}"/>`;
 const arrow = (d) => `<path d="${d}" fill="#fffaf0" stroke="#174f36" stroke-width="7" stroke-linejoin="round"/>`;
@@ -68,6 +73,7 @@ const art = {
   pop_plain_a: plain, pop_plain_b: plainB, pop_gold: gold, pop_burnt: burnt, pop_kernel: kernel,
   pop_pan: pan, pop_tub_back: tubBack, pop_tub_front: tubFront,
   sort_crate_back: crateBack, sort_crate_a: crateA, sort_crate_b: crateB, sort_belt: belt, sort_slat: slat, sort_shine: shine,
+  rhythm_board: board, rhythm_deok: deok,
   hub_sort: svg(300, 280, at(78, 186, 0.6, crateBack) + food('apple', 38, 92, 84) + at(78, 186, 0.6, crateA) + food('apple', 53, 183, 50) + at(222, 186, 0.6, crateBack) + food('blueberry', 180, 92, 84) + at(222, 186, 0.6, crateB) + food('blueberry', 197, 183, 50)
     + arrow('M104 28 L104 44 L142 44 L142 64 L104 64 L104 80 L74 54Z') + arrow('M196 28 L196 44 L158 44 L158 64 L196 64 L196 80 L226 54Z')),
   hub_pudding: svg(300, 280, plate + at(150, 158, 0.95, pudding) + at(150, 52, 0.8, cherry)),

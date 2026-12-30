@@ -12,13 +12,18 @@
   },
   "rhythm": {
     "cues": {
-      "rhythm_good": {"freq": 190, "freqTo": 120, "dur": 0.10, "gain": 0.11, "sampleGain": 0.51},
       "rhythm_perfect": {"freq": 300, "freqTo": 165, "dur": 0.13, "gain": 0.13, "sampleGain": 0.61},
       "rhythm_miss": {"freq": 235, "freqTo": 142, "dur": 0.10, "gain": 0.065, "sampleGain": 0.38},
       "rhythm_round": {"freq": 392, "freqTo": 784, "dur": 0.24, "gain": 0.11, "sampleGain": 0.52},
-      "rhythm_beat": {"freq": 590, "freqTo": 481, "dur": 0.05, "gain": 0.045, "sampleGain": 0.28}
+      "rhythm_beat": {"freq": 590, "freqTo": 481, "dur": 0.05, "gain": 0.045, "sampleGain": 0.28},
+      "rhythm_kung": {"freq": 215, "freqTo": 100, "dur": 0.22, "gain": 0.36, "layers": [{"ratio": 2.1, "dur": 0.12, "gain": 0.16}], "noise": {"freq": 700, "q": 0.7, "dur": 0.035, "gain": 0.3}},
+      "rhythm_deok": {"type": "triangle", "freq": 640, "freqTo": 420, "dur": 0.07, "gain": 0.2, "noise": {"freq": 2300, "q": 0.8, "dur": 0.08, "gain": 0.5}},
+      "rhythm_buk": {"freq": 140, "freqTo": 66, "dur": 0.3, "gain": 0.26, "layers": [{"ratio": 2.2, "dur": 0.1, "gain": 0.09}], "noise": {"freq": 420, "q": 0.7, "dur": 0.04, "gain": 0.16}},
+      "rhythm_rim": {"type": "triangle", "freq": 1250, "dur": 0.025, "gain": 0.04, "noise": {"freq": 3800, "q": 1.2, "dur": 0.03, "gain": 0.14}},
+      "rhythm_jing": {"freq": 164, "freqTo": 160, "dur": 2.2, "gain": 0.16, "attack": 0.02, "layers": [{"ratio": 2.02, "dur": 1.5, "gain": 0.07}, {"ratio": 2.98, "dur": 0.9, "gain": 0.04}]},
+      "rhythm_pluck": {"type": "triangle", "freq": 293.66, "dur": 0.55, "gain": 0.13, "attack": 0.003, "layers": [{"ratio": 2, "dur": 0.22, "gain": 0.05}, {"ratio": 3, "dur": 0.1, "gain": 0.025}]}
     },
-    "haptics": {"rhythm_good": 12, "rhythm_perfect": [14, 25, 18], "rhythm_miss": 16, "rhythm_round": [12, 34, 24]}
+    "haptics": {"rhythm_kung": 14, "rhythm_deok": 9, "rhythm_perfect": [14, 25, 18], "rhythm_miss": 16, "rhythm_round": [12, 34, 24]}
   },
   "slice": {
     "cues": {

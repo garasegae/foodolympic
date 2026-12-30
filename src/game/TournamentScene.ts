@@ -3,7 +3,7 @@ import { MENU_COLOR } from './palette';
 import { FONT, TEX, toInt } from './art';
 import { collectionFrame, displayCostume, loadCollectionArt, portrait } from './collectionArt';
 import { mountFestivalBackdrop } from './festivalBackdrop';
-import { loadFestivalArt } from './festivalEventArt';
+import { loadFestivalArt, rhythmFeedback } from './festivalEventArt';
 import { bindMenuPress } from './menuPress';
 import { burgerTexture } from './burgerArt';
 import { validateCharacters } from '../engine/characters';
@@ -194,6 +194,9 @@ export class TournamentScene extends Phaser.Scene {
       seed, athleteId: this.selectedId, mode: this.mode, idx: 0,
       events: tournamentEvents(seed), results: [],
     };
+    // 반주는 첫 탭보다 먼저 울려야 하므로 여기서 미리 연다(iOS는 누르는 순간에만 열린다)
+    rhythmFeedback.refreshPreferences();
+    if (rhythmFeedback.isSoundOn()) rhythmFeedback.unlock();
     startTournamentEvent(this, ctx);
   }
 

@@ -1,19 +1,23 @@
 {
   "world": { "width": 720, "height": 1280 },
-  "windows": { "perfect": 0.07, "good": 0.15 },
-  "scoring": { "base": 30, "perfectBonus": 90, "goodFactor": 0.4, "comboStep": 15, "comboMax": 150 },
-  "statMods": { "perfectWindowSpan": 0.05, "goodWindowSpan": 0.08, "scoreMultSpan": 0.3 },
-  "medals": { "gold": 5900, "silver": 3700, "bronze": 2950 },
+  "windows": { "perfect": 0.06, "good": 0.13 },
+  "scoring": { "perfect": 100, "good": 50, "comboStep": 3, "comboMax": 60, "strayPenalty": 25 },
+  "medals": { "gold": 18000, "silver": 14500, "bronze": 9000 },
   "rounds": {
     "count": 5,
-    "beatsPerRound": 8,
-    "leadIn": 1.2,
+    "countInBeats": 4,
+    "approachSec": 1.4,
     "tiers": [
-      { "bpm": 80 },
-      { "bpm": 95 },
-      { "bpm": 110 },
-      { "bpm": 125 },
-      { "bpm": 140 }
+      { "bpm": 84, "beatsPerBar": 4, "stepsPerBeat": 2, "bars": 3,
+        "patterns": ["K.K.D...", "K.D.K.D.", "K.K.D.D.", "K.D.D.K."], "finish": "K.K.KDK." },
+      { "bpm": 88, "beatsPerBar": 4, "stepsPerBeat": 3, "bars": 4,
+        "patterns": ["K..D..K.DK..", "K.DK..D..K..", "K..K.DK..D..", "K..D.KD..K.."], "finish": "K.DK.DK..T.." },
+      { "bpm": 102, "beatsPerBar": 4, "stepsPerBeat": 3, "bars": 4,
+        "patterns": ["T..D..K.DK..", "T..K.DK..D..", "T.DK.DK..D..", "T.DKD.K..D..", "K.DK..T..D.."], "finish": "T.DK.DK..T.." },
+      { "bpm": 122, "beatsPerBar": 4, "stepsPerBeat": 2, "bars": 5,
+        "patterns": ["T.T.DKD.", "K.DKD.K.", ".KDK.KD.", "T.DK.DK.", "KDK.KDT.", "T..D.KDK"], "finish": "KDKDT.T." },
+      { "bpm": 112, "beatsPerBar": 4, "stepsPerBeat": 4, "bars": 5,
+        "patterns": ["T...K.DKD...K.D.", "K.KDK...T.D.KDK.", "T..D..K.DKD.K...", "K.D.KDK...D.T...", "..KDK.D.T...DKD."], "finish": "K.DKD.K.KDKD.T.." }
     ]
   }
 }

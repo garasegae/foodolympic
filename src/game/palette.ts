@@ -35,6 +35,11 @@ export const RHYTHM_FEEDBACK = {
   perfect: '#8a5507',
   good: '#176a51',
   miss: '#a04a35',
+  kung: '#cf4a36',
+  kungEdge: '#7d2417',
+  deok: '#2f74b8',
+  deokEdge: '#19446f',
+  hot: '#fff0b0',
 } as const;
 
 export const SLICE_FEEDBACK = {

@@ -3,13 +3,15 @@
 // 값(주파수·길이·진동 패턴)은 content.audio(SSOT)에서 주입 — 코드 하드코딩 금지.
 
 export interface CueDef {
-  type?: OscillatorType;   // 파형(기본 sine)
+  type?: string;           // 파형 OscillatorType(기본 sine)
   freq: number;            // 시작 주파수(Hz)
   freqTo?: number;         // 끝 주파수(글라이드, 없으면 고정)
   dur: number;             // 길이(초)
   gain?: number;           // 피크 음량(기본 0.18)
   attack?: number;         // 어택(초, 기본 0.004)
   sampleGain?: number;     // 실제 샘플(파일) 재생 시 음량 배수(기본 0.8)
+  layers?: { ratio: number; dur: number; gain: number }[]; // 같은 파형의 배음(기본 주파수의 ratio배)
+  noise?: { freq: number; q: number; dur: number; gain: number }; // 북가죽·채 소리용 잡음(대역 필터)
 }
 
 // 큐 이름 → 코덱별 샘플 URL. 해당 큐에 샘플이 있으면 합성 대신 샘플을 재생한다.
@@ -53,6 +55,7 @@ export class FeedbackBus {
   private readonly crowdCooldownS: number;
   private readonly comboPitchSemi: number;
   private readonly comboPitchMax: number;
+  private noiseBuf?: AudioBuffer;
   private lastCrowdS = -1; // 마지막 관중 큐 재생 시각(초). 재트리거 쿨다운용.
 
   constructor(cfg?: AudioConfig, sampleSources?: SampleSources, mix?: MixConfig) {
@@ -126,46 +129,87 @@ export class FeedbackBus {
     this.playCue(name);
   }
 
-  private playCue(name: string, pitch = 1): void {
+  /** 반주를 맞출 오디오 시각(초). 소리가 꺼졌거나 아직 열리지 않았으면 undefined. */
+  get audioNow(): number | undefined {
+    return this.soundOn && this.ctx?.state === 'running' ? this.ctx.currentTime : undefined;
+  }
+
+  /** 소리를 낸 뒤 실제로 귀에 닿기까지 걸리는 시간(초). 기기가 알려 주지 않으면 0. */
+  get audioLatency(): number {
+    return this.ctx?.outputLatency || this.ctx?.baseLatency || 0;
+  }
+
+  /** 정해진 오디오 시각에 큐를 예약한다(반주용, 햅틱 없음). */
+  playAt(name: string, at: number, pitch = 1, gain = 1): void {
+    if (this.audioNow === undefined) return;
+    this.playCue(name, pitch, gain, at);
+  }
+
+  private playCue(name: string, pitch = 1, gain = 1, at?: number): void {
     if (!this.soundOn || !this.ctx || !this.master) return;
+    const t0 = Math.max(at ?? 0, this.ctx.currentTime);
     // 실제 샘플이 디코드돼 있으면 샘플 우선 재생(발사음 등). 없으면 합성.
     const buf = this.samples[name];
-    if (buf) { this.playSample(buf, this.cues[name]?.sampleGain ?? 0.8, pitch); return; }
+    if (buf) { this.playSample(buf, (this.cues[name]?.sampleGain ?? 0.8) * gain, pitch, t0); return; }
     const cue = this.cues[name];
     if (!cue) return;
-    const ctx = this.ctx;
-    const t0 = ctx.currentTime;
-    const dur = Math.max(0.02, cue.dur);
-    const peak = cue.gain ?? 0.18;
-    const atk = Math.min(cue.attack ?? 0.004, dur * 0.5);
+    this.tone(cue, t0, pitch, cue.dur, (cue.gain ?? 0.18) * gain);
+    for (const l of cue.layers ?? []) this.tone(cue, t0, pitch * l.ratio, l.dur, l.gain * gain);
+    if (cue.noise) this.noise(cue.noise, t0, gain);
+  }
 
-    const osc = ctx.createOscillator();
-    osc.type = cue.type ?? 'sine';
-    osc.frequency.setValueAtTime(cue.freq * pitch, t0);
-    if (cue.freqTo && cue.freqTo > 0) {
-      osc.frequency.exponentialRampToValueAtTime(cue.freqTo * pitch, t0 + dur);
-    }
-    const g = ctx.createGain();
+  /** 짧게 치솟았다 사그라드는 음량 곡선. */
+  private envelope(t0: number, length: number, peak: number, attack: number): GainNode {
+    const g = this.ctx!.createGain();
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(peak, t0 + atk);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(g).connect(this.master);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t0 + Math.min(attack, length * 0.5));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + length);
+    g.connect(this.master!);
+    return g;
+  }
+
+  private tone(cue: CueDef, t0: number, pitch: number, length: number, peak: number): void {
+    const dur = Math.max(0.02, length);
+    const osc = this.ctx!.createOscillator();
+    osc.type = (cue.type ?? 'sine') as OscillatorType;
+    osc.frequency.setValueAtTime(cue.freq * pitch, t0);
+    if (cue.freqTo && cue.freqTo > 0) osc.frequency.exponentialRampToValueAtTime(cue.freqTo * pitch, t0 + dur);
+    const g = this.envelope(t0, dur, peak, cue.attack ?? 0.004);
+    osc.connect(g);
     osc.start(t0);
     osc.stop(t0 + dur + 0.02);
     osc.onended = () => { osc.disconnect(); g.disconnect(); };
   }
 
+  private noise(def: NonNullable<CueDef['noise']>, t0: number, gain: number): void {
+    const ctx = this.ctx!;
+    if (!this.noiseBuf) {
+      this.noiseBuf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate / 2), ctx.sampleRate);
+      const data = this.noiseBuf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = def.freq;
+    band.Q.value = def.q;
+    const g = this.envelope(t0, def.dur, def.gain * gain, 0.002);
+    src.connect(band).connect(g);
+    src.start(t0, 0, def.dur + 0.02);
+    src.onended = () => { src.disconnect(); band.disconnect(); g.disconnect(); };
+  }
+
   // 디코드된 샘플 1발 재생(렌더 전용). 믹스 음량은 content의 sampleGain으로 조정.
-  private playSample(buf: AudioBuffer, gain: number, pitch = 1): void {
-    if (!this.ctx || !this.master) return;
-    const ctx = this.ctx;
+  private playSample(buf: AudioBuffer, gain: number, pitch: number, t0: number): void {
+    const ctx = this.ctx!;
     const src = ctx.createBufferSource();
     src.buffer = buf;
     if (pitch !== 1) src.playbackRate.value = pitch;
     const g = ctx.createGain();
     g.gain.value = gain;
-    src.connect(g).connect(this.master);
-    src.start();
+    src.connect(g).connect(this.master!);
+    src.start(t0);
     src.onended = () => { src.disconnect(); g.disconnect(); };
   }
 

@@ -40,7 +40,7 @@ export function stagePanel(scene: Phaser.Scene, x: number, y: number, width: num
 }
 
 export interface StageHudOpts {
-  event: 'pudding' | 'popcorn' | 'sort';
+  event: 'pudding' | 'popcorn' | 'sort' | 'rhythm';
   copy: { title: string; round: string; score: string; combo: string };
   rounds: number;
   fb: FeedbackBus;

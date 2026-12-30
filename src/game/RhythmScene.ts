@@ -1,431 +1,400 @@
 import Phaser from 'phaser';
 import {
-  validateRhythmContent,
-  makeRhythmRound,
-  resolveBeat,
-  rhythmMedal,
-  rhythmPointsToNext,
-  NEUTRAL_RHYTHM_MODS,
-  type RhythmContent,
-  type RhythmRound,
-  type RhythmMods,
-  type Grade,
+  validateRhythmContent, makeRhythmRound, startRhythmRun, tapRhythm, sweepRhythm, rhythmMedal, rhythmPointsToNext, BEAT_LANES,
+  type BeatLane, type RhythmContent, type RhythmRound, type RhythmRun,
 } from '../engine/rhythm';
 import { MENU_COLOR, RHYTHM_FEEDBACK } from './palette';
-import { FONT, TEX, toInt } from './art';
-import { applyFestivalPivot, loadFestivalArt, rhythmArt, rhythmFeedback } from './festivalEventArt';
+import { TEX, toInt } from './art';
+import { applyFestivalPivot, loadFestivalArt, rhythmFeedback } from './festivalEventArt';
 import { mountKitchenBackdrop, type KitchenBackdrop } from './kitchenBackdrop';
 import { CounterAthlete, preloadCounterAthlete } from './counterAthlete';
 import { preloadShelfPlate, shelveItem, showCounterResult } from './counterResult';
 import { attachPlayClock, type PlayClock } from './playClock';
-import { EVENT_HEADER, preloadEventHeader, createEventHeaderControls } from './pause';
-import rawRhythm from '../content/rhythm-pound.json';
+import { preloadEventHeader } from './pause';
 import { preloadShelfArt } from './shelfArt';
-import menu from '../content/menu.json';
+import { preloadTrialArt } from './trialArt';
+import { StageHud, preloadStageShared, readBestScore, stageLabel, writeBestScore } from './eventStage';
+import { RHYTHM_MUSIC, RhythmPlayer, scoreRound } from './rhythmMusic';
 import { reportTournamentResult, type TournamentCtx } from './tournamentFlow';
 import { getActiveAthlete, recordAthleteResults } from '../meta/economy';
 import { JUICE } from './juice';
+import rawRhythm from '../content/rhythm-pound.json';
+import menu from '../content/menu.json';
 
 const BEST_KEY = 'foodolympic.rhythm.best.v1';
-const COUNTER_Y = 1018;       // 조리대 끝선
-const ATHLETE_HEIGHT = 350;  // 원화 한 변의 표시 크기
-const LANE = rhythmArt.laneWorld;
-const [malletX] = rhythmArt.malletGripWorld;
-const MALLET_REST = { x: 218, y: LANE.hitY - 10, angle: -3 }; // 선수가 손에 쥐고 세운 자세
+const COPY = menu.rhythm;
+const COUNTER_Y = 1018;
+const CENTER = 360;
+const D = { athlete: 2, tap: 3, board: 8, grid: 9, mortar: 12, socket: 13, link: 15, note: 16, mallet: 20, pad: 30, fx: 60, done: 200 };
+const LANE_X: Record<BeatLane, number> = { kung: 308, deok: 412 };
+const BOARD = { x: 361, y: 286, w: 250, h: 712 } as const;
+const TOP_Y = 330;            // 떡이 나타나는 높이
+const HIT_Y = 936;            // 떡이 절구에 닿는 높이
+const NOTE = 94;
+const MORTAR = { y: 978, w: 300, h: 284 } as const;
+const PAD = { x: { kung: 108, deok: 612 }, y: 1136, w: 184, h: 132 } as const;
+const MALLET = { w: 139, h: 286, rest: { x: 186, y: 960, angle: -5 }, hit: { x: 74, y: 946, angle: 90 } } as const;
+const JUDGE = { x: 600, y: 800 } as const;
+const TAP_TOP = 290;          // 이 아래 화면 절반 전체가 버튼
+const MAX_EVENT_LAG = 0.05;   // 누른 순간과 마지막 프레임의 시차 보정 한도(초)
+const NOTE_TEX: Record<BeatLane, string> = { kung: 'rhythm_note', deok: 'rhythm_deok' };
+const KEYS: Record<string, BeatLane> = { ArrowLeft: 'kung', KeyF: 'kung', ArrowRight: 'deok', KeyJ: 'deok' };
 // 결과 접시에 쌓는 삼색 찹쌀떡. 아래 줄부터, 맞닿은 떡끼리 색이 겹치지 않게 둔다.
 const CAKE_ROWS = [
   ['cake_white', 'cake_pink', 'cake_green', 'cake_white'],
   ['cake_green', 'cake_white', 'cake_pink'],
   ['cake_pink'],
 ] as const;
+const CAKES = CAKE_ROWS.flat().length;
 const CAKE = { w: 126, h: 98, gapX: 86, rise: 58, baseY: -14 };
-const [ringW, ringH] = rhythmArt.hitringWorld;
-const D = { athlete: 2, lane: 8, ring: 12, note: 16, mallet: 20, fx: 60, hud: 100, done: 200 };
-const COPY = menu.rhythm;
-const HINT_Y = 1236;
-type Phase = 'playing' | 'rounddone' | 'done';
 
-/** 입력(탭 시각)과 연출을 연결하고, 판정·점수·메달은 리듬 엔진의 결과를 표시한다. */
+/** 장단에 맞춰 왼손으로 떡을 치고(쿵) 오른손으로 뒤집는다(덕). 판정은 엔진이 한다(D-049). */
 export class RhythmScene extends Phaser.Scene {
   private content!: RhythmContent;
+  private round!: RhythmRound;
+  private run!: RhythmRun;
   private best = 0;
   private seed = 0;
   private reduceMotion = false;
-  private phase: Phase = 'playing';
-  private roundIndex = 0;
-  private round!: RhythmRound;
-  private roundStartMs = 0;
-  private playClock!: PlayClock;
-  private resolved: boolean[] = [];
-  private notes: Phaser.GameObjects.Image[] = [];
-  private nextBeatCue = 0;
-  private combo = 0;
-  private totalScore = 0;
-  private judged = 0;      // 손맛: 판정한 비트 수
-  private flawed = false;  // 손맛: 퍼펙트가 아닌 판정이 하나라도 있었는가
+  private phase: 'playing' | 'rounddone' | 'done' = 'playing';
   private athleteId = 'gimbap';
   private tournament?: TournamentCtx;
-  private made: number[] = []; // 라운드마다 친 떡 수(결과 진열용)
-  private hits = 0;
+  private made: number[] = [];  // 라운드마다 친 떡의 비율(결과 진열용)
+  private judged = 0;
+  private flawed = false;
+  private playClock!: PlayClock;
+  private roundStartMs = 0;
+  private beat = -1;            // 라운드 시작부터 센 박
+  private music!: RhythmPlayer;
   private kitchen!: KitchenBackdrop;
   private athlete!: CounterAthlete;
-  private mods: RhythmMods = NEUTRAL_RHYTHM_MODS;
-  private lane!: Phaser.GameObjects.Image;
-  private ring!: Phaser.GameObjects.Image;
-  private ringGfx!: Phaser.GameObjects.Graphics;
+  private hud!: StageHud;
+  private notes: Phaser.GameObjects.Container[] = [];
+  private grid!: Phaser.GameObjects.Graphics;
+  private links!: Phaser.GameObjects.Graphics;
+  private sockets!: Record<BeatLane, Phaser.GameObjects.Graphics>;
+  private pads!: Record<BeatLane, Phaser.GameObjects.Container>;
+  private mortar!: Phaser.GameObjects.Image;
+  private dough!: Phaser.GameObjects.Image;
   private mallet!: Phaser.GameObjects.Image;
-  private mortarShadow!: Phaser.GameObjects.Ellipse;
   private malletTimer?: Phaser.Time.TimerEvent;
-  private roundText!: Phaser.GameObjects.Text;
-  private scoreText!: Phaser.GameObjects.Text;
-  private comboText!: Phaser.GameObjects.Text;
-  private progress!: Phaser.GameObjects.Graphics;
-  private hud!: Phaser.GameObjects.Container;
-  private hintText!: Phaser.GameObjects.Text;
-  private hintPanel!: Phaser.GameObjects.Graphics;
+  private count?: Phaser.GameObjects.Text;
 
-  constructor() {
-    super('rhythm');
-  }
+  constructor() { super('rhythm'); }
 
   init(data: { athleteId?: string; seed?: number; tournament?: TournamentCtx } = {}) {
     this.content = validateRhythmContent(rawRhythm);
-    this.best = this.readBest();
+    this.best = readBestScore(BEST_KEY);
     this.seed = data.seed ?? (Date.now() >>> 0); // 씬 시드(렌더 입력 — 엔진 밖). 대회는 고정 시드 주입.
     this.tournament = data.tournament;
     this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.athleteId = data.athleteId ?? getActiveAthlete();
-    this.malletTimer = undefined;
     rhythmFeedback.refreshPreferences();
+    this.phase = 'playing';
     this.made = [];
-    this.totalScore = 0;
-    this.combo = 0;
     this.judged = 0;
     this.flawed = false;
-    this.resolved = [];
     this.notes = [];
+    this.malletTimer = undefined;
+    this.count = undefined;
   }
 
   preload() {
-    const shared = ['bg_clean', 'fx_perfect', 'fx_spark_01', 'medal_gold', 'medal_silver',
-      'medal_bronze'];
-    for (const key of shared) {
-      if (TEX[key] && !this.textures.exists(key)) this.load.image(key, TEX[key]);
-    }
+    preloadStageShared(this);
+    if (!this.textures.exists('fx_spark_01')) this.load.image('fx_spark_01', TEX.fx_spark_01);
     preloadEventHeader(this, this.athleteId);
     preloadCounterAthlete(this, this.athleteId);
     preloadShelfPlate(this);
     preloadShelfArt(this, 'cake_');
-    loadFestivalArt(this, ['rhythm_lane', 'rhythm_hitring', 'rhythm_mallet', 'rhythm_note', 'rhythm_fx_pound', 'hub_thumb_rhythm']);
+    loadFestivalArt(this, ['rhythm_hitring', 'rhythm_mallet', 'rhythm_note', 'rhythm_fx_pound', 'hub_thumb_rhythm']);
+    preloadTrialArt(this, 'rhythm_');
   }
 
   create() {
+    if (this.input.manager.pointersTotal < 3) this.input.addPointer(3 - this.input.manager.pointersTotal); // 두 손을 함께 쓴다
     this.playClock = attachPlayClock(this);
+    this.music = new RhythmPlayer(rhythmFeedback, RHYTHM_MUSIC);
+    if (rhythmFeedback.isSoundOn()) rhythmFeedback.unlock();
     this.kitchen = mountKitchenBackdrop(this, 'bg_clean', COUNTER_Y);
     this.athlete = new CounterAthlete(this, this.athleteId, {
-      edgeY: COUNTER_Y, height: ATHLETE_HEIGHT, depth: D.athlete, reduceMotion: this.reduceMotion,
+      edgeY: COUNTER_Y, height: 330, depth: D.athlete, reduceMotion: this.reduceMotion,
     });
-    this.lane = this.add.image(LANE.cx, LANE.spawnY - 10, 'rhythm_lane').setOrigin(0.5, 0)
-      .setDisplaySize(145, LANE.hitY - LANE.spawnY + 43).setDepth(D.lane);
-    this.ring = this.add.image(LANE.cx, LANE.hitY + 23, 'rhythm_hitring')
-      .setDisplaySize(ringW, ringH).setDepth(D.ring);
-    this.ringGfx = this.add.graphics().setDepth(D.ring + 1);
-    this.mortarShadow = this.add.ellipse(LANE.cx, LANE.hitY + 96, ringW * 1.02, 34, toInt(MENU_COLOR.shadow), 0.24).setDepth(D.lane - 1);
-    this.mallet = applyFestivalPivot(this.add.image(MALLET_REST.x, MALLET_REST.y, 'rhythm_mallet'), 'rhythm_mallet')
-      .setDisplaySize(139, 286).setAngle(MALLET_REST.angle).setDepth(D.mallet);
-    this.buildHud();
-
-    // 멀티터치 허용: 리듬은 손가락을 빠르게 번갈아 치므로 동시 포인터가 1개(Phaser 기본)면
-    // 두 번째 터치가 통째로 버려진다 → 탭 누락. 동시 3터치까지 허용.
-    this.input.addPointer(2);
-    this.input.on('pointerdown', this.onDown, this);
-    const surface = this.game.canvas.parentElement;
-    const outDown = (e: PointerEvent) => {
-      if (!this.scene.isActive()) return; // 일시정지 중엔 raw DOM 입력 무시.
-      if (e.target === surface && e.isPrimary && e.button === 0) this.tapNow();
-    };
-    surface?.addEventListener('pointerdown', outDown);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.input.off('pointerdown', this.onDown, this);
-      surface?.removeEventListener('pointerdown', outDown);
-      document.body.classList.remove('game-overlay');
+    this.add.image(BOARD.x, BOARD.y, 'rhythm_board').setOrigin(0.5, 0).setDisplaySize(BOARD.w, BOARD.h).setDepth(D.board);
+    this.grid = this.add.graphics().setDepth(D.grid);
+    this.links = this.add.graphics().setDepth(D.link);
+    this.add.ellipse(CENTER, MORTAR.y + MORTAR.h * 0.46, MORTAR.w, 40, toInt(MENU_COLOR.shadow), 0.26).setDepth(D.board - 1);
+    this.mortar = this.add.image(CENTER, MORTAR.y, 'rhythm_hitring').setDisplaySize(MORTAR.w, MORTAR.h).setDepth(D.mortar);
+    this.dough = this.add.image(CENTER, HIT_Y, 'shelf_cake_white').setDisplaySize(118, 92).setDepth(D.socket + 1).setVisible(false);
+    this.sockets = { kung: this.buildSocket('kung'), deok: this.buildSocket('deok') };
+    this.mallet = applyFestivalPivot(this.add.image(MALLET.rest.x, MALLET.rest.y, 'rhythm_mallet'), 'rhythm_mallet')
+      .setDisplaySize(MALLET.w, MALLET.h).setAngle(MALLET.rest.angle).setDepth(D.mallet);
+    this.pads = { kung: this.buildPad('kung'), deok: this.buildPad('deok') };
+    this.hud = new StageHud(this, {
+      event: 'rhythm', copy: COPY, rounds: this.content.rounds.count, fb: rhythmFeedback, athleteId: this.athleteId,
+      canPause: () => this.phase === 'playing', tournament: this.tournament,
     });
+    this.bindInput();
+    this.run = startRhythmRun(makeRhythmRound(this.content, this.seed, 0));
     this.startRound(0);
   }
 
-  private onDown(_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) {
-    if (!over.length) this.tapNow();
+  private bindInput() {
+    const { width, height } = this.scale;
+    for (const lane of BEAT_LANES) {
+      this.add.zone(lane === 'kung' ? width / 4 : width * 0.75, (TAP_TOP + height) / 2, width / 2, height - TAP_TOP).setDepth(D.tap)
+        .setInteractive().on('pointerdown', (p: Phaser.Input.Pointer) => this.tap(lane, p.event?.timeStamp));
+    }
+    // 화면 비율 때문에 생긴 바깥 여백에서도 엄지가 먹히게 한다
+    const surface = this.game.canvas.parentElement;
+    const outside = (e: PointerEvent) => {
+      if (!this.scene.isActive() || e.target !== surface || e.button !== 0) return;
+      this.tap(e.clientX < window.innerWidth / 2 ? 'kung' : 'deok', e.timeStamp);
+    };
+    const key = (e: KeyboardEvent) => {
+      const lane = KEYS[e.code];
+      if (lane && !e.repeat && this.scene.isActive()) this.tap(lane, e.timeStamp);
+    };
+    surface?.addEventListener('pointerdown', outside);
+    window.addEventListener('keydown', key);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      surface?.removeEventListener('pointerdown', outside);
+      window.removeEventListener('keydown', key);
+      document.body.classList.remove('game-overlay');
+    });
   }
 
-  private readBest(): number {
-    try {
-      const best = Number(localStorage.getItem(BEST_KEY));
-      return Number.isFinite(best) && best > 0 ? best : 0;
-    } catch {
-      return 0;
-    }
+  private buildSocket(lane: BeatLane) {
+    return this.add.graphics({ x: LANE_X[lane], y: HIT_Y }).setDepth(D.socket)
+      .fillStyle(toInt(RHYTHM_FEEDBACK[lane]), 0.22).fillEllipse(0, 0, NOTE + 8, NOTE * 0.86)
+      .lineStyle(6, toInt(RHYTHM_FEEDBACK[lane])).strokeEllipse(0, 0, NOTE + 8, NOTE * 0.86);
+  }
+
+  private buildPad(lane: BeatLane) {
+    const { w, h } = PAD;
+    const plate = this.add.graphics()
+      .fillStyle(toInt(RHYTHM_FEEDBACK[`${lane}Edge`])).fillRoundedRect(-w / 2, -h / 2 + 9, w, h, 36)
+      .fillStyle(toInt(RHYTHM_FEEDBACK[lane])).fillRoundedRect(-w / 2, -h / 2, w, h, 36);
+    const name = stageLabel(this, 0, -18, COPY.lane[lane], 62, 0, MENU_COLOR.white);
+    const action = stageLabel(this, 0, 38, COPY.action[lane], 27, 0, MENU_COLOR.white);
+    return this.add.container(PAD.x[lane], PAD.y, [plate, name, action]).setDepth(D.pad);
   }
 
   private get elapsed(): number {
     return (this.playClock.now - this.roundStartMs) / 1000;
   }
 
-  private drawRing(beat: boolean) {
-    this.ring.setDisplaySize(ringW * (beat && !this.reduceMotion ? 1.045 : 1), ringH);
-    this.ringGfx.clear()
-      .lineStyle(beat ? 6 : 3, toInt(beat ? MENU_COLOR.brass : MENU_COLOR.paper), beat ? 1 : 0.66)
-      .strokeEllipse(LANE.cx, LANE.hitY, 132, 94);
-  }
-
-  private buildHud() {
-    const x = this.content.world.width / 2;
-    const titlePanel = this.panel(x, EVENT_HEADER.y, EVENT_HEADER.width, EVENT_HEADER.height, D.hud);
-    const title = this.label(56, EVENT_HEADER.y, COPY.title, 44, D.hud + 1).setOrigin(0, 0.5);
-    const controls = createEventHeaderControls(this, {
-      event: 'rhythm', fb: rhythmFeedback,
-      athleteId: () => this.athleteId, tournament: this.tournament, canPause: () => this.phase === 'playing',
-      badge: false,
+  private startRound(index: number) {
+    this.round = makeRhythmRound(this.content, this.seed, index);
+    this.run = startRhythmRun(this.round, this.run.score, this.run.combo);
+    this.notes.forEach((n) => n.destroy());
+    this.notes = this.round.hits.map(({ lane }) => {
+      const cake = this.add.image(0, 0, NOTE_TEX[lane]).setDisplaySize(NOTE, NOTE);
+      const word = stageLabel(this, 0, -1, COPY.lane[lane], 36, 0, RHYTHM_FEEDBACK[`${lane}Edge`]);
+      return this.add.container(LANE_X[lane], TOP_Y, [cake, word]).setDepth(D.note).setVisible(false);
     });
-    const matchPanel = this.panel(x, 198, 656, 106, D.hud);
-    this.roundText = this.label(57, 175, '', 35, D.hud + 1).setOrigin(0, 0.5);
-    this.scoreText = this.label(661, 175, '', 39, D.hud + 1).setOrigin(1, 0.5);
-    this.comboText = this.label(57, 222, '', 28, D.hud + 1, MENU_COLOR.secondary).setOrigin(0, 0.5);
-    this.progress = this.add.graphics().setDepth(D.hud + 1);
-    this.hud = this.add.container(0, 0, [titlePanel, title, ...controls, matchPanel,
-      this.roundText, this.scoreText, this.comboText, this.progress]).setDepth(D.hud);
-    this.hintText = this.label(x, HINT_Y, COPY.tap, 34, D.fx + 1);
-    this.hintPanel = this.panel(x, HINT_Y, this.hintText.width + 48, 66, D.fx);
+    this.beat = -1;
+    this.roundStartMs = this.playClock.now;
+    this.music.start(scoreRound(RHYTHM_MUSIC, this.content, this.round));
+    this.music.tick(0);
+    this.phase = 'playing';
+    this.athlete.setMood('focus');
+    this.hud.showHint(COPY.hints[index]);
+    this.refreshHud();
   }
 
   private refreshHud() {
-    this.roundText.setText(`${COPY.round} ${this.roundIndex + 1}/${this.content.rounds.count}`);
-    this.scoreText.setText(`${COPY.score} ${this.totalScore.toLocaleString('ko-KR')}`);
-    this.comboText.setText(this.combo > 1 ? `${COPY.combo} ${this.combo}` : '');
-    const count = this.round.count;
-    const step = Math.min(47, 350 / count);
-    this.progress.clear();
-    let done = 0;
-    for (const r of this.resolved) if (r) done += 1;
-    for (let i = 0; i < count; i++) {
-      const filled = i < done;
-      this.progress.fillStyle(toInt(filled ? MENU_COLOR.primary : MENU_COLOR.inactive))
-        .fillRoundedRect(308 + i * step, 215, step - Math.min(7, step * 0.25), 15, 6);
-    }
+    this.hud.refresh({ round: this.round.index, score: this.run.score, combo: this.run.combo, done: 0, total: 0 });
   }
 
-  private startRound(index: number) {
-    for (const n of this.notes) n?.destroy();
-    this.notes = [];
-    this.roundIndex = index;
-    this.combo = 0;
-    this.round = makeRhythmRound(this.content, this.seed, index);
-    this.nextBeatCue = 0;
-    this.hits = 0;
-    this.resolved = this.round.beats.map(() => false);
-    this.notes = this.round.beats.map(() =>
-      this.add.image(LANE.cx, LANE.spawnY, 'rhythm_note')
-        .setDisplaySize(LANE.noteSize, LANE.noteSize).setDepth(D.note).setVisible(false),
-    );
-    this.roundStartMs = this.playClock.now;
-    this.phase = 'playing';
-    this.drawRing(false);
-    this.refreshHud();
-    this.hintText.setVisible(true);
-    this.hintPanel.setVisible(true);
-  }
-
-  private noteY(beatTime: number, e: number): number {
-    // 박자시각 e==beatTime 일 때 히트선. 그 전엔 위, 지나면 아래.
-    return LANE.hitY - (beatTime - e) * ((LANE.hitY - LANE.spawnY) / LANE.approach);
+  private noteY(t: number, e: number) {
+    return HIT_Y - (t - e) * (HIT_Y - TOP_Y) / this.content.rounds.approachSec;
   }
 
   update() {
     if (this.phase !== 'playing') return;
     const e = this.elapsed;
-    const missThresh = this.content.windows.good + this.mods.grace;
-    while (this.nextBeatCue < this.round.count && e >= this.round.beats[this.nextBeatCue]) {
-      if (e - this.round.beats[this.nextBeatCue] < 0.11) rhythmFeedback.fire('rhythm_beat');
-      this.nextBeatCue++;
+    this.music.tick(e);
+    const { run, missed } = sweepRhythm(this.content, this.round, this.run, e);
+    this.run = run;
+    if (missed.length) this.miss(missed);
+    this.onBeat(Math.floor(e / this.round.beatSec));
+    this.drawTrack(e);
+    this.hud.setBar((e - this.round.leadIn) / (this.round.length - this.round.leadIn), true);
+    if (e >= this.round.length) this.endRound();
+  }
+
+  private drawTrack(e: number) {
+    this.grid.clear();
+    const { beatSec, leadIn, length, barSec } = this.round;
+    const last = Math.round(length / beatSec);
+    for (let b = Math.max(this.content.rounds.countInBeats, Math.ceil(e / beatSec)); b < last; b++) {
+      const y = this.noteY(b * beatSec, e);
+      if (y < TOP_Y) break;
+      const down = Math.abs((b * beatSec - leadIn) / barSec % 1) < 0.01;
+      this.grid.lineStyle(down ? 5 : 2, toInt(MENU_COLOR.paper), down ? 0.6 : 0.28).lineBetween(LANE_X.kung - 44, y, LANE_X.deok + 44, y);
     }
-    let onBeat = false;
-    for (let i = 0; i < this.round.count; i++) {
-      const bt = this.round.beats[i];
-      if (Math.abs(e - bt) <= this.content.windows.perfect) onBeat = true;
-      if (this.resolved[i]) continue;
-      if (e > bt + missThresh) {
-        this.judge(i, missThresh + 999); // 놓침(자동 미스)
-        continue;
+    this.links.clear();
+    this.round.hits.forEach((h, i) => {
+      if (this.run.grades[i]) return;
+      const y = this.noteY(h.t, e);
+      this.notes[i].setY(y).setVisible(y >= TOP_Y);
+      if (h.pair && h.lane === 'kung' && y >= TOP_Y) {
+        this.links.fillStyle(toInt(MENU_COLOR.brassEdge)).fillRect(LANE_X.kung, y - 17, LANE_X.deok - LANE_X.kung, 34)
+          .fillStyle(toInt(MENU_COLOR.brass)).fillRect(LANE_X.kung, y - 12, LANE_X.deok - LANE_X.kung, 24);
       }
-      const note = this.notes[i];
-      if (note) {
-        const y = this.noteY(bt, e);
-        note.setY(y).setVisible(y >= LANE.spawnY);
-      }
-    }
-    this.drawRing(onBeat);
-    if (this.phase === 'playing' && this.resolved.every((r) => r)) this.endRound();
-  }
-
-  /** 입력 경로(탭) 또는 바깥 캔버스 탭에서 호출. 가장 가까운 미해결 박자를 판정. */
-  tapNow() {
-    if (this.phase !== 'playing') return;
-    rhythmFeedback.unlock();
-    const e = this.elapsed;
-    const capture = this.content.windows.good + this.mods.grace;
-    let best = -1;
-    let bestAbs = Infinity;
-    for (let i = 0; i < this.round.count; i++) {
-      if (this.resolved[i]) continue;
-      const d = Math.abs(e - this.round.beats[i]);
-      if (d < bestAbs) { bestAbs = d; best = i; }
-    }
-    if (best < 0 || bestAbs > capture) { this.whiff(); return; } // 박자에서 먼 헛탭: 패널티 없음, 입력됐다는 약한 신호만
-    this.judge(best, e - this.round.beats[best]);
-  }
-
-  private judge(beatIndex: number, offset: number) {
-    const res = resolveBeat(this.content, this.round, beatIndex, offset, this.combo, this.mods);
-    this.resolved[beatIndex] = true;
-    this.totalScore += res.score;
-    this.judged += 1;
-    if (res.grade === 'perfect') this.combo += 1;
-    else { this.combo = 0; this.flawed = true; }
-
-    const note = this.notes[beatIndex];
-    this.popNote(note, res.grade);
-    this.flashGrade(res.grade);
-    if (res.score > 0) this.floatScore(res.score);
-    this.refreshHud();
-    if (res.grade !== 'miss') this.hits += 1;
-    this.athlete.react(res.grade === 'perfect' ? 'happy' : res.grade === 'good' ? 'focus' : 'sad', 420);
-
-    if (res.grade === 'perfect') {
-      rhythmFeedback.firePitched('rhythm_perfect', this.combo);
-      this.swingMallet();
-      this.hitBurst(true);
-    } else if (res.grade === 'good') {
-      rhythmFeedback.fire('rhythm_good');
-      this.swingMallet();
-      this.hitBurst(false);
-    } else {
-      rhythmFeedback.fire('rhythm_miss');
-    }
-  }
-
-  private popNote(note: Phaser.GameObjects.Image | undefined, grade: Grade) {
-    if (!note) return;
-    const hit = grade !== 'miss';
-    if (this.reduceMotion) { note.setVisible(false); return; }
-    if (hit) note.setY(LANE.hitY);
-    const scale = hit ? 1.38 : 0.65;
-    this.tweens.add({
-      targets: note, scaleX: note.scaleX * scale, scaleY: note.scaleY * scale,
-      alpha: 0, duration: hit ? 240 : 300,
-      ease: 'Quad.easeOut', onComplete: () => note.setVisible(false),
     });
   }
 
-  private flashGrade(grade: Grade) {
-    const color = grade === 'perfect' ? RHYTHM_FEEDBACK.perfect : grade === 'good' ? RHYTHM_FEEDBACK.good : RHYTHM_FEEDBACK.miss;
-    const label = this.label(LANE.cx, LANE.hitY - 120, COPY.grade[grade], grade === 'perfect' ? 58 : 46, D.fx + 2, color)
-      .setStroke(MENU_COLOR.paper, 9);
-    if (!this.reduceMotion) {
-      label.setScale(0.7);
-      this.tweens.add({ targets: label, scale: 1, duration: 150, ease: 'Back.easeOut' });
-    }
-    this.time.delayedCall(480, () => label.destroy());
-  }
-
-  private floatScore(score: number) {
-    const t = this.label(LANE.cx + 110, LANE.hitY - 60, `+${score.toLocaleString('ko-KR')}`, 34, D.fx)
-      .setStroke(MENU_COLOR.paper, 8);
-    if (this.reduceMotion) this.time.delayedCall(360, () => t.destroy());
-    else this.tweens.add({ targets: t, y: LANE.hitY - 120, alpha: 0, delay: 140, duration: 400, ease: 'Quad.easeOut', onComplete: () => t.destroy() });
-  }
-
-  private swingMallet() {
-    this.malletTimer?.remove();
-    this.tweens.killTweensOf(this.mallet);
-    this.mallet.setPosition(malletX, LANE.hitY - 5).setAngle(90);
-    if (this.reduceMotion) {
-      this.malletTimer = this.time.delayedCall(135, () => {
-        this.mallet.setPosition(MALLET_REST.x, MALLET_REST.y).setAngle(MALLET_REST.angle);
-      });
-    } else {
-      this.tweens.add({ targets: this.mallet, ...MALLET_REST, delay: 80, duration: 235, ease: 'Cubic.easeOut' });
-    }
-  }
-
-  /** 헛탭(판정창 밖) 피드백: 점수·콤보·엔진 불변. "입력은 됐다"만 알리는 아주 약한 중립 리플. */
-  private whiff() {
+  /** 박마다 절구가 들썩인다. 첫 마디 앞에서는 박을 세어 준다. */
+  private onBeat(beat: number) {
+    if (beat === this.beat) return;
+    this.beat = beat;
+    this.count?.destroy();
+    this.count = undefined;
+    if (beat < this.content.rounds.countInBeats) {
+      this.count = stageLabel(this, JUDGE.x, JUDGE.y, COPY.count[beat % COPY.count.length], 60, D.fx, MENU_COLOR.primary).setStroke(MENU_COLOR.paper, 12);
+    } else if (beat === this.content.rounds.countInBeats + 2 && this.round.index > 0) this.hud.showHint();
     if (this.reduceMotion) return;
-    const ripple = this.add.ellipse(LANE.cx, LANE.hitY, LANE.noteSize * 0.72, LANE.noteSize * 0.5)
-      .setStrokeStyle(3, toInt(MENU_COLOR.primaryEdge), 0.3).setDepth(D.fx);
-    this.tweens.add({ targets: ripple, scale: 1.18, alpha: 0, duration: 200, ease: 'Quad.easeOut', onComplete: () => ripple.destroy() });
+    this.tweens.killTweensOf(this.mortar);
+    this.mortar.setDisplaySize(MORTAR.w * 1.03, MORTAR.h * 0.98);
+    this.tweens.add({ targets: this.mortar, displayWidth: MORTAR.w, displayHeight: MORTAR.h, duration: 150, ease: 'Quad.easeOut' });
   }
 
-  private hitBurst(celebration: boolean) {
-    const puff = this.add.image(LANE.cx, LANE.hitY - 22, 'rhythm_fx_pound')
-      .setDisplaySize(celebration ? 155 : 116, celebration ? 105 : 79).setDepth(D.fx);
-    if (this.reduceMotion) { this.time.delayedCall(180, () => puff.destroy()); return; }
-    this.tweens.add({ targets: puff, y: puff.y - 34, alpha: 0, duration: 320, onComplete: () => puff.destroy() });
-    const ring = this.add.ellipse(LANE.cx, LANE.hitY, LANE.noteSize, LANE.noteSize * 0.7)
-      .setStrokeStyle(5, toInt(celebration ? RHYTHM_FEEDBACK.perfect : RHYTHM_FEEDBACK.good), 0.86).setDepth(D.fx);
-    this.tweens.add({ targets: ring, scale: 1.5, alpha: 0, duration: 320, ease: 'Quad.easeOut', onComplete: () => ring.destroy() });
-    if (!celebration) return;
-    for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI) / 3;
-      const p = this.add.image(LANE.cx, LANE.hitY, 'fx_spark_01').setDisplaySize(24, 24).setDepth(D.fx);
-      this.tweens.add({ targets: p, x: LANE.cx + Math.cos(a) * 90, y: LANE.hitY + Math.sin(a) * 60, alpha: 0, duration: 300 + 28 * i, ease: 'Quad.easeOut', onComplete: () => p.destroy() });
+  // ---- 치기 ----
+  private tap(lane: BeatLane, stamp?: number) {
+    if (rhythmFeedback.isSoundOn()) rhythmFeedback.unlock();
+    if (this.phase !== 'playing') return;
+    // 입력은 프레임 사이에 들어온다. 누른 순간의 시각으로 판정한다.
+    const lag = stamp === undefined ? 0 : (stamp - this.game.loop.now) / 1000;
+    const t = this.elapsed + (Math.abs(lag) <= MAX_EVENT_LAG ? lag : 0);
+    const { run, hit, grade, gained, offset } = tapRhythm(this.content, this.round, this.run, lane, t);
+    const free = run === this.run;
+    this.run = run;
+    this.pressPad(lane);
+    this.strike(lane);
+    if (hit === undefined) {
+      if (free) { rhythmFeedback.fire(`rhythm_${lane}`); return; } // 예비 박에는 마음껏 두드려 본다
+      this.flawed = true;
+      rhythmFeedback.fire('rhythm_miss');
+      this.judge(COPY.grade.stray, RHYTHM_FEEDBACK.miss, 38, gained);
+    } else {
+      this.judged += 1;
+      rhythmFeedback.fire(`rhythm_${lane}`);
+      if (grade === 'perfect') this.judge(COPY.grade.perfect, RHYTHM_FEEDBACK.perfect, 46);
+      else {
+        this.flawed = true;
+        this.judge(offset < 0 ? COPY.grade.early : COPY.grade.late, RHYTHM_FEEDBACK.good, 36);
+      }
+      this.popNote(hit, true);
+      this.burst(lane, grade === 'perfect');
+      if (run.combo % 10 === 0) this.athlete.react('happy', 480);
+    }
+    this.refreshHud();
+  }
+
+  private miss(missed: number[]) {
+    this.judged += missed.length;
+    this.flawed = true;
+    missed.forEach((i) => this.popNote(i, false));
+    this.athlete.react('sad', 420);
+    this.judge(COPY.grade.miss, RHYTHM_FEEDBACK.miss, 38);
+    this.refreshHud();
+  }
+
+  private judge(text: string, color: string, size: number, score = 0) {
+    this.hud.flash(JUDGE.x, JUDGE.y, text, color, size, score, this.reduceMotion);
+  }
+
+  private pressPad(lane: BeatLane) {
+    const pad = this.pads[lane];
+    const socket = this.sockets[lane];
+    this.tweens.killTweensOf([pad, socket]);
+    pad.setScale(1);
+    socket.setScale(1);
+    if (this.reduceMotion) return;
+    this.tweens.add({ targets: pad, scale: 0.92, duration: 45, yoyo: true });
+    this.tweens.add({ targets: socket, scale: 1.12, duration: 50, yoyo: true });
+  }
+
+  /** 쿵은 떡메를 내리치고, 덕은 떡을 뒤집는다. */
+  private strike(lane: BeatLane) {
+    if (lane === 'kung') {
+      this.malletTimer?.remove();
+      this.tweens.killTweensOf(this.mallet);
+      this.mallet.setPosition(MALLET.hit.x, MALLET.hit.y).setAngle(MALLET.hit.angle);
+      const back = () => this.mallet.setPosition(MALLET.rest.x, MALLET.rest.y).setAngle(MALLET.rest.angle);
+      if (this.reduceMotion) this.malletTimer = this.time.delayedCall(110, back);
+      else this.tweens.add({ targets: this.mallet, ...MALLET.rest, delay: 55, duration: 150, ease: 'Cubic.easeOut' });
+      return;
+    }
+    if (this.reduceMotion) return;
+    this.tweens.killTweensOf(this.dough);
+    this.dough.setPosition(LANE_X.deok, HIT_Y).setAngle(0).setVisible(true);
+    this.tweens.add({ targets: this.dough, y: HIT_Y - 74, duration: 95, yoyo: true, ease: 'Quad.easeOut' });
+    this.tweens.add({ targets: this.dough, angle: 180, x: LANE_X.deok + 26, duration: 190, onComplete: () => this.dough.setVisible(false) });
+  }
+
+  private popNote(index: number, hit: boolean) {
+    const note = this.notes[index];
+    if (this.reduceMotion) { note.setVisible(false); return; }
+    if (hit) note.setY(HIT_Y);
+    this.tweens.add({ targets: note, scale: hit ? 1.3 : 0.6, alpha: 0, duration: hit ? 170 : 240, ease: 'Quad.easeOut', onComplete: () => note.setVisible(false) });
+  }
+
+  private burst(lane: BeatLane, perfect: boolean) {
+    const x = LANE_X[lane];
+    if (lane === 'kung') {
+      const puff = this.add.image(x, HIT_Y - 20, 'rhythm_fx_pound').setDisplaySize(perfect ? 150 : 108, perfect ? 102 : 74).setDepth(D.fx);
+      if (this.reduceMotion) this.time.delayedCall(150, () => puff.destroy());
+      else this.tweens.add({ targets: puff, y: puff.y - 30, alpha: 0, duration: 260, onComplete: () => puff.destroy() });
+    }
+    if (this.reduceMotion) return;
+    const ring = this.add.ellipse(x, HIT_Y, NOTE, NOTE * 0.86).setStrokeStyle(6, toInt(perfect ? RHYTHM_FEEDBACK.hot : RHYTHM_FEEDBACK[lane]), 0.95).setDepth(D.fx);
+    this.tweens.add({ targets: ring, scale: 1.55, alpha: 0, duration: 260, ease: 'Quad.easeOut', onComplete: () => ring.destroy() });
+    if (!perfect) return;
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+      const p = this.add.image(x, HIT_Y, 'fx_spark_01').setDisplaySize(24, 24).setDepth(D.fx);
+      this.tweens.add({ targets: p, x: x + Math.cos(a) * 84, y: HIT_Y + Math.sin(a) * 60, alpha: 0, duration: 280, ease: 'Quad.easeOut', onComplete: () => p.destroy() });
     }
   }
 
+  // ---- 끝 ----
   private endRound() {
     this.phase = 'rounddone';
-    this.made.push(this.hits);
-    const next = this.roundIndex + 1;
-    const delay = this.reduceMotion ? 260 : 520;
-    this.time.delayedCall(delay, () => {
-      rhythmFeedback.fire('rhythm_round');
-      if (next >= this.content.rounds.count) {
-        this.showDone();
-      } else {
-        this.startRound(next);
-      }
+    const { grades } = this.run;
+    const share = grades.filter((g) => g !== 'miss').length / grades.length;
+    this.made.push(share);
+    rhythmFeedback.fire('rhythm_round');
+    if (share > 0.8) this.athlete.react('happy', 600);
+    const next = this.round.index + 1;
+    this.time.delayedCall(this.reduceMotion ? 300 : 600, () => {
+      if (next >= this.content.rounds.count) this.showDone();
+      else this.startRound(next);
     });
   }
 
   private showDone() {
     this.phase = 'done';
-    this.hud.setVisible(false);
-    this.lane.setVisible(false);
-    this.ring.setVisible(false);
-    this.mallet.setVisible(false);
-    this.mortarShadow.setVisible(false);
-    this.ringGfx.setVisible(false);
-    for (const n of this.notes) n?.setVisible(false);
-    this.hintText.setVisible(false);
-    this.hintPanel.setVisible(false);
-    const newBest = this.totalScore > this.best;
-    if (newBest) {
-      this.best = this.totalScore;
-      try { localStorage.setItem(BEST_KEY, String(this.best)); } catch { /* 세션 기록은 유지 */ }
-    }
-    const medal = rhythmMedal(this.content, this.totalScore);
-    if (this.tournament) { reportTournamentResult(this, this.tournament, this.totalScore, medal); return; }
-    recordAthleteResults(this.athleteId, [{ event: 'rhythm', score: this.totalScore, medal }]);
-    const next = rhythmPointsToNext(this.content, this.totalScore);
+    this.hud.hide();
+    this.children.list.filter((o) => 'depth' in o && (o.depth as number) > D.athlete && (o.depth as number) <= D.pad)
+      .forEach((o) => (o as Phaser.GameObjects.Image).setVisible(false));
+    const { score } = this.run;
+    const newBest = score > this.best;
+    if (newBest) { this.best = score; writeBestScore(BEST_KEY, score); }
+    const medal = rhythmMedal(this.content, score);
+    if (this.tournament) { reportTournamentResult(this, this.tournament, score, medal); return; }
+    recordAthleteResults(this.athleteId, [{ event: 'rhythm', score, medal }]);
     showCounterResult(this, {
       event: 'rhythm', copy: COPY, athleteId: this.athleteId, athlete: this.athlete, kitchen: this.kitchen,
-      score: this.totalScore, best: this.best, newBest, medal, next,
-      thumb: { key: 'hub_thumb_rhythm', width: 176, height: 188 },
-      depth: D.done, fb: rhythmFeedback,
+      score, best: this.best, newBest, medal, next: rhythmPointsToNext(this.content, score),
+      thumb: { key: 'hub_thumb_rhythm', width: 176, height: 188 }, depth: D.done, fb: rhythmFeedback,
       finaleCue: !this.flawed && this.judged >= JUICE.finale.minJudgments ? 'rhythm_perfect' : undefined,
     });
-    this.made.forEach((made, i) => this.shelve(made, i));
+    this.made.forEach((share, i) => this.shelve(Math.round(share * CAKES), i));
   }
 
-  /** 라운드마다 친 떡을 접시에 쌓는다. */
+  /** 라운드마다 친 만큼 떡을 접시에 쌓는다. */
   private shelve(count: number, index: number) {
     const slot = { event: 'rhythm', index, count: this.content.rounds.count, depth: D.done + 2, reduceMotion: this.reduceMotion };
     shelveItem(this, slot, { width: 432, height: 420, below: 94 }, (pen) => {
@@ -439,21 +408,5 @@ export class RhythmScene extends Phaser.Scene {
         }
       });
     });
-  }
-
-  private label(x: number, y: number, text: string, size: number, depth: number, color: string = MENU_COLOR.ink) {
-    return this.add.text(x, y, text, { fontFamily: FONT, fontSize: `${size}px`, color })
-      .setOrigin(0.5).setDepth(depth);
-  }
-
-  private panel(x: number, y: number, width: number, height: number, depth: number, primary = false) {
-    const radius = Math.min(32, height / 2);
-    const left = x - width / 2;
-    const top = y - height / 2;
-    const g = this.add.graphics().setDepth(depth);
-    g.fillStyle(toInt(MENU_COLOR.shadow), 0.25).fillRoundedRect(left, top + 5, width, height, radius);
-    g.fillStyle(toInt(primary ? MENU_COLOR.primary : MENU_COLOR.paper)).fillRoundedRect(left, top, width, height, radius);
-    g.lineStyle(3, toInt(primary ? MENU_COLOR.primaryEdge : MENU_COLOR.paperEdge)).strokeRoundedRect(left, top, width, height, radius);
-    return g;
   }
 }
