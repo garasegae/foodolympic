@@ -15,7 +15,9 @@ export interface CueDef {
 }
 
 // 큐 이름 → 코덱별 샘플 URL. 해당 큐에 샘플이 있으면 합성 대신 샘플을 재생한다.
-export type SampleSources = Record<string, { ogg?: string; mp3?: string }>;
+// 여러 개를 주면 번갈아 재생한다(자주 나는 소리가 기계음처럼 들리지 않게).
+export interface SampleUrls { ogg?: string; mp3?: string }
+export type SampleSources = Record<string, SampleUrls | SampleUrls[]>;
 
 export interface AudioConfig {
   cues: Record<string, CueDef>;
@@ -49,7 +51,8 @@ export class FeedbackBus {
   private readonly cues: Record<string, CueDef>;
   private readonly patterns: Record<string, number | number[]>;
   private readonly sampleSources: SampleSources;
-  private readonly samples: Record<string, AudioBuffer> = {};
+  private readonly samples: Record<string, AudioBuffer[]> = {};
+  private readonly turns: Record<string, number> = {}; // 큐마다 다음에 낼 변형
   private samplesRequested = false;
   private readonly masterGain: number;
   private readonly crowdCooldownS: number;
@@ -94,13 +97,14 @@ export class FeedbackBus {
       const probe = document.createElement('audio');
       preferOgg = probe.canPlayType('audio/ogg; codecs=vorbis') !== '';
     } catch { preferOgg = false; }
-    for (const [name, src] of Object.entries(this.sampleSources)) {
+    const files = Object.entries(this.sampleSources).flatMap(([name, src]) => [src].flat().map((urls) => [name, urls] as const));
+    for (const [name, src] of files) {
       const url = preferOgg ? (src.ogg ?? src.mp3) : (src.mp3 ?? src.ogg);
       if (!url || !this.ctx) continue;
       try {
         const buf = await fetch(url).then((r) => r.arrayBuffer());
         const decoded = await this.ctx.decodeAudioData(buf);
-        this.samples[name] = decoded;
+        (this.samples[name] ??= []).push(decoded);
       } catch { /* 디코드 실패 → 해당 큐는 합성 폴백 */ }
     }
   }
@@ -149,8 +153,13 @@ export class FeedbackBus {
     if (!this.soundOn || !this.ctx || !this.master) return;
     const t0 = Math.max(at ?? 0, this.ctx.currentTime);
     // 실제 샘플이 디코드돼 있으면 샘플 우선 재생(발사음 등). 없으면 합성.
-    const buf = this.samples[name];
-    if (buf) { this.playSample(buf, (this.cues[name]?.sampleGain ?? 0.8) * gain, pitch, t0); return; }
+    const takes = this.samples[name];
+    if (takes) {
+      const turn = this.turns[name] ?? 0;
+      this.turns[name] = turn + 1;
+      this.playSample(takes[turn % takes.length], (this.cues[name]?.sampleGain ?? 0.8) * gain, pitch, t0);
+      return;
+    }
     const cue = this.cues[name];
     if (!cue) return;
     this.tone(cue, t0, pitch, cue.dur, (cue.gain ?? 0.18) * gain);

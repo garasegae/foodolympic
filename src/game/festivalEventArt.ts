@@ -27,7 +27,7 @@ export const catchArt = catchDrop.geometry;
 const artUrls = import.meta.glob<string>('../../art/_inbox/FOOD-{C001,D001,E001,F001,G001,J001,K001,L001,M001}/assets/*.png', {
   eager: true, import: 'default', query: '?url',
 });
-const sampleUrls = import.meta.glob<string>('../../art/_inbox/FOOD-{C001,D001,E001,F001,G001,J001,K001,L001,M001}/sfx/*.{ogg,mp3}', {
+const sampleUrls = import.meta.glob<string>('../../art/_inbox/FOOD-{C001,D001,E001,F001,G001,J001,K001,L001,M001,N001}/sfx/*.{ogg,mp3}', {
   eager: true, import: 'default', query: '?url',
 });
 
@@ -81,22 +81,20 @@ export const noodleFeedback = new FeedbackBus(feedback.noodle, Object.fromEntrie
   Object.keys(feedback.noodle.cues).map((cue) => [cue, samples('M001', cue)]),
 ), MIX);
 
-// 시험 종목(푸딩·팝콘)은 전용 녹음이 없어 다른 종목의 소리를 빌려 쓰고, 나머지는 합성음으로 낸다.
+// 푸딩(보관 중)은 전용 녹음이 없어 다른 종목의 소리를 빌려 쓰고, 나머지는 합성음으로 낸다.
 const borrow = (map: Record<string, [batch: string, cue: string]>) =>
   Object.fromEntries(Object.entries(map).map(([cue, [batch, source]]) => [cue, samples(batch, source)]));
 export const puddingFeedback = new FeedbackBus(feedback.pudding, borrow({
   pudding_place: ['G001', 'serve_tap'], pudding_good: ['G001', 'serve_complete'], pudding_perfect: ['G001', 'serve_perfect'],
   pudding_fell: ['G001', 'serve_mistake'], pudding_late: ['G001', 'serve_timeout'], pudding_round: ['F001', 'catch_round_clear'],
 }), MIX);
-export const popcornFeedback = new FeedbackBus(feedback.popcorn, borrow({
-  popcorn_good: ['F001', 'catch_good'], popcorn_perfect: ['F001', 'catch_perfect'], popcorn_gold: ['L001', 'grill_perfect'],
-  popcorn_early: ['F001', 'catch_miss'], popcorn_burnt: ['L001', 'grill_burn'], popcorn_round: ['F001', 'catch_round_clear'],
-}), MIX);
-
-export const sortFeedback = new FeedbackBus(feedback.sort, borrow({
-  sort_good: ['F001', 'catch_good'], sort_perfect: ['F001', 'catch_perfect'], sort_gold: ['L001', 'grill_perfect'],
-  sort_wrong: ['G001', 'serve_mistake'], sort_round: ['F001', 'catch_round_clear'],
-}), MIX);
+export const popcornFeedback = new FeedbackBus(feedback.popcorn, {
+  ...Object.fromEntries(Object.keys(feedback.popcorn.cues).map((cue) => [cue, samples('N001', cue)])),
+  popcorn_burst: [1, 2, 3].map((n) => samples('N001', `popcorn_burst_${n}`)), // 종류와 상관없이 차례로 낸다(소리로 정답을 알리지 않는다)
+}, MIX);
+export const sortFeedback = new FeedbackBus(feedback.sort, Object.fromEntries(
+  Object.keys(feedback.sort.cues).map((cue) => [cue, samples('N001', cue)]),
+), MIX);
 
 export function applyFestivalPivot(image: Phaser.GameObjects.Image, key: keyof typeof items) {
   const { framePx, pivotPx } = items[key];
